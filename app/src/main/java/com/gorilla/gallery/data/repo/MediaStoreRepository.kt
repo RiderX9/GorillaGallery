@@ -380,18 +380,47 @@ class MediaStoreRepository(
     }
 
     /** Edit EXIF metadata of a MediaStore item. Non-owned media needs a user consent grant. */
-    fun tryEditExif(uri: Uri, newDateMs: Long?, newLat: Double?, newLng: Double?): WriteResult =
-        try {
+    fun tryEditExif(uri: Uri, newDateMs: Long?, newLat: Double?, newLng: Double?, filePath: String? = null): WriteResult {
+        return try {
             android.util.Log.d("GorillaGallery", "tryEditExif: newDateMs=$newDateMs newLat=$newLat newLng=$newLng uri=$uri")
             var oldDateTaken: Long? = null
             var oldDateModified: Long? = null
-            resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)?.use { c ->
+            var resolvedPath: String? = filePath
+            resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
                     val dtIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
                     val dmIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+                    val dataIdx = c.getColumnIndex(MediaStore.MediaColumns.DATA)
                     if (dtIdx >= 0 && !c.isNull(dtIdx)) oldDateTaken = c.getLong(dtIdx)
                     if (dmIdx >= 0 && !c.isNull(dmIdx)) oldDateModified = c.getLong(dmIdx)
+                    if (resolvedPath == null && dataIdx >= 0 && !c.isNull(dataIdx)) resolvedPath = c.getString(dataIdx)
                 }
+            }
+
+            val mimeType = resolver.getType(uri) ?: ""
+            val isVideo = mimeType.startsWith("video", ignoreCase = true) || resolvedPath?.endsWith(".mp4", ignoreCase = true) == true
+
+            if (isVideo) {
+                if (resolvedPath != null && newDateMs != null) {
+                    val file = java.io.File(resolvedPath)
+                    if (file.exists()) {
+                        updateMp4CreationDate(file, newDateMs)
+                        runCatching { file.setLastModified(newDateMs) }
+                    }
+                }
+                val finalDateTaken = newDateMs ?: oldDateTaken
+                val result = if (finalDateTaken != null) {
+                    applyValues(uri, ContentValues().apply {
+                        put(MediaStore.MediaColumns.DATE_TAKEN, finalDateTaken)
+                    })
+                } else WriteResult.Ok
+
+                if (resolvedPath != null) {
+                    runCatching {
+                        android.media.MediaScannerConnection.scanFile(context, arrayOf(resolvedPath), null, null)
+                    }
+                }
+                return result
             }
 
             val ext = resolver.getType(uri)?.let { android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(it) } ?: "jpg"
@@ -467,6 +496,7 @@ class MediaStoreRepository(
             android.util.Log.e("GorillaGallery", "Exception during edit", e)
             WriteResult.Error(e.message ?: "Unknown error")
         }
+    }
 
     /** Rename a MediaStore item in place. Non-owned media needs a user consent grant. */
     fun tryRename(uri: Uri, newDisplayName: String): WriteResult =
@@ -507,6 +537,55 @@ class MediaStoreRepository(
 
     private fun normalizePath(path: String): String =
         path.trim('/').let { if (it.isEmpty()) it else "$it/" }
+
+    private fun updateMp4CreationDate(file: java.io.File, newDateMs: Long): Boolean {
+        if (!file.exists() || !file.canWrite()) return false
+        return runCatching {
+            java.io.RandomAccessFile(file, "rw").use { raf ->
+                val epoch1904 = 2082844800L
+                val mp4TimeSec = (newDateMs / 1000L) + epoch1904
+                val fileLength = raf.length()
+
+                fun scanBoxes(endOffset: Long) {
+                    while (raf.filePointer < endOffset) {
+                        val boxPos = raf.filePointer
+                        if (boxPos + 8 > endOffset) break
+                        val sizeInt = raf.readInt()
+                        val typeBytes = ByteArray(4)
+                        raf.readFully(typeBytes)
+                        val type = String(typeBytes, Charsets.US_ASCII)
+
+                        val boxSize = when (sizeInt) {
+                            1 -> if (boxPos + 16 <= endOffset) raf.readLong() else return
+                            0 -> endOffset - boxPos
+                            else -> sizeInt.toLong() and 0xFFFFFFFFL
+                        }
+                        if (boxSize < 8 || boxPos + boxSize > fileLength) break
+
+                        if (type == "moov" || type == "trak" || type == "mdia") {
+                            scanBoxes(boxPos + boxSize)
+                        } else if (type == "mvhd" || type == "tkhd" || type == "mdhd") {
+                            val headerSize = if (sizeInt == 1) 16 else 8
+                            val dataPos = boxPos + headerSize
+                            raf.seek(dataPos)
+                            val version = raf.readByte().toInt()
+                            raf.skipBytes(3) // flags
+                            if (version == 0) {
+                                raf.writeInt(mp4TimeSec.toInt())
+                                raf.writeInt(mp4TimeSec.toInt())
+                            } else if (version == 1) {
+                                raf.writeLong(mp4TimeSec)
+                                raf.writeLong(mp4TimeSec)
+                            }
+                        }
+                        raf.seek(boxPos + boxSize)
+                    }
+                }
+                scanBoxes(fileLength)
+                true
+            }
+        }.getOrDefault(false)
+    }
 
     companion object {
         // How many most-recently-modified rows the incremental scan reads. Comfortably covers any

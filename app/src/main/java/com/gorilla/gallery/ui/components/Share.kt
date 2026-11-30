@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import java.io.File
 import java.util.ArrayList
@@ -34,12 +35,12 @@ fun shareItems(context: Context, items: List<MediaItem>) {
         }
     }
     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(intent, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.action_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 fun exportAsZip(context: Context, items: List<MediaItem>, albumName: String) {
     if (items.isEmpty()) return
-    android.widget.Toast.makeText(context, "Zipping ${items.size} items...", android.widget.Toast.LENGTH_SHORT).show()
+    android.widget.Toast.makeText(context, context.getString(R.string.share_zipping_status, items.size), android.widget.Toast.LENGTH_SHORT).show()
     Thread {
         try {
             val zipFile = File(context.cacheDir, "${albumName.replace(" ", "_")}_export.zip")
@@ -61,7 +62,7 @@ fun exportAsZip(context: Context, items: List<MediaItem>, albumName: String) {
                 type = "application/zip"
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Export Album").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_export_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             e.printStackTrace()
         }

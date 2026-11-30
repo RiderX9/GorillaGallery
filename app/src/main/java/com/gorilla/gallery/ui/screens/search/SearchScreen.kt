@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.AppViewModel
 import com.gorilla.gallery.ui.components.EmptyState
@@ -115,8 +117,8 @@ fun SearchScreen(
                     onOpenPets = onOpenPets,
                 )
                 results.isEmpty() -> EmptyState(
-                    title = "No results",
-                    subtitle = "Nothing matches \"$query\".",
+                    title = stringResource(R.string.search_no_results_title),
+                    subtitle = stringResource(R.string.search_no_results_message, query),
                     icon = Icons.Rounded.SearchOff,
                 )
                 else -> MediaGrid(
@@ -149,7 +151,7 @@ fun SearchScreen(
                 .background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)
                 .onSizeChanged { headerHeight = it.height }
         ) {
-            ScreenTitle("Search")
+            ScreenTitle(stringResource(R.string.search_title))
             SearchBar(
                 query = query,
                 onQueryChange = vm::setQuery,
@@ -181,11 +183,11 @@ private fun SearchBar(
     androidx.compose.material3.OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text("Photos, albums, dates, people...", color = LocalAppColors.current.textSecondary, fontSize = 14.5.sp) },
+        placeholder = { Text(stringResource(R.string.search_hint), color = LocalAppColors.current.textSecondary, fontSize = 14.5.sp) },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Rounded.Search,
-                contentDescription = "Search",
+                contentDescription = stringResource(R.string.search_title),
                 tint = if (query.isNotEmpty()) LocalDynamicColors.current.accent else LocalAppColors.current.textSecondary
             )
         },
@@ -194,7 +196,7 @@ private fun SearchBar(
                 androidx.compose.material3.IconButton(onClick = onClear) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Clear",
+                        contentDescription = stringResource(R.string.action_clear),
                         tint = LocalAppColors.current.textSecondary
                     )
                 }
@@ -264,8 +266,8 @@ private fun SearchCategories(
 
         item {
             CategorySection(
-                eyebrow = "CATEGORIES",
-                title = "Media Types",
+                eyebrow = stringResource(R.string.search_categories_eyebrow),
+                title = stringResource(R.string.search_categories_title),
                 showSeeAll = false
             ) {
                 MediaTypesGrid(
@@ -279,8 +281,8 @@ private fun SearchCategories(
 
         item {
             CategorySection(
-                eyebrow = "SUBJECTS",
-                title = "Showcase",
+                eyebrow = stringResource(R.string.search_subjects_eyebrow),
+                title = stringResource(R.string.search_subjects_title),
                 showSeeAll = false
             ) {
                 SubjectsGrid(
@@ -338,7 +340,7 @@ private fun MediaTypesGrid(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MediaTypeTile(
-                title = "Videos",
+                title = stringResource(R.string.album_videos),
                 icon = Icons.Rounded.PlayArrow,
                 iconColor = Color(0xFF38BDF8),
                 iconBg = Color(0xFF38BDF8).copy(alpha = 0.14f),
@@ -346,7 +348,7 @@ private fun MediaTypesGrid(
                 onClick = onOpenVideos,
             )
             MediaTypeTile(
-                title = "Favorites",
+                title = stringResource(R.string.album_favorites),
                 icon = Icons.Rounded.FavoriteBorder,
                 iconColor = Color(0xFFFB7185),
                 iconBg = Color(0xFFFB7185).copy(alpha = 0.14f),
@@ -356,7 +358,7 @@ private fun MediaTypesGrid(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MediaTypeTile(
-                title = "RAW Shots",
+                title = stringResource(R.string.cat_raw_shots),
                 icon = Icons.Rounded.Camera,
                 iconColor = Color(0xFF34D399),
                 iconBg = Color(0xFF34D399).copy(alpha = 0.14f),
@@ -364,7 +366,7 @@ private fun MediaTypesGrid(
                 onClick = onOpenRaw,
             )
             MediaTypeTile(
-                title = "Documents",
+                title = stringResource(R.string.cat_documents),
                 icon = Icons.Rounded.Description,
                 iconColor = Color(0xFFF0ABFC),
                 iconBg = Color(0xFFF0ABFC).copy(alpha = 0.14f),
@@ -394,7 +396,7 @@ private fun MediaTypeTile(title: String, icon: androidx.compose.ui.graphics.vect
                 Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(15.dp))
             }
             Spacer(Modifier.width(12.dp))
-            Text(title, color = appColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp)
+            Text(title, color = appColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
@@ -414,8 +416,8 @@ private fun RecentSearchesRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("RECENT SEARCHES", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = appColors.textSecondary)
-            Text("Clear", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = LocalDynamicColors.current.accent, modifier = Modifier.clickable { onClear() })
+            Text(stringResource(R.string.search_recent), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = appColors.textSecondary)
+            Text(stringResource(R.string.action_clear), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = LocalDynamicColors.current.accent, modifier = Modifier.clickable { onClear() })
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
@@ -470,8 +472,8 @@ private fun SubjectsGrid(
             .border(1.dp, appColors.borderGlass, RoundedCornerShape(22.dp))
     ) {
         SubjectRowItem(
-            title = "Nature",
-            subtitle = "Plants, flowers & outdoors",
+            title = stringResource(R.string.subject_nature_title),
+            subtitle = stringResource(R.string.subject_nature_subtitle),
             icon = Icons.Rounded.Eco,
             iconColor = Color(0xFF34D399),
             iconBg = Color(0xFF34D399).copy(alpha = 0.14f),
@@ -488,8 +490,8 @@ private fun SubjectsGrid(
         )
 
         SubjectRowItem(
-            title = "Pets",
-            subtitle = "Cats, dogs, companions",
+            title = stringResource(R.string.subject_pets_title),
+            subtitle = stringResource(R.string.subject_pets_subtitle),
             icon = Icons.Rounded.Pets,
             iconColor = Color(0xFFFBBF24),
             iconBg = Color(0xFFFBBF24).copy(alpha = 0.14f),
@@ -541,7 +543,7 @@ private fun SubjectRowItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(title, color = appColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp)
+                Text(title, color = appColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 
             }
             Text(subtitle, color = appColors.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

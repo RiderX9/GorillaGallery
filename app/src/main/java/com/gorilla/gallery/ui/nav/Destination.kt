@@ -1,5 +1,6 @@
 package com.gorilla.gallery.ui.nav
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.Folder
@@ -7,17 +8,19 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.gorilla.gallery.R
 
 /** Top-level navigation destinations shown in the GlassNavigationBar. */
 enum class Destination(
     val route: String,
     val label: String,
+    @StringRes val labelRes: Int,
     val icon: ImageVector,
 ) {
-    Timeline("timeline", "Photos", Icons.Rounded.Photo),
-    Albums("albums", "Albums", Icons.Rounded.Folder),
-    Search("search", "Search", Icons.Rounded.Search),
-    Settings("settings", "Settings", Icons.Rounded.Settings);
+    Timeline("timeline", "Photos", R.string.nav_photos, Icons.Rounded.Photo),
+    Albums("albums", "Albums", R.string.nav_albums, Icons.Rounded.Folder),
+    Search("search", "Search", R.string.nav_search, Icons.Rounded.Search),
+    Settings("settings", "Settings", R.string.nav_settings, Icons.Rounded.Settings);
 
     companion object {
         val bottomBar = listOf(Timeline, Albums, Settings)

@@ -37,6 +37,7 @@ class GalleryApp : Application(), ImageLoaderFactory {
         private set
 
     val itemBounds = androidx.compose.runtime.mutableStateMapOf<android.net.Uri, androidx.compose.ui.geometry.Rect>()
+    val itemThumbnails = java.util.concurrent.ConcurrentHashMap<android.net.Uri, android.graphics.Bitmap>()
 
     override fun onCreate() {
         super.onCreate()

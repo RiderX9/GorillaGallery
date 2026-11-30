@@ -29,8 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.theme.kernelSuGlassBackdrop
 import com.gorilla.gallery.ui.theme.LocalAppColors
 import com.gorilla.gallery.ui.theme.LocalDynamicColors
@@ -70,35 +73,40 @@ fun SelectionActionBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
+                modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "$count Selected",
+                    text = stringResource(R.string.selection_count, count),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    color = LocalAppColors.current.textPrimary
+                    color = LocalAppColors.current.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 val interaction = remember { MutableInteractionSource() }
                 Text(
-                    text = if (allSelected) "Deselect All" else "Select All",
+                    text = if (allSelected) stringResource(R.string.action_deselect_all) else stringResource(R.string.action_select_all),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = LocalDynamicColors.current.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .pressScale(interaction)
                         .clickable(interactionSource = interaction, indication = null) { onSelectAll() }
                         .padding(top = 2.dp)
                 )
             }
-            Spacer(Modifier.width(28.dp))
+            Spacer(Modifier.width(18.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ActionIcon(Icons.Rounded.Share, "Share", onShare)
-                ActionIcon(Icons.Rounded.Favorite, "Favorite", onFavorite)
-                ActionIcon(Icons.Rounded.Lock, "Lock", onSecure)
-                ActionIcon(Icons.Rounded.Delete, "Delete", onDelete)
+                ActionIcon(Icons.Rounded.Share, stringResource(R.string.action_share), onShare)
+                ActionIcon(Icons.Rounded.Favorite, stringResource(R.string.action_favorite), onFavorite)
+                ActionIcon(Icons.Rounded.Lock, stringResource(R.string.action_lock), onSecure)
+                ActionIcon(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete)
             }
         }
     }
@@ -133,7 +141,7 @@ fun InternalSelectionActionBar(
     onShare: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
-    restoreLabel: String = "Restore",
+    restoreLabel: String = stringResource(R.string.action_restore),
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
 ) {
@@ -155,34 +163,39 @@ fun InternalSelectionActionBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
+                modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "$count Selected",
+                    text = stringResource(R.string.selection_count, count),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    color = LocalAppColors.current.textPrimary
+                    color = LocalAppColors.current.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 val interaction = remember { MutableInteractionSource() }
                 Text(
-                    text = if (allSelected) "Deselect All" else "Select All",
+                    text = if (allSelected) stringResource(R.string.action_deselect_all) else stringResource(R.string.action_select_all),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = LocalDynamicColors.current.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .pressScale(interaction)
                         .clickable(interactionSource = interaction, indication = null) { onSelectAll() }
                         .padding(top = 2.dp)
                 )
             }
-            Spacer(Modifier.width(28.dp))
+            Spacer(Modifier.width(18.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ActionIcon(Icons.Rounded.Share, "Share", onShare)
+                ActionIcon(Icons.Rounded.Share, stringResource(R.string.action_share), onShare)
                 ActionIcon(Icons.Rounded.RestoreFromTrash, restoreLabel, onRestore)
-                ActionIcon(Icons.Rounded.Delete, "Delete", onDelete)
+                ActionIcon(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete)
             }
         }
     }

@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.request.ImageRequest
 import com.gorilla.gallery.AppContainer
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.data.repo.WriteResult
 import com.gorilla.gallery.data.settings.AppSettings
@@ -70,6 +71,9 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     private val editorRepo = container.photoEditorRepository
 
     val videoTextureViews = java.util.concurrent.ConcurrentHashMap<Long, android.view.TextureView>()
+    var editorVideoFrame: android.graphics.Bitmap? = null
+    var editorPhotoBitmap: android.graphics.Bitmap? = null
+    var isViewerVideoReady by mutableStateOf(false)
     val settings: StateFlow<AppSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
@@ -81,6 +85,9 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
 
     var refreshTrigger by mutableStateOf(0)
         private set
+
+    var isEditorReady by mutableStateOf(false)
+    var lastSavedCopyUri by mutableStateOf<Uri?>(null)
 
     fun bumpRefresh() {
         refreshTrigger++
@@ -179,18 +186,28 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val focusedItem: StateFlow<MediaItem?> = _focusedItem.asStateFlow()
 
     /** Extract the current photo's palette → drives the reactive background + ADAPTIVE accent. */
-    fun onPhotoFocused(item: MediaItem) {
+    fun onPhotoFocused(item: MediaItem, delayPaletteMs: Long = 350L) {
         _focusedItem.value = item
+        if (settings.value.accent != com.gorilla.gallery.data.settings.AccentChoice.ADAPTIVE) return
         viewModelScope.launch(Dispatchers.IO) {
+            if (delayPaletteMs > 0) {
+                kotlinx.coroutines.delay(delayPaletteMs)
+            }
+            if (_focusedItem.value?.uri != item.uri) return@launch
             val accent = settings.value.accent.resolve(isDark)
             val bmp = loadBitmap(item.uri)
+            if (_focusedItem.value?.uri != item.uri) return@launch
             _dynamicColors.value = paletteColorsFrom(bmp, accent)
         }
     }
 
     /** Reset to the default muted fallback (e.g. when leaving the viewer). */
     fun resetPalette() {
-        _dynamicColors.value = DynamicColors(accent = settings.value.accent.resolve(isDark))
+        if (settings.value.accent != com.gorilla.gallery.data.settings.AccentChoice.ADAPTIVE) return
+        val defaultDynamic = DynamicColors(accent = settings.value.accent.resolve(isDark))
+        if (_dynamicColors.value != defaultDynamic) {
+            _dynamicColors.value = defaultDynamic
+        }
     }
 
     private suspend fun loadBitmap(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
@@ -213,8 +230,13 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
 
     // ---- Trash / Delete / Secure (consent-driven) -----------------------------
 
-    fun moveToTrash(items: List<MediaItem>) {
-        if (items.isEmpty()) return
+    private var pendingTrashCallback: ((Boolean) -> Unit)? = null
+
+    fun moveToTrash(items: List<MediaItem>, onResult: ((Boolean) -> Unit)? = null) {
+        if (items.isEmpty()) {
+            onResult?.invoke(false)
+            return
+        }
         viewModelScope.launch {
             val useTrash = settings.value.moveToTrashByDefaultForDelete
             val canDirect = (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager())
@@ -222,19 +244,33 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             
             if (useTrash) {
                 if (canDirect) {
+                    onResult?.invoke(true)
                     trashRepo.directTrash(items)
-                    if (!skipToasts) showSnackbar.tryEmit("Moved to Trash")
+                    if (!skipToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_moved_to_trash))
                 } else {
-                    val prep = trashRepo.prepareTrash(items)
-                    _pendingConsent.tryEmit(ConsentRequest.Trash(prep.sender, prep.mediaIds, prep.trashIds))
+                    try {
+                        val prep = trashRepo.prepareTrash(items)
+                        pendingTrashCallback = onResult
+                        _pendingConsent.tryEmit(ConsentRequest.Trash(prep.sender, prep.mediaIds, prep.trashIds))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        onResult?.invoke(false)
+                    }
                 }
             } else {
                 if (canDirect) {
+                    onResult?.invoke(true)
                     trashRepo.directDeleteForeverOriginals(items)
-                    if (!skipToasts) showSnackbar.tryEmit("Deleted permanently")
+                    if (!skipToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_deleted_permanently))
                 } else {
-                    val prep = trashRepo.prepareDeleteForeverOriginals(items)
-                    _pendingConsent.tryEmit(ConsentRequest.Trash(prep.sender, prep.mediaIds, prep.trashIds))
+                    try {
+                        val prep = trashRepo.prepareDeleteForeverOriginals(items)
+                        pendingTrashCallback = onResult
+                        _pendingConsent.tryEmit(ConsentRequest.Trash(prep.sender, prep.mediaIds, prep.trashIds))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        onResult?.invoke(false)
+                    }
                 }
             }
         }
@@ -248,7 +284,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             
             if (canDirect) {
                 secureRepo.directMoveIn(items)
-                if (!skipToasts) showSnackbar.tryEmit("Moved to Secure Folder")
+                if (!skipToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_moved_to_secure))
             } else {
                 val prep = secureRepo.prepareMoveIn(items)
                 _pendingConsent.tryEmit(
@@ -266,14 +302,14 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     fun restoreFromTrash(trashId: String) {
         viewModelScope.launch {
             trashRepo.restore(trashId)
-            showSnackbar.tryEmit("Restored")
+            showSnackbar.tryEmit(container.context.getString(R.string.action_restore))
         }
     }
 
     fun emptyTrash() {
         viewModelScope.launch {
             trashRepo.emptyAll()
-            showSnackbar.tryEmit("Trash emptied")
+            showSnackbar.tryEmit(container.context.getString(R.string.trash_empty_title))
         }
     }
 
@@ -281,7 +317,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         val id = item.secureId ?: return
         viewModelScope.launch {
             secureRepo.moveOut(id)
-            showSnackbar.tryEmit("Moved out of Secure Folder")
+            showSnackbar.tryEmit(container.context.getString(R.string.toast_restored_from_secure))
         }
     }
     
@@ -383,7 +419,12 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             }
             if (importedCount > 0) {
                 mediaRepo.refreshNow()
-                showSnackbar.tryEmit("Imported $importedCount items")
+                val msg = if (importedCount == 1) {
+                    container.context.getString(R.string.notification_added_single, 1)
+                } else {
+                    container.context.getString(R.string.notification_added_multi, importedCount)
+                }
+                showSnackbar.tryEmit(msg)
             }
         }
     }
@@ -395,7 +436,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 item.secureId != null -> secureRepo.deleteForever(item.secureId)
                 else -> return@launch
             }
-            if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit("Deleted")
+            if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_deleted_permanently))
         }
     }
 
@@ -410,8 +451,8 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             val newName = mediaRepo.renamedDisplayName(item, newBaseName)
             performWrite(
-                okMsg = "Renamed",
-                failMsg = "Rename failed",
+                okMsg = container.context.getString(R.string.toast_album_renamed),
+                failMsg = container.context.getString(R.string.toast_rename_unsupported),
                 op = { mediaRepo.tryRename(item.uri, newName) },
                 onSuccess = { mediaRepo.updateCachedItemMetadata(item.id, newName, null) },
             )
@@ -427,8 +468,8 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             } else item.displayName
             
             performWrite(
-                okMsg = "Metadata updated",
-                failMsg = "Update failed",
+                okMsg = container.context.getString(R.string.toast_metadata_updated),
+                failMsg = container.context.getString(R.string.toast_rename_unsupported),
                 op = { 
                     // rename if needed
                     var result: com.gorilla.gallery.data.repo.WriteResult = com.gorilla.gallery.data.repo.WriteResult.Ok
@@ -436,9 +477,9 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                         result = mediaRepo.tryRename(item.uri, newName)
                     }
                     
-                    // edit EXIF
+                    // edit EXIF / video date
                     if (result is com.gorilla.gallery.data.repo.WriteResult.Ok && (newLat != null || newLng != null || newDateMs != null)) {
-                        result = mediaRepo.tryEditExif(item.uri, newDateMs, newLat, newLng)
+                        result = mediaRepo.tryEditExif(item.uri, newDateMs, newLat, newLng, item.absolutePath)
                     }
                     result
                 },
@@ -459,8 +500,8 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     fun moveToAlbum(item: MediaItem, targetRelativePath: String) {
         viewModelScope.launch(Dispatchers.IO) {
             performWrite(
-                okMsg = "Moved", 
-                failMsg = "Move failed", 
+                okMsg = container.context.getString(R.string.toast_album_moved), 
+                failMsg = container.context.getString(R.string.toast_rename_unsupported), 
                 op = { mediaRepo.tryMove(item.uri, targetRelativePath) },
                 onSuccess = { mediaRepo.refreshItem(item.id) }
             )
@@ -502,7 +543,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         val clipboard = container.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clip = ClipData.newUri(container.context.contentResolver, item.displayName, item.uri)
         clipboard?.setPrimaryClip(clip)
-        showSnackbar.tryEmit("Copied to clipboard")
+        showSnackbar.tryEmit(container.context.getString(R.string.toast_copied_clipboard))
     }
 
     /** Hand the image to Android's native wallpaper picker. */
@@ -536,13 +577,13 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     context.startActivity(
-                        Intent.createChooser(fallback, "Set as wallpaper")
+                        Intent.createChooser(fallback, context.getString(R.string.opt_wallpaper_title))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     )
                 }
             }.isSuccess
-            if (!ok) showSnackbar.tryEmit("Couldn't open wallpaper picker")
+            if (!ok) showSnackbar.tryEmit(context.getString(R.string.toast_wallpaper_failed))
         }
     }
 
@@ -570,22 +611,26 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     fun onConsentResult(request: ConsentRequest, approved: Boolean) {
         viewModelScope.launch {
             when (request) {
-                is ConsentRequest.Trash ->
+                is ConsentRequest.Trash -> {
+                    val cb = pendingTrashCallback
+                    pendingTrashCallback = null
                     if (approved) {
                         trashRepo.onTrashConfirmed(request.mediaIds)
-                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(if (request.trashIds.isEmpty()) "Deleted permanently" else "Moved to Trash")
+                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(if (request.trashIds.isEmpty()) container.context.getString(R.string.toast_deleted_permanently) else container.context.getString(R.string.toast_moved_to_trash))
                     } else trashRepo.rollback(request.trashIds)
+                    cb?.invoke(approved)
+                }
 
                 is ConsentRequest.Delete ->
                     if (approved) {
                         mediaRepo.dropCached(request.mediaIds)
-                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit("Deleted")
+                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_deleted_permanently))
                     }
 
                 is ConsentRequest.SecureIn ->
                     if (approved) {
                         secureRepo.onMoveInConfirmed(request.mediaIds, request.originalUris)
-                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit("Moved to Secure Folder")
+                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_moved_to_secure))
                     } else secureRepo.rollback(request.secureIds)
 
                 is ConsentRequest.Overwrite -> {
@@ -625,7 +670,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                         }
                         
                         kotlinx.coroutines.delay(150)
-                        showSnackbar.tryEmit("Saved")
+                        showSnackbar.tryEmit(container.context.getString(R.string.toast_photo_saved))
                     }
                     pendingOverwriteBitmap = null
                     pendingOverwriteUri = null

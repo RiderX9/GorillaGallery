@@ -2,8 +2,10 @@ package com.gorilla.gallery.ui.screens.timeline
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.settings.DateGranularity
 import com.gorilla.gallery.ui.components.MediaSection
+import com.gorilla.gallery.ui.components.SortMode
 import com.gorilla.gallery.ui.viewModelFactory
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,8 +34,8 @@ class TimelineViewModel(
     private val _sortAscending = kotlinx.coroutines.flow.MutableStateFlow(false)
     val sortAscending: StateFlow<Boolean> = _sortAscending
     
-    private val _sortMode = kotlinx.coroutines.flow.MutableStateFlow("Date Taken")
-    val sortMode: StateFlow<String> = _sortMode
+    private val _sortMode = kotlinx.coroutines.flow.MutableStateFlow(SortMode.DATE_TAKEN)
+    val sortMode: StateFlow<SortMode> = _sortMode
 
     val uiState: StateFlow<TimelineUiState> =
         combine(
@@ -47,28 +49,30 @@ class TimelineViewModel(
             val granularity = args[1] as DateGranularity
             val libraryEmpty = args[2] as Boolean?
             val ascending = args[3] as Boolean
-            val mode = args[4] as String
+            val mode = args[4] as SortMode
             
             when {
                 items.isNotEmpty() -> {
                     val sorted = when (mode) {
-                        "Date Taken" -> items.sortedBy { it.dateTakenMs }
-                        "Date Modified" -> items.sortedBy { it.dateModifiedSec }
-                        "Name (A-Z)" -> items.sortedBy { it.displayName }
-                        "File Size" -> items.sortedBy { it.sizeBytes }
-                        else -> items.sortedBy { it.dateTakenMs }
+                        SortMode.DATE_TAKEN -> items.sortedBy { it.dateTakenMs }
+                        SortMode.DATE_MODIFIED -> items.sortedBy { it.dateModifiedSec }
+                        SortMode.NAME -> items.sortedBy { it.displayName }
+                        SortMode.FILE_SIZE -> items.sortedBy { it.sizeBytes }
                     }
                     val ordered = if (ascending) sorted else sorted.reversed()
                     
-                    val sections = if (mode == "Date Taken" || mode == "Date Modified") {
-                        com.gorilla.gallery.ui.screens.timeline.groupByDate(ordered, granularity, ascending)
+                    val sections = if (mode == SortMode.DATE_TAKEN || mode == SortMode.DATE_MODIFIED) {
+                        com.gorilla.gallery.ui.screens.timeline.groupByDate(ordered, granularity, ascending, container.context)
                     } else {
                         val headerLabel = if (granularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (mode) {
-                            "Name (A-Z)" -> if (ascending) "Name (A-Z)" else "Name (Z-A)"
-                            "File Size" -> if (ascending) "File Size ↑" else "File Size ↓"
-                            else -> mode
+                            SortMode.NAME -> if (ascending) container.context.getString(R.string.sort_name_az) else container.context.getString(R.string.sort_name_za)
+                            SortMode.FILE_SIZE -> {
+                                val base = container.context.getString(R.string.sort_file_size)
+                                if (ascending) "$base ↑" else "$base ↓"
+                            }
+                            else -> container.context.getString(mode.labelRes)
                         }
-                        listOf(MediaSection(mode, headerLabel, ordered))
+                        listOf(MediaSection(mode.name, headerLabel, ordered))
                     }
                     TimelineUiState.Content(sections)
                 }
@@ -85,7 +89,7 @@ class TimelineViewModel(
         _sortAscending.value = ascending
     }
     
-    fun setSortMode(mode: String) {
+    fun setSortMode(mode: SortMode) {
         _sortMode.value = mode
     }
 

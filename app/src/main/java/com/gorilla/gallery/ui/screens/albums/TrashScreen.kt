@@ -33,14 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.AppViewModel
 import com.gorilla.gallery.ui.components.EmptyState
 import com.gorilla.gallery.ui.components.MediaGrid
 import com.gorilla.gallery.ui.components.MediaSection
+import com.gorilla.gallery.ui.components.SortMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Full-screen Trash overlay: restore individual items or empty everything. */
@@ -70,28 +73,29 @@ fun TrashScreen(
     val selectedItems = remember(selected, items) { items.filter { it.id in selected } }
     var showDeleteConfirm by remember { mutableStateOf<List<MediaItem>?>(null) }
 
-    var selectedFilter by remember { mutableStateOf("All Media") }
+    val allMediaLabel = stringResource(R.string.filter_all_media)
+    val photosLabel = stringResource(R.string.album_photos)
+    val videosLabel = stringResource(R.string.album_videos)
+
+    var selectedFilter by remember { mutableStateOf(allMediaLabel) }
     var searchQuery by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf("Date Taken") }
+    var sortMode by remember { mutableStateOf(SortMode.DATE_TAKEN) }
     var sortAscending by remember { mutableStateOf(false) }
 
-    val filteredItems = remember(items, selectedFilter, searchQuery, sortMode, sortAscending) {
-        val filtered = if (selectedFilter == "All") items else items.filter {
-            when (selectedFilter) {
-                "Photos" -> !it.isVideo
-                "Videos" -> it.isVideo
-                else -> true
-            }
+    val filteredItems = remember(items, selectedFilter, searchQuery, sortMode, sortAscending, photosLabel, videosLabel) {
+        val filtered = when (selectedFilter) {
+            photosLabel -> items.filter { !it.isVideo }
+            videosLabel -> items.filter { it.isVideo }
+            else -> items
         }
         val searched = if (searchQuery.isBlank()) filtered else filtered.filter {
             it.displayName.contains(searchQuery, ignoreCase = true)
         }
         val sorted = when (sortMode) {
-            "Date Taken" -> searched.sortedBy { it.dateTakenMs }
-            "Date Modified" -> searched.sortedBy { it.dateModifiedSec }
-            "Name (A-Z)" -> searched.sortedBy { it.displayName }
-            "File Size" -> searched.sortedBy { it.sizeBytes }
-            else -> searched.sortedBy { it.dateTakenMs }
+            SortMode.DATE_TAKEN -> searched.sortedBy { it.dateTakenMs }
+            SortMode.DATE_MODIFIED -> searched.sortedBy { it.dateModifiedSec }
+            SortMode.NAME -> searched.sortedBy { it.displayName }
+            SortMode.FILE_SIZE -> searched.sortedBy { it.sizeBytes }
         }
         if (sortAscending) sorted else sorted.reversed()
     }
@@ -99,14 +103,15 @@ fun TrashScreen(
     var headerHeightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val topPadding = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() }
     val gridBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
-    androidx.activity.compose.BackHandler(onBack = onBack)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.activity.compose.BackHandler(enabled = !viewerOpen, onBack = onBack)
     Box(Modifier.fillMaxSize().background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
         Box(Modifier.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
             if (items.isEmpty()) {
                 Box(Modifier.fillMaxSize()) {
                     EmptyState(
-                        title = "Trash is empty",
-                        subtitle = "Deleted photos stay here for 30 days before they're removed.",
+                        title = stringResource(R.string.trash_empty_title),
+                        subtitle = stringResource(R.string.trash_empty_subtitle),
                         icon = Icons.Rounded.DeleteForever,
                     )
                 }
@@ -116,36 +121,36 @@ fun TrashScreen(
                     contentKey = { it }
                 ) { state ->
                     val (currentSortMode, currentSortAscending) = state
-                    val currentItems = remember(items, selectedFilter, searchQuery, currentSortMode, currentSortAscending) {
-                        val filtered = if (selectedFilter == "All") items else items.filter {
-                            when (selectedFilter) {
-                                "Photos" -> !it.isVideo
-                                "Videos" -> it.isVideo
-                                else -> true
-                            }
+                    val currentItems = remember(items, selectedFilter, searchQuery, currentSortMode, currentSortAscending, photosLabel, videosLabel) {
+                        val filtered = when (selectedFilter) {
+                            photosLabel -> items.filter { !it.isVideo }
+                            videosLabel -> items.filter { it.isVideo }
+                            else -> items
                         }
                         val searched = if (searchQuery.isBlank()) filtered else filtered.filter {
                             it.displayName.contains(searchQuery, ignoreCase = true)
                         }
                         val sorted = when (currentSortMode) {
-                            "Date Taken" -> searched.sortedBy { it.dateTakenMs }
-                            "Date Modified" -> searched.sortedBy { it.dateModifiedSec }
-                            "Name (A-Z)" -> searched.sortedBy { it.displayName }
-                            "File Size" -> searched.sortedBy { it.sizeBytes }
-                            else -> searched.sortedBy { it.dateTakenMs }
+                            SortMode.DATE_TAKEN -> searched.sortedBy { it.dateTakenMs }
+                            SortMode.DATE_MODIFIED -> searched.sortedBy { it.dateModifiedSec }
+                            SortMode.NAME -> searched.sortedBy { it.displayName }
+                            SortMode.FILE_SIZE -> searched.sortedBy { it.sizeBytes }
                         }
                         if (currentSortAscending) sorted else sorted.reversed()
                     }
                     MediaGrid(
                     viewerOpen = viewerOpen,
                     focusedItem = focusedItem,
-                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == "Date Taken" || currentSortMode == "Date Modified") com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending) else {
+                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context) else {
                             val headerLabel = if (settings.dateGranularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (currentSortMode) {
-                                "Name (A-Z)" -> if (currentSortAscending) "Name (A-Z)" else "Name (Z-A)"
-                                "File Size" -> if (currentSortAscending) "File Size ↑" else "File Size ↓"
-                                else -> currentSortMode
+                                SortMode.NAME -> if (currentSortAscending) stringResource(R.string.sort_name_az) else stringResource(R.string.sort_name_za)
+                                SortMode.FILE_SIZE -> {
+                                    val base = stringResource(R.string.sort_file_size)
+                                    if (currentSortAscending) "$base ↑" else "$base ↓"
+                                }
+                                else -> stringResource(currentSortMode.labelRes)
                             }
-                            listOf(MediaSection(currentSortMode, headerLabel, currentItems))
+                            listOf(MediaSection(currentSortMode.name, headerLabel, currentItems))
                         },
                         columns = settings.gridColumns,
                         selectionMode = selectionMode,
@@ -183,6 +188,7 @@ fun TrashScreen(
                 else confirmEmpty = true 
             }, 
             count = filteredItems.size, 
+            filters = listOf(allMediaLabel, photosLabel, videosLabel),
             selectedFilter = selectedFilter, 
             onFilterSelected = { selectedFilter = it },
             searchQuery = searchQuery,
@@ -195,7 +201,6 @@ fun TrashScreen(
             modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height }
         )
         
-        val context = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.animation.AnimatedVisibility(
             visible = selectionMode,
             enter = androidx.compose.animation.slideInVertically(com.gorilla.gallery.ui.theme.SpringSpecs.OffsetSpring) { it } + androidx.compose.animation.fadeIn(com.gorilla.gallery.ui.theme.SpringSpecs.Standard),
@@ -232,15 +237,15 @@ fun TrashScreen(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = selectionMode) { clearSelection() }
+    androidx.activity.compose.BackHandler(enabled = !viewerOpen && selectionMode) { clearSelection() }
     if (confirmEmpty) {
         GlassAlertDialog(
             onDismissRequest = { confirmEmpty = false },
-            title = "Empty Trash?",
-            text = "All ${items.size} items will be permanently deleted. This cannot be undone.",
-            confirmLabel = "Empty",
+            title = stringResource(R.string.dialog_empty_trash_title),
+            text = stringResource(R.string.dialog_empty_trash_message, items.size),
+            confirmLabel = stringResource(R.string.dialog_empty_trash_confirm),
             onConfirm = { app.emptyTrash(); confirmEmpty = false },
-            dismissLabel = "Cancel",
+            dismissLabel = stringResource(R.string.dialog_cancel),
             onDismiss = { confirmEmpty = false }
         )
     }
@@ -248,15 +253,15 @@ fun TrashScreen(
     showDeleteConfirm?.let { itemsToDelete ->
         GlassAlertDialog(
             onDismissRequest = { showDeleteConfirm = null },
-            title = "Delete ${itemsToDelete.size} item${if (itemsToDelete.size > 1) "s" else "" }?",
-            text = "Permanently delete?",
-            confirmLabel = "Delete",
+            title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
+            text = stringResource(R.string.dialog_delete_permanent_prompt),
+            confirmLabel = stringResource(R.string.dialog_delete_confirm),
             onConfirm = {
                 showDeleteConfirm = null
                 itemsToDelete.forEach { app.deleteInternalItem(it) }
                 clearSelection()
             },
-            dismissLabel = "Cancel",
+            dismissLabel = stringResource(R.string.dialog_cancel),
             onDismiss = { showDeleteConfirm = null }
         )
     }
@@ -269,21 +274,23 @@ private fun Header(
     canEmpty: Boolean,
     onEmpty: () -> Unit,
     count: Int,
+    filters: List<String>,
     selectedFilter: String,
     onFilterSelected: (String) -> Unit,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    sortMode: String,
-    onSortModeChange: (String) -> Unit,
+    sortMode: SortMode,
+    onSortModeChange: (SortMode) -> Unit,
     sortAscending: Boolean,
     onSortAscendingChange: (Boolean) -> Unit,
     backdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
     modifier: Modifier = Modifier
 ) {
+    val emptyLabel = stringResource(R.string.action_empty_trash)
     com.gorilla.gallery.ui.components.AlbumHeader(
-        title = "Trash Bin",
+        title = stringResource(R.string.trash_title),
         eyebrow = "",
-        countText = "$count items",
+        countText = if (count == 1) stringResource(R.string.album_item_count, 1) else stringResource(R.string.album_items_count, count),
         onBack = onBack,
         onSelectToggle = null,
         isSelectionMode = false,
@@ -303,20 +310,23 @@ private fun Header(
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = androidx.compose.material.icons.Icons.Rounded.DeleteForever,
-                    contentDescription = "Empty",
+                    contentDescription = emptyLabel,
                     tint = accentColor,
                     modifier = Modifier.size(14.dp)
                 )
                 androidx.compose.material3.Text(
-                    text = "Empty",
+                    text = emptyLabel,
                     color = accentColor,
                     fontSize = 13.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    letterSpacing = 0.01.sp
+                    letterSpacing = 0.01.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         },
-        filters = listOf("All Media", "Photos", "Videos"),
+        filters = filters,
         selectedFilter = selectedFilter,
         onFilterSelected = onFilterSelected,
         searchQuery = searchQuery,

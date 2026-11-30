@@ -95,6 +95,13 @@ fun MediaCell(
     )
     var bounds by remember { mutableStateOf(Rect.Zero) }
 
+    LaunchedEffect(thumbnail) {
+        val bmp = thumbnail
+        if (bmp != null) {
+            app.itemThumbnails[item.uri] = bmp
+        }
+    }
+
     LaunchedEffect(item.id, item.uri, thumbnailSizePx, highQualityThumbnails) {
         if (!highQualityThumbnails || item.isSvg) {
             thumbnail = app.container.thumbnailRepository.load(
@@ -129,10 +136,10 @@ fun MediaCell(
     Box(
         modifier
             .aspectRatio(1f)
+            .onGloballyPositioned { bounds = it.boundsInWindow(); app.itemBounds[item.uri] = bounds }
             .pressScale(interaction, pressedScale = 0.96f)
             .clip(CellShape)
             .background(Color(0xFF141414))
-            .onGloballyPositioned { bounds = it.boundsInWindow(); app.itemBounds[item.uri] = bounds }
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,

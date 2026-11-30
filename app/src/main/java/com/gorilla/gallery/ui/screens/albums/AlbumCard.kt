@@ -41,11 +41,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gorilla.gallery.GalleryApp
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.Album
 import com.gorilla.gallery.data.model.AlbumKind
 import com.gorilla.gallery.data.model.MediaItem
@@ -129,7 +131,7 @@ fun SecureAlbumCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
             Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color.White.copy(alpha = 0.82f), modifier = Modifier.size(40.dp))
         }
         Text(
-            "Secure Folder",
+            stringResource(R.string.album_secure_folder),
             fontSize = 14.sp,
             color = LocalAppColors.current.textPrimary,
             maxLines = 1,
@@ -137,7 +139,7 @@ fun SecureAlbumCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(top = 6.dp),
         )
         Text(
-            "Locked",
+            stringResource(R.string.status_locked),
             fontSize = 13.sp,
             color = LocalAppColors.current.textSecondary,
             maxLines = 1,

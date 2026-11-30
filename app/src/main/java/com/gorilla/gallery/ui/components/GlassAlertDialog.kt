@@ -253,7 +253,10 @@ fun DialogPillButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) textColor else textColor.copy(alpha = 0.5f)
+            color = if (enabled) textColor else textColor.copy(alpha = 0.5f),
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }

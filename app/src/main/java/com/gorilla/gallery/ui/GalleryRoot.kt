@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,17 +122,31 @@ fun GalleryRoot(
     var nextViewerOpenId by remember { mutableStateOf(0L) }
     var viewerSwipeClosing by remember { mutableStateOf(false) }
     val liveMediaItems by app.container.mediaRepository.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val secureUnlocked by app.secureUnlocked.collectAsState()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(viewerRequest) {
         if (viewerRequest != null) activeViewerRequest = viewerRequest
     }
-    LaunchedEffect(liveMediaItems) {
+    LaunchedEffect(liveMediaItems, app.lastSavedCopyUri) {
         val freshByUri = liveMediaItems.associateBy { it.uri }
+        val savedUri = app.lastSavedCopyUri
+        val savedCopyItem = savedUri?.let { uri ->
+            val savedId = runCatching { android.content.ContentUris.parseId(uri) }.getOrNull()
+            freshByUri[uri] ?: savedId?.let { id -> liveMediaItems.firstOrNull { it.id == id } }
+        }
         fun ViewerRequest.withFreshItems(): ViewerRequest {
-            val updatedItems = items.map { item -> freshByUri[item.uri] ?: item }
+            var updatedItems = items.map { item -> freshByUri[item.uri] ?: item }
+            val isInternalViewer = updatedItems.any { it.trashId != null || it.secureId != null }
+            if (!isInternalViewer && savedCopyItem != null && updatedItems.none { it.uri == savedCopyItem.uri }) {
+                updatedItems = listOf(savedCopyItem) + updatedItems
+            }
             return if (updatedItems == items) this else copy(items = updatedItems)
         }
         viewerRequest = viewerRequest?.withFreshItems()
         activeViewerRequest = activeViewerRequest?.withFreshItems()
+        if (savedCopyItem != null) {
+            app.lastSavedCopyUri = null
+        }
     }
     // Opaque backdrop mounted only WHILE the viewer is open, so the enter animation doesn't reveal
     // the grid through the fading-in viewer. It's torn down the instant the viewer closes so the
@@ -153,6 +168,48 @@ fun GalleryRoot(
     var editorOpeningBackdrop by remember { mutableStateOf(false) }
     var viewerOpening by remember { mutableStateOf(false) }
     val viewerOpen = viewerRequest != null && !isEditorOpen
+
+    fun closeSecureViewerIfOpen() {
+        val hasSecuredViewer =
+            viewerRequest?.items?.any { it.isSecured } == true ||
+                activeViewerRequest?.items?.any { it.isSecured } == true
+        if (hasSecuredViewer) {
+            viewerRequest = null
+            activeViewerRequest = null
+            viewerReturnAction = null
+            viewerDismissProgress = 0f
+            viewerDismissing = false
+            viewerSwipeClosing = false
+            app.resetPalette()
+        }
+    }
+
+    LaunchedEffect(secureUnlocked, isEditorOpen) {
+        if (!secureUnlocked && !isEditorOpen) {
+            closeSecureViewerIfOpen()
+        }
+    }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                val changingConfig = (context as? android.app.Activity)?.isChangingConfigurations == true
+                if (!changingConfig) {
+                    app.lockSecure()
+                    closeSecureViewerIfOpen()
+                    val currentRoute = navController.currentBackStackEntry?.destination?.route
+                    val editorRouteActive =
+                        currentRoute?.startsWith("editor") == true || currentRoute?.startsWith("videoEditor") == true
+                    if (editorRouteActive && editorFallbackItem?.isSecured == true) {
+                        editorFallbackItem = null
+                        navController.popBackStack()
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun openViewer(items: List<MediaItem>, uri: android.net.Uri, sourceBounds: Rect? = null, onCloseReturn: (() -> Unit)? = null) {
         viewerReturningFromEditor = false
@@ -189,7 +246,10 @@ fun GalleryRoot(
         launch {
             app.mediaAdded.collect { count ->
                 if (!app.settings.value.skipConfirmationsAndToasts) {
-                    snackbarHost.showSnackbar(if (count == 1) "Added 1 new item" else "Added $count new items")
+                    snackbarHost.showSnackbar(
+                        if (count == 1) context.getString(com.gorilla.gallery.R.string.notification_added_single)
+                        else context.getString(com.gorilla.gallery.R.string.notification_added_multi, count)
+                    )
                 }
             }
         }
@@ -269,13 +329,13 @@ fun GalleryRoot(
                 enter = if (viewerRequest?.sourceBounds != null) {
                     androidx.compose.animation.EnterTransition.None
                 } else {
-                    fadeIn(tween(durationMillis = 250, easing = FastOutSlowInEasing))
+                    fadeIn(tween(durationMillis = settings.animationSpeed.durationMs, easing = FastOutSlowInEasing))
                 },
                 exit = if (viewerSwipeClosing) {
                     fadeOut(tween(durationMillis = 0, easing = FastOutLinearInEasing))
                 } else {
-                    fadeOut(tween(durationMillis = 250, easing = FastOutSlowInEasing)) +
-                        scaleOut(targetScale = 0.94f, animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing))
+                    fadeOut(tween(durationMillis = settings.animationSpeed.durationMs, easing = FastOutSlowInEasing)) +
+                        scaleOut(targetScale = 0.94f, animationSpec = tween(durationMillis = settings.animationSpeed.durationMs, easing = FastOutSlowInEasing))
                 }
             ) {
                 activeViewerRequest?.let { req ->
@@ -298,25 +358,32 @@ fun GalleryRoot(
                                 }
                             }
                         }
-                        var hideViewerForEditor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                        androidx.compose.runtime.LaunchedEffect(isEditorOpen) {
-                            if (isEditorOpen) {
-                                kotlinx.coroutines.delay(120)
-                                hideViewerForEditor = true
+                        fun removeViewerItem(removed: MediaItem) {
+                            val currentReq = viewerRequest ?: return
+                            val oldIndex = currentReq.items.indexOfFirst { it.uri == removed.uri }
+                            if (oldIndex < 0) return
+                            val remaining = currentReq.items.toMutableList().apply { removeAt(oldIndex) }
+                            if (remaining.isEmpty()) {
+                                viewerSwipeClosing = false
+                                closeViewer()
                             } else {
-                                hideViewerForEditor = false
+                                val nextIndex = oldIndex.coerceAtMost(remaining.lastIndex)
+                                val nextItem = remaining[nextIndex]
+                                val updated = currentReq.copy(
+                                    items = remaining,
+                                    currentUri = nextItem.uri,
+                                    sourceBounds = if (removed.uri == currentReq.clickedUri) null else currentReq.sourceBounds,
+                                )
+                                viewerRequest = updated
+                                activeViewerRequest = updated
+                                app.onPhotoFocused(nextItem)
                             }
                         }
-                        val animatedViewerAlpha by androidx.compose.animation.core.animateFloatAsState(
-                            targetValue = if (hideViewerForEditor) 0f else 1f,
-                            animationSpec = androidx.compose.animation.core.tween(durationMillis = if (hideViewerForEditor) 150 else 0)
-                        )
-                        val viewerAlpha = if (!isEditorOpen) 1f else animatedViewerAlpha
-                        val isFullyInvisible = viewerAlpha == 0f && isEditorOpen
+                        val isFullyInvisible = app.isEditorReady && isEditorOpen
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .alpha(viewerAlpha)
+                                .alpha(if (isFullyInvisible) 0f else 1f)
                                 .offset(x = if (isFullyInvisible) 10000.dp else 0.dp)
                         ) {
                         ViewerScreen(
@@ -332,18 +399,14 @@ fun GalleryRoot(
                                 viewerSwipeClosing = true
                                 closeViewer()
                             },
+                            onItemRemoved = ::removeViewerItem,
                             onEdit = { item ->
                                 val mediaUri = item.uri
-                                editorFallbackItem = item.takeIf { it.trashId != null || it.secureId != null }
-                                editorOpeningBackdrop = true
+                                editorFallbackItem = item
                                 viewerRequest = viewerRequest?.copy(currentUri = mediaUri)
                                 activeViewerRequest = activeViewerRequest?.copy(currentUri = mediaUri)
                                 val route = if (item.isVideo) "videoEditor" else "editor"
                                 navController.navigate("$route/${android.net.Uri.encode(mediaUri.toString())}")
-                                scope.launch {
-                                    delay(220)
-                                    editorOpeningBackdrop = false
-                                }
                                 // takePersistableUriPermission is a main-thread IPC that hitched the
                                 // viewer photo at the moment of tapping Edit. The editor reads the
                                 // photo via the still-valid session grant, so persist access in the
@@ -374,6 +437,8 @@ fun GalleryRoot(
                             },
                             dismissRequested = viewerDismissing,
                             highQualityThumbnails = settings.highQualityThumbnails,
+                            animationDurationMs = settings.animationSpeed.durationMs,
+                            zoomDurationMs = settings.animationSpeed.zoomDurationMs,
                             skipEnterAnimation = viewerReturningFromEditor,
                         )
                         }
@@ -463,8 +528,12 @@ private fun MainShell(
                 visible = showNav,
                 enter = fadeIn(spring(dampingRatio = 0.82f, stiffness = 380f)) +
                     scaleIn(initialScale = 0.98f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)),
-                exit = fadeOut(spring(dampingRatio = 0.9f, stiffness = 420f)) +
-                    scaleOut(targetScale = 0.98f, animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f)),
+                exit = if (backStack?.destination?.route?.let { it.startsWith("editor") || it.startsWith("videoEditor") } == true) {
+                    androidx.compose.animation.ExitTransition.None
+                } else {
+                    fadeOut(spring(dampingRatio = 0.9f, stiffness = 420f)) +
+                        scaleOut(targetScale = 0.98f, animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f))
+                },
                 modifier = Modifier
                     .fillMaxSize(),
             ) {
@@ -609,27 +678,33 @@ private fun MainShell(
                                 )
                             } else {
                                 // Split Bar (Default: Bar on left, Search Pill on right)
-                                Box(
+                                androidx.compose.foundation.layout.BoxWithConstraints(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 24.dp),
                                 ) {
-                                    // Main Nav Bar (Left)
-                                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                                    val availableBarWidth = (maxWidth - 64.dp - 12.dp).coerceAtLeast(0.dp)
+                                    val tabMinWidth = ((availableBarWidth - 8.dp) / 3).coerceIn(56.dp, 84.dp)
+
+                                    androidx.compose.foundation.layout.Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        // Main Nav Bar (Left)
                                         GlassNavigationBar(
                                             current = current,
                                             destinations = Destination.bottomBar,
-                                            onSelect = onSelectDestination
+                                            onSelect = onSelectDestination,
+                                            itemMinWidthOverride = tabMinWidth,
                                         )
-                                    }
 
-                                    // Search Pill (Right)
-                                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                                        // Search Pill (Right)
                                         val isSearchSelected = current == Destination.Search
                                         val surfaceOpacity = com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassSurfaceOpacity.current
                                         TimelineCirclePill(
                                             icon = Icons.Rounded.Search,
-                                            contentDescription = "Search",
+                                            contentDescription = androidx.compose.ui.res.stringResource(com.gorilla.gallery.R.string.nav_search),
                                             tint = if (isSearchSelected) LocalDynamicColors.current.accent.copy(alpha = 0.75f) else DesignTokens.TextSecondary,
                                             surfaceAlphaOverride = surfaceOpacity,
                                             size = 64.dp,

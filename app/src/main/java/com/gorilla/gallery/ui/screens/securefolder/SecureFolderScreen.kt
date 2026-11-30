@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -26,11 +27,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.AppViewModel
 import com.gorilla.gallery.ui.components.EmptyState
 import com.gorilla.gallery.ui.components.MediaGrid
 import com.gorilla.gallery.ui.components.MediaSection
+import com.gorilla.gallery.ui.components.SortMode
 import com.gorilla.gallery.ui.theme.pressScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.gorilla.gallery.ui.components.AlbumHeader
@@ -47,10 +51,11 @@ fun SecureFolderScreen(
     app: AppViewModel,
     onClose: () -> Unit,
     viewerOpen: Boolean = false,
+    shouldLockOnDispose: () -> Boolean = { true },
     onOpenViewer: (List<MediaItem>, android.net.Uri, Rect?) -> Unit,
     vm: SecureFolderViewModel = viewModel(factory = SecureFolderViewModel.Factory),
 ) {
-    val unlocked by app.secureUnlocked.collectAsStateWithLifecycle()
+    val unlocked by app.secureUnlocked.collectAsState()
     val items by vm.items.collectAsStateWithLifecycle()
 
     val settings by app.settings.collectAsStateWithLifecycle()
@@ -69,16 +74,30 @@ fun SecureFolderScreen(
     val selectedItems = remember(selected, items) { items.filter { it.id in selected } }
     var showDeleteConfirm by remember { mutableStateOf<List<MediaItem>?>(null) }
 
-    var selectedFilter by remember { mutableStateOf("All Media") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.DisposableEffect(unlocked, context) {
+        val window = (context as? android.app.Activity)?.window
+        if (unlocked && window != null) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+    val filterAll = stringResource(R.string.filter_all_media)
+    val filterPhotos = stringResource(R.string.album_photos)
+    val filterVideos = stringResource(R.string.album_videos)
+
+    var selectedFilter by remember { mutableStateOf(filterAll) }
     var searchQuery by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf("Date Taken") }
+    var sortMode by remember { mutableStateOf(SortMode.DATE_TAKEN) }
     var sortAscending by remember { mutableStateOf(false) }
 
-    val filteredItems = remember(items, selectedFilter, searchQuery, sortMode, sortAscending) {
-        val filtered = if (selectedFilter == "All") items else items.filter {
+    val filteredItems = remember(items, selectedFilter, searchQuery, sortMode, sortAscending, filterAll, filterPhotos, filterVideos) {
+        val filtered = if (selectedFilter == filterAll) items else items.filter {
             when (selectedFilter) {
-                "Photos" -> !it.isVideo
-                "Videos" -> it.isVideo
+                filterPhotos -> !it.isVideo
+                filterVideos -> it.isVideo
                 else -> true
             }
         }
@@ -86,19 +105,20 @@ fun SecureFolderScreen(
             it.displayName.contains(searchQuery, ignoreCase = true)
         }
         val sorted = when (sortMode) {
-            "Date Taken" -> searched.sortedBy { it.dateTakenMs }
-            "Date Modified" -> searched.sortedBy { it.dateModifiedSec }
-            "Name (A-Z)" -> searched.sortedBy { it.displayName }
-            "File Size" -> searched.sortedBy { it.sizeBytes }
-            else -> searched.sortedBy { it.dateTakenMs }
+            SortMode.DATE_TAKEN -> searched.sortedBy { it.dateTakenMs }
+            SortMode.DATE_MODIFIED -> searched.sortedBy { it.dateModifiedSec }
+            SortMode.NAME -> searched.sortedBy { it.displayName }
+            SortMode.FILE_SIZE -> searched.sortedBy { it.sizeBytes }
         }
         if (sortAscending) sorted else sorted.reversed()
     }
 
-    androidx.activity.compose.BackHandler(onBack = onClose)
+    androidx.activity.compose.BackHandler(enabled = !viewerOpen, onBack = onClose)
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
-            app.lockSecure()
+            if (shouldLockOnDispose()) {
+                app.lockSecure()
+            }
         }
     }
     
@@ -116,8 +136,8 @@ fun SecureFolderScreen(
                 Box(Modifier.fillMaxSize()) {
                     BackHeader(onClose, count = 0, onLock = { app.lockSecure() }, sortMode = sortMode, onSortModeChange = { sortMode = it }, sortAscending = sortAscending, onSortAscendingChange = { sortAscending = it }, selectedFilter = selectedFilter, onFilterSelected = { selectedFilter = it }, searchQuery = searchQuery, onSearchQueryChange = { searchQuery = it }, backdrop = gridBackdrop, modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height })
                     EmptyState(
-                        title = "Secure Folder is empty",
-                        subtitle = "Move items here from their menu to hide them.",
+                        title = stringResource(R.string.secure_folder_empty_title),
+                        subtitle = stringResource(R.string.secure_folder_empty_subtitle),
                         icon = Icons.Rounded.Lock,
                     )
                 }
@@ -128,11 +148,11 @@ fun SecureFolderScreen(
                         contentKey = { it }
                     ) { state ->
                         val (currentSortMode, currentSortAscending) = state
-                        val currentItems = remember(items, selectedFilter, searchQuery, currentSortMode, currentSortAscending) {
-                            val filtered = if (selectedFilter == "All") items else items.filter {
+                        val currentItems = remember(items, selectedFilter, searchQuery, currentSortMode, currentSortAscending, filterAll, filterPhotos, filterVideos) {
+                            val filtered = if (selectedFilter == filterAll) items else items.filter {
                                 when (selectedFilter) {
-                                    "Photos" -> !it.isVideo
-                                    "Videos" -> it.isVideo
+                                    filterPhotos -> !it.isVideo
+                                    filterVideos -> it.isVideo
                                     else -> true
                                 }
                             }
@@ -140,24 +160,23 @@ fun SecureFolderScreen(
                                 it.displayName.contains(searchQuery, ignoreCase = true)
                             }
                             val sorted = when (currentSortMode) {
-                                "Date Taken" -> searched.sortedBy { it.dateTakenMs }
-                                "Date Modified" -> searched.sortedBy { it.dateModifiedSec }
-                                "Name (A-Z)" -> searched.sortedBy { it.displayName }
-                                "File Size" -> searched.sortedBy { it.sizeBytes }
-                                else -> searched.sortedBy { it.dateTakenMs }
+                                SortMode.DATE_TAKEN -> searched.sortedBy { it.dateTakenMs }
+                                SortMode.DATE_MODIFIED -> searched.sortedBy { it.dateModifiedSec }
+                                SortMode.NAME -> searched.sortedBy { it.displayName }
+                                SortMode.FILE_SIZE -> searched.sortedBy { it.sizeBytes }
                             }
                             if (currentSortAscending) sorted else sorted.reversed()
                         }
                         MediaGrid(
                             viewerOpen = viewerOpen,
                             focusedItem = focusedItem,
-                            sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == "Date Taken" || currentSortMode == "Date Modified") com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending) else {
+                            sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context) else {
                                 val headerLabel = if (settings.dateGranularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (currentSortMode) {
-                                    "Name (A-Z)" -> if (currentSortAscending) "Name (A-Z)" else "Name (Z-A)"
-                                    "File Size" -> if (currentSortAscending) "File Size ↑" else "File Size ↓"
-                                    else -> currentSortMode
+                                    SortMode.NAME -> if (currentSortAscending) stringResource(R.string.sort_name_az) else stringResource(R.string.sort_name_za)
+                                    SortMode.FILE_SIZE -> if (currentSortAscending) "${stringResource(R.string.sort_file_size)} ↑" else "${stringResource(R.string.sort_file_size)} ↓"
+                                    else -> stringResource(currentSortMode.labelRes)
                                 }
-                                listOf(MediaSection(currentSortMode, headerLabel, currentItems))
+                                listOf(MediaSection(currentSortMode.name, headerLabel, currentItems))
                             },
                             columns = settings.gridColumns,
                             selectionMode = selectionMode,
@@ -188,7 +207,6 @@ fun SecureFolderScreen(
                 
                 BackHeader(onClose, count = filteredItems.size, onLock = { app.lockSecure() }, sortMode = sortMode, onSortModeChange = { sortMode = it }, sortAscending = sortAscending, onSortAscendingChange = { sortAscending = it }, selectedFilter = selectedFilter, onFilterSelected = { selectedFilter = it }, searchQuery = searchQuery, onSearchQueryChange = { searchQuery = it }, backdrop = gridBackdrop, modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height })
                 
-                val context = androidx.compose.ui.platform.LocalContext.current
                 androidx.compose.animation.AnimatedVisibility(
                     visible = selectionMode,
                     enter = androidx.compose.animation.slideInVertically(com.gorilla.gallery.ui.theme.SpringSpecs.OffsetSpring) { it } + androidx.compose.animation.fadeIn(com.gorilla.gallery.ui.theme.SpringSpecs.Standard),
@@ -212,7 +230,7 @@ fun SecureFolderScreen(
                             selectedItems.forEach { app.moveOutOfSecure(it) }
                             clearSelection()
                         },
-                        restoreLabel = "Move Out",
+                        restoreLabel = stringResource(R.string.action_move_out),
                         onDelete = {
                             if (settings.skipConfirmationsAndToasts) {
                                 selectedItems.forEach { app.deleteInternalItem(it) }
@@ -228,20 +246,20 @@ fun SecureFolderScreen(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = selectionMode) { clearSelection() }
+    androidx.activity.compose.BackHandler(enabled = !viewerOpen && selectionMode) { clearSelection() }
 
     showDeleteConfirm?.let { itemsToDelete ->
         com.gorilla.gallery.ui.components.GlassAlertDialog(
             onDismissRequest = { showDeleteConfirm = null },
-            title = "Delete ${itemsToDelete.size} item${if (itemsToDelete.size > 1) "s" else "" }?",
-            text = "Permanently delete from Secure Folder?",
-            confirmLabel = "Delete",
+            title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
+            text = stringResource(R.string.dialog_secure_delete_title),
+            confirmLabel = stringResource(R.string.dialog_delete_confirm),
             onConfirm = {
                 showDeleteConfirm = null
                 itemsToDelete.forEach { app.deleteInternalItem(it) }
                 clearSelection()
             },
-            dismissLabel = "Cancel",
+            dismissLabel = stringResource(R.string.dialog_cancel),
             onDismiss = { showDeleteConfirm = null }
         )
     }
@@ -252,8 +270,8 @@ private fun BackHeader(
     onClose: () -> Unit,
     count: Int,
     onLock: () -> Unit,
-    sortMode: String,
-    onSortModeChange: (String) -> Unit,
+    sortMode: SortMode,
+    onSortModeChange: (SortMode) -> Unit,
     sortAscending: Boolean,
     onSortAscendingChange: (Boolean) -> Unit,
     selectedFilter: String,
@@ -263,10 +281,13 @@ private fun BackHeader(
     backdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
     modifier: Modifier = Modifier
 ) {
+    val filterAll = stringResource(R.string.filter_all_media)
+    val filterPhotos = stringResource(R.string.album_photos)
+    val filterVideos = stringResource(R.string.album_videos)
     com.gorilla.gallery.ui.components.AlbumHeader(
-        title = "Secure Folder",
+        title = stringResource(R.string.album_secure_folder),
         eyebrow = "",
-        countText = "$count items",
+        countText = if (count == 1) stringResource(R.string.album_item_count, 1) else stringResource(R.string.album_items_count, count),
         onBack = onClose,
         headerActions = {
             val accentColor = com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent
@@ -284,12 +305,12 @@ private fun BackHeader(
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = Icons.Rounded.Lock,
-                    contentDescription = "Lock",
+                    contentDescription = stringResource(R.string.action_lock),
                     tint = accentColor,
                     modifier = Modifier.size(14.dp)
                 )
                 androidx.compose.material3.Text(
-                    text = "Lock",
+                    text = stringResource(R.string.action_lock),
                     color = accentColor,
                     fontSize = 13.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
@@ -297,7 +318,7 @@ private fun BackHeader(
                 )
             }
         },
-        filters = if (count == 0 && selectedFilter == "All Media" && searchQuery.isBlank()) emptyList() else listOf("All Media", "Photos", "Videos"),
+        filters = if (count == 0 && selectedFilter == filterAll && searchQuery.isBlank()) emptyList() else listOf(filterAll, filterPhotos, filterVideos),
         selectedFilter = selectedFilter,
         onFilterSelected = onFilterSelected,
         searchQuery = searchQuery,

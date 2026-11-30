@@ -47,12 +47,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setBottomBarStyle(v: com.gorilla.gallery.data.settings.BottomBarStyle) = viewModelScope.launch { repo.setBottomBarStyle(v) }
     fun setHighQualityThumbnails(v: Boolean) = viewModelScope.launch { repo.setHighQualityThumbnails(v) }
     fun setPlayerSliderStyle(v: com.gorilla.gallery.data.settings.PlayerSliderStyle) = viewModelScope.launch { repo.setPlayerSliderStyle(v) }
+    fun setAnimationSpeed(v: com.gorilla.gallery.data.settings.AnimationSpeed) = viewModelScope.launch { repo.setAnimationSpeed(v) }
     fun setLoopVideos(v: Boolean) = viewModelScope.launch { repo.setLoopVideos(v) }
     fun setSkipConfirmationsAndToasts(v: Boolean) = viewModelScope.launch { repo.setSkipConfirmationsAndToasts(v) }
     fun setEnablePipMode(v: Boolean) = viewModelScope.launch { repo.setEnablePipMode(v) }
     fun setMoveToTrashByDefaultForDelete(v: Boolean) = viewModelScope.launch { repo.setMoveToTrashByDefaultForDelete(v) }
     fun setShowScrollbar(v: Boolean) = viewModelScope.launch { repo.setShowScrollbar(v) }
     fun setAutoHideBottomBar(v: Boolean) = viewModelScope.launch { repo.setAutoHideBottomBar(v) }
+    fun setShowAlbumFilterRow(v: Boolean) = viewModelScope.launch { repo.setShowAlbumFilterRow(v) }
 
     fun setSecureEnabled(v: Boolean) = viewModelScope.launch { repo.setSecureFolderEnabled(v) }
     fun setBiometricUnlock(v: Boolean) = viewModelScope.launch { repo.setBiometricUnlock(v) }

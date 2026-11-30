@@ -29,6 +29,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.AppViewModel
 import com.gorilla.gallery.ui.LocalBiometricGateway
 import com.gorilla.gallery.ui.theme.CapsuleShape
@@ -58,18 +60,18 @@ fun SecureGateScreen(app: AppViewModel) {
         ) {
             Icon(Icons.Rounded.Lock, contentDescription = null, tint = accent, modifier = Modifier.size(56.dp))
             Text(
-                "Secure Folder",
+                stringResource(R.string.secure_gate_title),
                 style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
                 color = LocalAppColors.current.textPrimary,
             )
             Text(
-                "Unlock to view your secured photos.",
+                stringResource(R.string.secure_gate_subtitle),
                 color = LocalAppColors.current.textSecondary,
                 textAlign = TextAlign.Center,
             )
 
             if (canBiometric) {
-                GlassButton(text = "Use biometrics", icon = true) {
+                GlassButton(text = stringResource(R.string.action_use_biometrics), icon = true) {
                     gateway?.authenticate { ok -> if (ok) app.unlockSecure() }
                 }
             }
@@ -80,14 +82,14 @@ fun SecureGateScreen(app: AppViewModel) {
                     onValueChange = {
                         if (it.length <= 8 && it.all(Char::isDigit)) { pin = it; error = false }
                     },
-                    label = { Text("PIN") },
+                    label = { Text(stringResource(R.string.pin_label)) },
                     singleLine = true,
                     isError = error,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 )
-                if (error) Text("Incorrect PIN", color = androidx.compose.ui.graphics.Color(0xFFFF6B6B))
-                GlassButton(text = "Unlock", icon = false) {
+                if (error) Text(stringResource(R.string.pin_incorrect), color = androidx.compose.ui.graphics.Color(0xFFFF6B6B))
+                GlassButton(text = stringResource(R.string.action_unlock), icon = false) {
                     if (app.verifyPin(pin)) app.unlockSecure() else { error = true; pin = "" }
                 }
             }

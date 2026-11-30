@@ -1,5 +1,7 @@
 package com.gorilla.gallery.ui.screens.timeline
 
+import android.content.Context
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.data.settings.DateGranularity
 import com.gorilla.gallery.ui.components.MediaSection
@@ -9,16 +11,23 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val dayFmt = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())
-private val dayFmtYear = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
-private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
-
 /** Group a date-sorted item list into header sections per the chosen granularity. */
-fun groupByDate(items: List<MediaItem>, granularity: DateGranularity, ascending: Boolean = false): List<MediaSection> {
+fun groupByDate(
+    items: List<MediaItem>,
+    granularity: DateGranularity,
+    ascending: Boolean = false,
+    context: Context? = null,
+    todayLabel: String = context?.getString(R.string.date_today) ?: "Today",
+    yesterdayLabel: String = context?.getString(R.string.date_yesterday) ?: "Yesterday",
+): List<MediaSection> {
     if (items.isEmpty()) return emptyList()
     if (granularity == DateGranularity.ALL) {
         return listOf(MediaSection(key = "all", label = "", items = items))
     }
+    val locale = Locale.getDefault()
+    val dayFmt = DateTimeFormatter.ofPattern("EEEE, MMM d", locale)
+    val dayFmtYear = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+    val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
 
@@ -36,8 +45,8 @@ fun groupByDate(items: List<MediaItem>, granularity: DateGranularity, ascending:
             val date = Instant.ofEpochMilli(groupItems.first().dateTakenMs).atZone(zone).toLocalDate()
             val label = when (granularity) {
                 DateGranularity.DAY -> when {
-                    date == today -> "Today"
-                    date == today.minusDays(1) -> "Yesterday"
+                    date == today -> todayLabel
+                    date == today.minusDays(1) -> yesterdayLabel
                     date.year == today.year -> date.format(dayFmt)
                     else -> date.format(dayFmtYear)
                 }

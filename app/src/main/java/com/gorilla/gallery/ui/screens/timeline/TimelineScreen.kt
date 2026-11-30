@@ -39,7 +39,9 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.components.GlassAlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -279,8 +281,8 @@ fun TimelineScreen(
                     }
                 )
                 EmptyState(
-                    title = "No photos yet",
-                    subtitle = "Photos and videos on your device will appear here.",
+                    title = stringResource(R.string.timeline_no_photos_title),
+                    subtitle = stringResource(R.string.timeline_no_photos_subtitle),
                     icon = Icons.Rounded.PhotoLibrary,
                 )
             }
@@ -392,15 +394,15 @@ fun TimelineScreen(
             val moveToTrash = com.gorilla.gallery.ui.theme.LocalAppSettings.current.moveToTrashByDefaultForDelete
             GlassAlertDialog(
                 onDismissRequest = { showDeleteConfirm = null },
-                title = "Delete ${itemsToDelete.size} item${if (itemsToDelete.size > 1) "s" else "" }?",
-                text = if (moveToTrash) "Move to Trash?" else "Permanently delete?",
-                confirmLabel = "Delete",
+                title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
+                text = if (moveToTrash) stringResource(R.string.dialog_delete_trash_prompt) else stringResource(R.string.dialog_delete_permanent_prompt),
+                confirmLabel = stringResource(R.string.dialog_delete_confirm),
                 onConfirm = {
                     showDeleteConfirm = null
                     app.moveToTrash(itemsToDelete)
                     clear()
                 },
-                dismissLabel = "Cancel",
+                dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { showDeleteConfirm = null }
             )
         }
@@ -408,15 +410,15 @@ fun TimelineScreen(
         showSecureConfirm?.let { itemsToSecure ->
             GlassAlertDialog(
                 onDismissRequest = { showSecureConfirm = null },
-                title = "Move to Secure Folder?",
-                text = "Move ${itemsToSecure.size} item${if (itemsToSecure.size > 1) "s" else ""}?",
-                confirmLabel = "Move",
+                title = stringResource(R.string.dialog_secure_title),
+                text = if (itemsToSecure.size == 1) stringResource(R.string.dialog_secure_prompt_single) else stringResource(R.string.dialog_secure_prompt_multi, itemsToSecure.size),
+                confirmLabel = stringResource(R.string.dialog_secure_confirm),
                 onConfirm = {
                     showSecureConfirm = null
                     app.moveToSecure(itemsToSecure)
                     clear()
                 },
-                dismissLabel = "Cancel",
+                dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { showSecureConfirm = null }
             )
         }
@@ -473,16 +475,18 @@ fun PhotosMasthead(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         androidx.compose.material3.Text(
-            text = "Photos",
+            text = stringResource(R.string.timeline_header_photos),
             fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
             color = appColors.textPrimary,
-            modifier = Modifier.weight(1f)
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
         )
         
         // Right Tools Capsule
@@ -511,7 +515,7 @@ fun PhotosMasthead(
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = com.gorilla.gallery.R.drawable.ic_sort_custom),
-                    contentDescription = "Sort Options",
+                    contentDescription = stringResource(R.string.header_sort),
                     tint = appColors.textPrimary.copy(alpha = 0.85f),
                     modifier = Modifier.size(14.dp)
                 )
@@ -536,16 +540,18 @@ fun PhotosMasthead(
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = importIcon,
-                    contentDescription = "Import",
+                    contentDescription = stringResource(R.string.action_import),
                     tint = accent,
                     modifier = Modifier.size(13.dp)
                 )
                 androidx.compose.material3.Text(
-                    text = "Import",
+                    text = stringResource(R.string.action_import),
                     color = accent,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.01.sp
+                    letterSpacing = 0.01.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

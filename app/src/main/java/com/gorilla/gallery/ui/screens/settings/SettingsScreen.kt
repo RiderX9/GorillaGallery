@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,6 +26,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gorilla.gallery.BuildConfig
+import com.gorilla.gallery.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,6 +59,25 @@ fun SettingsScreen(
     val headerHeightDp = with(density) { headerHeight.toDp() }
 
     val themeItem = rememberThemeSettingsItem(settings = settings, vm = vm)
+    val catAppearanceTitle = stringResource(R.string.settings_cat_appearance)
+    val playerSliderTitle = stringResource(R.string.setting_player_slider)
+    val playerSliderOptions = com.gorilla.gallery.data.settings.PlayerSliderStyle.entries.map { it to stringResource(it.labelRes) }
+    val glassIntensityTitle = stringResource(R.string.setting_glass_intensity)
+    val intensityLowLabel = stringResource(R.string.intensity_low)
+    val intensityDefaultLabel = stringResource(R.string.intensity_default)
+    val intensityHighLabel = stringResource(R.string.intensity_high)
+    val surfaceOpacityTitle = stringResource(R.string.setting_surface_opacity)
+    val surfaceOpacityDesc = stringResource(R.string.setting_surface_opacity_desc)
+    val gridColumnsTitle = stringResource(R.string.setting_grid_columns)
+    val groupByTitle = stringResource(R.string.setting_group_by)
+    val groupByOptions = DateGranularity.entries.map { it to stringResource(it.labelRes) }
+    val bottomBarTitle = stringResource(R.string.setting_bottom_bar)
+    val bottomBarOptions = com.gorilla.gallery.data.settings.BottomBarStyle.entries.map { it to stringResource(it.labelRes) }
+    val animSpeedTitle = stringResource(R.string.setting_animation_speed)
+    val animSpeedDesc = stringResource(R.string.setting_animation_speed_desc)
+    val animSpeedOptions = com.gorilla.gallery.data.settings.AnimationSpeed.entries.map { it to stringResource(it.labelRes) }
+    val hqThumbnailsTitle = stringResource(R.string.setting_hq_thumbnails)
+    val hqThumbnailsDesc = stringResource(R.string.setting_hq_thumbnails_desc)
 
     Box(Modifier.fillMaxSize().background(LocalAppColors.current.bgBase)) {
         LazyColumn(
@@ -72,12 +93,12 @@ fun SettingsScreen(
                 if ("player slider style seekbar".contains(searchLower)) {
                     add(
                         GlassSettingsItem(
-                            title = "Player Slider Style",
+                            title = playerSliderTitle,
                             icon = Icons.Rounded.LinearScale,
                             bottomContent = {
                                 Box(Modifier.padding(top = 12.dp)) {
                                     com.gorilla.gallery.ui.components.GlassSegmentedControl(
-                                        options = com.gorilla.gallery.data.settings.PlayerSliderStyle.entries.map { it to it.label },
+                                        options = playerSliderOptions,
                                         selected = settings.playerSliderStyle,
                                         onSelect = { vm.setPlayerSliderStyle(it) }
                                     )
@@ -89,12 +110,12 @@ fun SettingsScreen(
                 if ("liquid glass intensity".contains(searchLower)) {
                     add(
                         GlassSettingsItem(
-                            title = "Liquid Glass Intensity",
+                            title = glassIntensityTitle,
                             icon = Icons.Rounded.BlurLinear,
                             bottomContent = {
                                 Box(Modifier.padding(top = 12.dp)) {
                                     GlassSegmentedControl(
-                                        options = listOf(BlurIntensity.LOW to "Low", BlurIntensity.MEDIUM to "Default", BlurIntensity.HIGH to "High"),
+                                        options = listOf(BlurIntensity.LOW to intensityLowLabel, BlurIntensity.MEDIUM to intensityDefaultLabel, BlurIntensity.HIGH to intensityHighLabel),
                                         selected = settings.liquidGlassIntensity,
                                         onSelect = { vm.setLiquidGlassIntensity(it) }
                                     )
@@ -106,8 +127,8 @@ fun SettingsScreen(
                 if ("surface opacity".contains(searchLower)) {
                     add(
                         GlassSettingsItem(
-                            title = "Surface Opacity",
-                            subtitle = "Adjust the opacity of the liquid glass surface",
+                            title = surfaceOpacityTitle,
+                            subtitle = surfaceOpacityDesc,
                             icon = Icons.Rounded.Opacity,
                             onClick = { showSurfaceOpacityDialog = true }
                         )
@@ -116,7 +137,7 @@ fun SettingsScreen(
                 if ("grid columns".contains(searchLower)) {
                     add(
                         GlassSettingsItem(
-                            title = "Grid Columns",
+                            title = gridColumnsTitle,
                             icon = Icons.Rounded.GridView,
                             bottomContent = {
                                 Box(Modifier.padding(top = 12.dp)) {
@@ -133,12 +154,12 @@ fun SettingsScreen(
                 if ("group photos by date granularity".contains(searchLower)) {
                     add(
                         GlassSettingsItem(
-                            title = "Group Photos By",
+                            title = groupByTitle,
                             icon = Icons.Rounded.DateRange,
                             bottomContent = {
                                 Box(Modifier.padding(top = 12.dp)) {
                                     GlassSegmentedControl(
-                                        options = DateGranularity.entries.map { it to it.label },
+                                        options = groupByOptions,
                                         selected = settings.dateGranularity,
                                         onSelect = { vm.setDateGranularity(it) }
                                     )
@@ -150,14 +171,32 @@ fun SettingsScreen(
                 if ("bottom bar style navigation split full".contains(searchLower)) {
                     add(
                         GlassSettingsItem(
-                            title = "Bottom Bar Style",
+                            title = bottomBarTitle,
                             icon = Icons.Rounded.ViewStream,
                             bottomContent = {
                                 Box(Modifier.padding(top = 12.dp)) {
                                     GlassSegmentedControl(
-                                        options = com.gorilla.gallery.data.settings.BottomBarStyle.entries.map { it to it.label },
+                                        options = bottomBarOptions,
                                         selected = settings.bottomBarStyle,
                                         onSelect = { vm.setBottomBarStyle(it) }
+                                    )
+                                }
+                            }
+                        )
+                    )
+                }
+                if ("animation speed transitions photo viewer opening closing".contains(searchLower)) {
+                    add(
+                        GlassSettingsItem(
+                            title = animSpeedTitle,
+                            subtitle = animSpeedDesc,
+                            icon = Icons.Rounded.Speed,
+                            bottomContent = {
+                                Box(Modifier.padding(top = 12.dp)) {
+                                    com.gorilla.gallery.ui.components.GlassSegmentedControl(
+                                        options = animSpeedOptions,
+                                        selected = settings.animationSpeed,
+                                        onSelect = { vm.setAnimationSpeed(it) }
                                     )
                                 }
                             }
@@ -167,8 +206,8 @@ fun SettingsScreen(
                 if ("high quality thumbnails".contains(searchLower)) {
                     add(
                         GlassSettingsItem(
-                            title = "High Quality Thumbnails",
-                            subtitle = "Use higher resolution for grid thumbnails",
+                            title = hqThumbnailsTitle,
+                            subtitle = hqThumbnailsDesc,
                             icon = Icons.Rounded.Image,
                             trailingContent = {
                                 androidx.compose.material3.Switch(
@@ -184,7 +223,7 @@ fun SettingsScreen(
             if (appearanceItems.isNotEmpty()) {
                 item {
                     GlassSettingsGroup(
-                        title = "Appearance",
+                        title = catAppearanceTitle,
                         items = appearanceItems,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -213,16 +252,16 @@ fun SettingsScreen(
                 .background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)
                 .onSizeChanged { headerHeight = it.height }
         ) {
-            ScreenTitle("Settings")
+            ScreenTitle(stringResource(R.string.settings_title))
             
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search settings...") },
+                placeholder = { Text(stringResource(R.string.settings_search_hint)) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search"
+                        contentDescription = stringResource(R.string.nav_search)
                     )
                 },
                 trailingIcon = {
@@ -230,7 +269,7 @@ fun SettingsScreen(
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 imageVector = Icons.Rounded.Clear,
-                                contentDescription = "Clear"
+                                contentDescription = stringResource(R.string.action_clear)
                             )
                         }
                     }
@@ -260,7 +299,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(28.dp)
                 ) {
                     Text(
-                        text = "Surface Opacity",
+                        text = stringResource(R.string.setting_surface_opacity),
                         style = MaterialTheme.typography.titleMedium,
                         color = com.gorilla.gallery.ui.theme.DesignTokens.TextPrimary,
                         modifier = Modifier.fillMaxWidth()
@@ -285,17 +324,17 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.gorilla.gallery.ui.components.DialogPillButton(
-                            text = "Reset",
+                            text = stringResource(R.string.action_reset),
                             onClick = { tempValue = 0.4f }
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         com.gorilla.gallery.ui.components.DialogPillButton(
-                            text = "Cancel",
+                            text = stringResource(R.string.dialog_cancel),
                             onClick = { showSurfaceOpacityDialog = false }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         com.gorilla.gallery.ui.components.DialogPillButton(
-                            text = "OK",
+                            text = stringResource(R.string.action_ok),
                             onClick = { vm.setSurfaceOpacity(tempValue); showSurfaceOpacityDialog = false },
                             isPrimary = true
                         )
@@ -308,12 +347,49 @@ fun SettingsScreen(
 @Composable
 private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchLower: String, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    val appLanguageTitle = stringResource(R.string.setting_app_language_title)
+    val appLanguageDesc = stringResource(R.string.setting_app_language_desc)
+    val loopVideosTitle = stringResource(R.string.setting_loop_videos)
+    val loopVideosDesc = stringResource(R.string.setting_loop_videos_desc)
+    val hideWarningsTitle = stringResource(R.string.setting_hide_warnings)
+    val hideWarningsDesc = stringResource(R.string.setting_hide_warnings_desc)
+    val recycleBinTitle = stringResource(R.string.setting_recycle_bin)
+    val recycleBinDesc = stringResource(R.string.setting_recycle_bin_desc)
+    val pipTitle = stringResource(R.string.setting_pip)
+    val pipDesc = stringResource(R.string.setting_pip_desc)
+    val scrollbarTitle = stringResource(R.string.setting_scrollbar)
+    val scrollbarDesc = stringResource(R.string.setting_scrollbar_desc)
+    val autohideTitle = stringResource(R.string.setting_autohide_bar)
+    val autohideDesc = stringResource(R.string.setting_autohide_bar_desc)
+    val albumFilterRowTitle = stringResource(R.string.setting_album_filter_row)
+    val albumFilterRowDesc = stringResource(R.string.setting_album_filter_row_desc)
+
     val items = buildList {
+        if ("app language locale translation".contains(searchLower)) {
+            add(
+                GlassSettingsItem(
+                    title = appLanguageTitle,
+                    subtitle = appLanguageDesc,
+                    icon = Icons.Rounded.Language,
+                    onClick = {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            val intent = Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS).apply {
+                                data = android.net.Uri.fromParts("package", context.packageName, null)
+                            }
+                            context.startActivity(intent)
+                        } else {
+                            showLanguageDialog = true
+                        }
+                    }
+                )
+            )
+        }
         if ("loop videos".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Loop Videos",
-                    subtitle = "Automatically replay videos when they end",
+                    title = loopVideosTitle,
+                    subtitle = loopVideosDesc,
                     icon = Icons.Rounded.Loop,
                     trailingContent = {
                         androidx.compose.material3.Switch(
@@ -327,8 +403,8 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
         if ("hide warnings skip confirmation toast messages".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Hide Warnings & Toasts",
-                    subtitle = "Skip confirmation dialogs and hide toast messages for photo actions",
+                    title = hideWarningsTitle,
+                    subtitle = hideWarningsDesc,
                     icon = Icons.Rounded.NotificationsOff,
                     trailingContent = {
                         androidx.compose.material3.Switch(
@@ -349,8 +425,8 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
         if ("move to recycle bin default trash delete".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Move to Recycle Bin",
-                    subtitle = "Move deleted items to trash instead of permanent deletion",
+                    title = recycleBinTitle,
+                    subtitle = recycleBinDesc,
                     icon = Icons.Rounded.Delete,
                     trailingContent = {
                         androidx.compose.material3.Switch(
@@ -365,8 +441,8 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
         if ("background mode picture in picture pip".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Picture-in-Picture",
-                    subtitle = "Continue playing videos in a mini window when leaving the app",
+                    title = pipTitle,
+                    subtitle = pipDesc,
                     icon = Icons.Rounded.PictureInPicture,
                     trailingContent = {
                         androidx.compose.material3.Switch(
@@ -381,8 +457,8 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
         if ("scroll bar fast scrollbar draggable aves".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Fast Scroll Bar",
-                    subtitle = "Show a draggable scroll bar with date bubble in media grids",
+                    title = scrollbarTitle,
+                    subtitle = scrollbarDesc,
                     icon = Icons.Rounded.UnfoldMore,
                     trailingContent = {
                         androidx.compose.material3.Switch(
@@ -397,8 +473,8 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
         if ("auto hide bottom bar scroll".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Auto-hide Bottom Bar",
-                    subtitle = "Slide bottom bar out of view when scrolling down in photo grids",
+                    title = autohideTitle,
+                    subtitle = autohideDesc,
                     icon = Icons.Rounded.VerticalAlignBottom,
                     trailingContent = {
                         androidx.compose.material3.Switch(
@@ -409,14 +485,101 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
                 )
             )
         }
+
+        if ("album filter row photos videos all media hide show".contains(searchLower)) {
+            add(
+                GlassSettingsItem(
+                    title = albumFilterRowTitle,
+                    subtitle = albumFilterRowDesc,
+                    icon = Icons.Rounded.FilterList,
+                    trailingContent = {
+                        androidx.compose.material3.Switch(
+                            checked = settings.showAlbumFilterRow,
+                            onCheckedChange = { vm.setShowAlbumFilterRow(it) }
+                        )
+                    }
+                )
+            )
+        }
     }
 
     if (items.isNotEmpty()) {
         GlassSettingsGroup(
-            title = "General",
+            title = stringResource(R.string.settings_cat_general),
             items = items,
             modifier = modifier
         )
+    }
+
+    if (showLanguageDialog) {
+        val prefs = remember { context.getSharedPreferences("gorilla_locale_prefs", android.content.Context.MODE_PRIVATE) }
+        val currentLocale = remember { prefs.getString("selected_locale", "") ?: "" }
+        val languageOptions = listOf(
+            "" to stringResource(R.string.system_default_language),
+            "en" to "English",
+            "es" to "Español",
+            "de" to "Deutsch",
+            "it" to "Italiano",
+            "ro" to "Română",
+            "fr" to "Français",
+            "pl" to "Polski",
+            "ru" to "Русский",
+            "pt" to "Português",
+            "hi" to "हिन्दी",
+            "zh-CN" to "简体中文",
+            "fil" to "Filipino",
+            "ja" to "日本語",
+            "ar" to "العربية",
+            "fa" to "فارسی",
+            "tr" to "Türkçe"
+        )
+        com.gorilla.gallery.ui.components.GlassCustomDialog(
+            onDismissRequest = { showLanguageDialog = false }
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    text = appLanguageTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = com.gorilla.gallery.ui.theme.DesignTokens.TextPrimary,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(languageOptions.size) { index ->
+                        val (code, label) = languageOptions[index]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = currentLocale == code,
+                                onClick = {
+                                    prefs.edit().putString("selected_locale", code).apply()
+                                    showLanguageDialog = false
+                                    (context as? android.app.Activity)?.recreate()
+                                }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                color = com.gorilla.gallery.ui.theme.DesignTokens.TextPrimary,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    com.gorilla.gallery.ui.components.DialogPillButton(
+                        text = stringResource(R.string.dialog_cancel),
+                        onClick = { showLanguageDialog = false }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -424,13 +587,20 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
 private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchLower: String, modifier: Modifier = Modifier) {
     var showSetPin by remember { mutableStateOf(false) }
     var enablingAfterPin by remember { mutableStateOf(false) }
+    val secureFolderTitle = stringResource(R.string.setting_secure_folder)
+    val secureFolderDesc = stringResource(R.string.setting_secure_folder_desc)
+    val changePinTitle = stringResource(R.string.setting_change_pin)
+    val biometricTitle = stringResource(R.string.setting_biometric)
+    val biometricDesc = stringResource(R.string.setting_biometric_desc)
+    val showInAlbumsTitle = stringResource(R.string.setting_show_in_albums)
+    val showInAlbumsDesc = stringResource(R.string.setting_show_in_albums_desc)
 
     val privacyItems = buildList {
         if ("secure folder".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Secure Folder",
-                    subtitle = "Hide photos behind biometrics or a PIN",
+                    title = secureFolderTitle,
+                    subtitle = secureFolderDesc,
                     icon = Icons.Rounded.Lock,
                     trailingContent = {
                         Switch(
@@ -448,7 +618,7 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
             if ("change secure folder pin password".contains(searchLower)) {
                 add(
                     GlassSettingsItem(
-                        title = "Change Secure Folder PIN",
+                        title = changePinTitle,
                         icon = Icons.Rounded.Password,
                         onClick = { showSetPin = true }
                     )
@@ -457,8 +627,8 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
             if ("biometric unlock fingerprint face".contains(searchLower)) {
                 add(
                     GlassSettingsItem(
-                        title = "Biometric Unlock",
-                        subtitle = "Use fingerprint or face to unlock",
+                        title = biometricTitle,
+                        subtitle = biometricDesc,
                         icon = Icons.Rounded.Fingerprint,
                         trailingContent = {
                             Switch(
@@ -472,8 +642,8 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
             if ("show in albums secure folder".contains(searchLower)) {
                 add(
                     GlassSettingsItem(
-                        title = "Show in Albums",
-                        subtitle = "Display the Secure Folder card in Albums",
+                        title = showInAlbumsTitle,
+                        subtitle = showInAlbumsDesc,
                         icon = Icons.Rounded.Visibility,
                         trailingContent = {
                             Switch(
@@ -489,7 +659,7 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
 
     if (privacyItems.isNotEmpty()) {
         GlassSettingsGroup(
-            title = "Privacy",
+            title = stringResource(R.string.settings_cat_privacy),
             items = privacyItems,
             modifier = modifier
         )
@@ -518,6 +688,13 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     var updateUrl by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+    val appName = stringResource(R.string.app_name)
+    val aboutTagline = stringResource(R.string.about_tagline)
+    val githubTitle = stringResource(R.string.about_github)
+    val devTitle = stringResource(R.string.about_dev)
+    val licensesTitle = stringResource(R.string.about_licenses)
+    val updatesTitle = if (isChecking) stringResource(R.string.update_status_checking) else stringResource(R.string.about_updates)
+    val updatesDesc = stringResource(R.string.about_updates_desc)
 
     val aboutItems = buildList {
         if ("gorilla gallery version".contains(searchLower)) {
@@ -526,9 +703,9 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                     customContent = {
                         val appColors = LocalAppColors.current
                         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-                            Text("Gorilla Gallery", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = appColors.textPrimary)
+                            Text(appName, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = appColors.textPrimary)
                             Text("V${com.gorilla.gallery.BuildConfig.VERSION_NAME} Build ${com.gorilla.gallery.BuildConfig.VERSION_CODE}", fontSize = 13.sp, color = appColors.textSecondary, modifier = Modifier.padding(top = 4.dp))
-                            Text("A premium offline gallery.", fontSize = 13.sp, color = appColors.textSecondary, modifier = Modifier.padding(top = 2.dp))
+                            Text(aboutTagline, fontSize = 13.sp, color = appColors.textSecondary, modifier = Modifier.padding(top = 2.dp))
                         }
                     }
                 )
@@ -537,7 +714,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
         if ("github repository".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "GitHub Repository",
+                    title = githubTitle,
                     icon = Icons.Rounded.Code,
                     onClick = { open("https://github.com/RiderX9/GorillaGallery") }
                 )
@@ -546,7 +723,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
         if ("developer".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Developer",
+                    title = devTitle,
                     icon = Icons.Rounded.Person,
                     onClick = { open("https://riderx9.github.io/Developer/") }
                 )
@@ -555,7 +732,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
         if ("open source licenses".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = "Open Source Licenses",
+                    title = licensesTitle,
                     icon = Icons.Rounded.Info,
                     onClick = { showLicenses = true }
                 )
@@ -564,8 +741,8 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
         if ("check for updates version".contains(searchLower)) {
             add(
                 GlassSettingsItem(
-                    title = if (isChecking) "Checking..." else "Check for Updates",
-                    subtitle = "Verify you have the latest version",
+                    title = updatesTitle,
+                    subtitle = updatesDesc,
                     icon = Icons.Rounded.SystemUpdate,
                     onClick = {
                         if (isChecking) return@GlassSettingsItem
@@ -639,18 +816,18 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                                         showUpdateDialog = true
                                     } else {
                                         withContext(Dispatchers.Main) {
-                                            android.widget.Toast.makeText(context, "You are on the latest version", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.getString(R.string.update_status_latest), android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 } else {
                                     withContext(Dispatchers.Main) {
-                                        android.widget.Toast.makeText(context, "Failed to check for updates", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, context.getString(R.string.update_status_failed), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             } catch (e: Exception) {
                                 e.printStackTrace()
                                 withContext(Dispatchers.Main) {
-                                    android.widget.Toast.makeText(context, "Error checking for updates", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, context.getString(R.string.update_status_failed), android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             } finally {
                                 isChecking = false
@@ -665,7 +842,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     if (aboutItems.isNotEmpty()) {
         Column(modifier) {
             GlassSettingsGroup(
-                title = "About",
+                title = stringResource(R.string.settings_cat_about),
                 items = aboutItems
             )
         }
@@ -675,14 +852,14 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
         if (updateUrl.endsWith(".apk")) {
             try {
                 val request = android.app.DownloadManager.Request(android.net.Uri.parse(updateUrl))
-                    .setTitle("Gorilla Gallery Update")
-                    .setDescription("Downloading version $updateVersion")
+                    .setTitle(context.getString(R.string.dialog_update_title))
+                    .setDescription(context.getString(R.string.dialog_update_message, updateVersion))
                     .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "GorillaGallery-$updateVersion.apk")
                     .setMimeType("application/vnd.android.package-archive")
                 val downloadManager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
                 downloadManager.enqueue(request)
-                android.widget.Toast.makeText(context, "Downloading update... Check notifications", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, context.getString(R.string.action_download), android.widget.Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
                 open(updateUrl)
             }
@@ -700,12 +877,12 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     if (showLicenses) {
         GlassAlertDialog(
             onDismissRequest = { showLicenses = false },
-            title = "Open source licenses",
+            title = stringResource(R.string.dialog_licenses_title),
             text = "Jetpack Compose, Material 3 — Apache 2.0\n" +
                 "AndroidX (Room, DataStore, Palette, Biometric, ExifInterface, Media3) — Apache 2.0\n" +
                 "Coil — Apache 2.0\n" +
                 "Accompanist — Apache 2.0",
-            confirmLabel = "Close",
+            confirmLabel = stringResource(R.string.action_close),
             onConfirm = { showLicenses = false }
         )
     }
@@ -713,9 +890,9 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     if (showUpdateDialog) {
         GlassAlertDialog(
             onDismissRequest = { showUpdateDialog = false },
-            title = "Update Available",
-            text = "Version $updateVersion is available. Would you like to download it now?",
-            confirmLabel = "Download",
+            title = stringResource(R.string.dialog_update_title),
+            text = stringResource(R.string.dialog_update_message, updateVersion),
+            confirmLabel = stringResource(R.string.action_download),
             onConfirm = {
                 showUpdateDialog = false
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
@@ -725,7 +902,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                     performDownload()
                 }
             },
-            dismissLabel = "Later",
+            dismissLabel = stringResource(R.string.action_later),
             onDismiss = { showUpdateDialog = false },
             icon = Icons.Rounded.SystemUpdate
         )

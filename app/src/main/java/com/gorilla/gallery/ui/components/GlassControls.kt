@@ -43,6 +43,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,8 +73,18 @@ fun <T> GlassSegmentedControl(
     val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val selectedIndexState by rememberUpdatedState(selectedIndex)
     val onSelectState by rememberUpdatedState(onSelect)
+    val totalChars = remember(options) { options.sumOf { it.second.length } }
     val itemSpacing = 4.dp
-    val horizontalPadding = 16.dp
+    val horizontalPadding = when {
+        totalChars >= 28 || options.size >= 4 -> 10.dp
+        totalChars >= 20 -> 12.dp
+        else -> 16.dp
+    }
+    val segmentFontSize = when {
+        totalChars >= 28 -> 11.5.sp
+        totalChars >= 22 -> 12.sp
+        else -> 13.sp
+    }
     val verticalPadding = 8.dp
     var segmentWidths by remember(options) { mutableStateOf(List(options.size) { 0 }) }
     var rowWidthPx by remember { mutableIntStateOf(0) }
@@ -201,9 +212,12 @@ fun <T> GlassSegmentedControl(
                     ) {
                         Text(
                             label,
-                            fontSize = 13.sp,
+                            fontSize = segmentFontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isSel) accent else DesignTokens.TextSecondary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -231,9 +245,9 @@ fun SettingBlock(
             .border(1.dp, appColors.borderGlass, cardShape)
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = appColors.textPrimary)
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = appColors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
-                Text(subtitle, fontSize = 13.sp, color = appColors.textSecondary, modifier = Modifier.padding(top = 2.dp))
+                Text(subtitle, fontSize = 13.sp, color = appColors.textSecondary, modifier = Modifier.padding(top = 2.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.padding(top = 12.dp)) { content() }
         }
@@ -288,9 +302,10 @@ fun GlassSwitchRow(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        color = if (enabled) LocalAppColors.current.textPrimary else LocalAppColors.current.textDisabled)
+                        color = if (enabled) LocalAppColors.current.textPrimary else LocalAppColors.current.textDisabled,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (subtitle != null) {
-                        Text(subtitle, fontSize = 13.sp, color = LocalAppColors.current.textSecondary, modifier = Modifier.padding(top = 2.dp))
+                        Text(subtitle, fontSize = 13.sp, color = LocalAppColors.current.textSecondary, modifier = Modifier.padding(top = 2.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 val thumbOffset by animateFloatAsState(if (checked) 20f else 0f, SpringSpecs.Standard, label = "thumb")

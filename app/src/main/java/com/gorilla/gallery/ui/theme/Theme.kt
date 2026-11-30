@@ -11,11 +11,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.annotation.StringRes
+import com.gorilla.gallery.R
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 
 /** App theme mode (Settings → Appearance). */
-enum class ThemeMode { AUTO, LIGHT, DARK, AMOLED }
+enum class ThemeMode(@StringRes val labelRes: Int) {
+    AUTO(R.string.theme_auto),
+    LIGHT(R.string.theme_light),
+    DARK(R.string.theme_dark),
+    AMOLED(R.string.theme_amoled)
+}
 
 
 

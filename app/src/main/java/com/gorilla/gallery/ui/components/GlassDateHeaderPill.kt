@@ -21,7 +21,7 @@ fun GlassDateHeaderPill(label: String, modifier: Modifier = Modifier) {
         letterSpacing = 1.4.sp,
         color = LocalAppColors.current.textPrimary,
         modifier = modifier
-            .padding(start = 16.dp, top = 16.dp, bottom = 16.dp)
+            .padding(start = 16.dp, top = 4.dp, bottom = 12.dp)
             .wrapContentWidth(Alignment.Start)
     )
 }

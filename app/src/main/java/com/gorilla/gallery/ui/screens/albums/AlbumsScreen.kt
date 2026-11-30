@@ -57,7 +57,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +68,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.Album
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.AppViewModel
@@ -108,6 +111,7 @@ fun AlbumsScreen(
     val editedCount by vm.editedCount.collectAsStateWithLifecycle()
     val trashItems by vm.trashItems.collectAsStateWithLifecycle()
     val appColors = LocalAppColors.current
+    val context = LocalContext.current
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
 
@@ -147,9 +151,9 @@ fun AlbumsScreen(
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "myAlbumsHeader", contentType = "header") {
                 SectionHeader(
-                    title = "My Albums",
+                    title = stringResource(R.string.albums_header_my_albums),
                     action = if (hasHiddenAlbums) {
-                        if (showAllAlbums) "See Less" else "See All"
+                        if (showAllAlbums) stringResource(R.string.action_see_less) else stringResource(R.string.action_see_all)
                     } else {
                         null
                     },
@@ -172,7 +176,7 @@ fun AlbumsScreen(
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "mediaTypesHeader", contentType = "header") {
                 SectionHeader(
-                    title = "Media Types",
+                    title = stringResource(R.string.albums_header_media_types),
                     modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring),
                 )
             }
@@ -181,14 +185,14 @@ fun AlbumsScreen(
                     AlbumListRow(
                         icon = Icons.Rounded.Photo,
                         iconColor = Color(0xFF00C7BE),
-                        label = "Photos",
+                        label = stringResource(R.string.album_photos),
                         count = photoCount,
                         onClick = onOpenPhotos,
                     )
                     AlbumListRow(
                         icon = Icons.Rounded.PlayArrow,
                         iconColor = Color(0xFFA4E334),
-                        label = "Videos",
+                        label = stringResource(R.string.album_videos),
                         count = videoCount,
                         dividerBefore = true,
                         onClick = onOpenVideos,
@@ -196,7 +200,7 @@ fun AlbumsScreen(
                     AlbumListRow(
                         icon = Icons.Rounded.Face,
                         iconColor = Color(0xFF0A84FF),
-                        label = "Selfies",
+                        label = stringResource(R.string.album_selfies),
                         count = selfieCount,
                         dividerBefore = true,
                         onClick = onOpenSelfies,
@@ -204,7 +208,7 @@ fun AlbumsScreen(
                     AlbumListRow(
                         icon = Icons.Rounded.Screenshot,
                         iconColor = Color(0xFF636366),
-                        label = "Screenshots",
+                        label = stringResource(R.string.album_screenshots),
                         count = screenshotCount,
                         dividerBefore = true,
                         onClick = onOpenScreenshots,
@@ -212,7 +216,7 @@ fun AlbumsScreen(
                     AlbumListRow(
                         icon = Icons.Rounded.Favorite,
                         iconColor = Color(0xFFFF2D55),
-                        label = "Favorites",
+                        label = stringResource(R.string.album_favorites),
                         count = favoriteCount,
                         dividerBefore = true,
                         onClick = onOpenFavorites,
@@ -222,7 +226,7 @@ fun AlbumsScreen(
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "utilitiesHeader", contentType = "header") {
                 SectionHeader(
-                    title = "Utilities",
+                    title = stringResource(R.string.albums_header_utilities),
                     modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring),
                 )
             }
@@ -231,7 +235,7 @@ fun AlbumsScreen(
                     AlbumListRow(
                         icon = Icons.Rounded.Edit,
                         iconColor = Color(0xFF30D158),
-                        label = "Edited",
+                        label = stringResource(R.string.album_edited),
                         count = editedCount,
                         onClick = onOpenEdited,
                     )
@@ -239,12 +243,12 @@ fun AlbumsScreen(
                         AlbumListRow(
                             icon = Icons.Rounded.Lock,
                             iconColor = Color(0xFF5E5CE6),
-                            label = "Secure Folder",
+                            label = stringResource(R.string.album_secure_folder),
                             dividerBefore = true,
                             trailing = {
                                 Icon(
                                     imageVector = Icons.Rounded.Lock,
-                                    contentDescription = "Locked",
+                                    contentDescription = stringResource(R.string.status_locked),
                                     tint = DesignTokens.TextSecondary,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -255,7 +259,7 @@ fun AlbumsScreen(
                     AlbumListRow(
                         icon = Icons.Rounded.Delete,
                         iconColor = Color(0xFFFF3B30),
-                        label = "Trash",
+                        label = stringResource(R.string.album_trash),
                         count = trashItems.size,
                         dividerBefore = true,
                         onClick = onOpenTrash,
@@ -270,7 +274,7 @@ fun AlbumsScreen(
             NewAlbumDialog(
                 onCreate = { name ->
                     if (app.container.albumRepository.createAlbum(name)) {
-                        app.showSnackbar.tryEmit("Album created")
+                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_created))
                     }
                     showCreateAlbum = false
                 },
@@ -300,7 +304,7 @@ fun AlbumsScreen(
                 canMoveDown = albums.indexOfFirst { it.bucketId == album.bucketId } in 0 until albums.lastIndex,
                 onMove = { direction ->
                     if (vm.moveAlbum(album, albums, direction)) {
-                        app.showSnackbar.tryEmit("Album moved")
+                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_moved))
                     }
                     moveAlbum = null
                 },
@@ -311,15 +315,15 @@ fun AlbumsScreen(
         deleteAlbum?.let { album ->
             GlassAlertDialog(
                 onDismissRequest = { deleteAlbum = null },
-                title = "Delete Album",
-                text = "\"${album.name}\" will be removed from Albums. Its photos and videos will stay in your library.",
-                confirmLabel = "Delete",
+                title = stringResource(R.string.dialog_delete_album_title),
+                text = stringResource(R.string.dialog_delete_album_message, album.name),
+                confirmLabel = stringResource(R.string.action_delete),
                 onConfirm = {
                     vm.deleteAlbumEntry(album)
-                    app.showSnackbar.tryEmit("Album deleted")
+                    app.showSnackbar.tryEmit(context.getString(R.string.toast_album_deleted))
                     deleteAlbum = null
                 },
-                dismissLabel = "Cancel",
+                dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { deleteAlbum = null },
                 icon = Icons.Rounded.Delete,
             )
@@ -347,13 +351,13 @@ private fun AlbumActionDialog(
         AlbumOptionRow(
             icon = Icons.Rounded.SwapVert,
             iconColor = LocalDynamicColors.current.accent,
-            label = "Move",
+            label = stringResource(R.string.dialog_secure_confirm),
             onClick = onMove,
         )
         AlbumOptionRow(
             icon = Icons.Rounded.Delete,
             iconColor = Color(0xFFFF3B30),
-            label = "Delete",
+            label = stringResource(R.string.action_delete),
             onClick = onDelete,
         )
     }
@@ -367,18 +371,18 @@ private fun AlbumMoveDialog(
     onMove: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlbumOptionsDialog(title = "Move ${album.name}", onDismiss = onDismiss) {
+    AlbumOptionsDialog(title = stringResource(R.string.action_move_album, album.name), onDismiss = onDismiss) {
         AlbumOptionRow(
             icon = Icons.Rounded.ArrowUpward,
             iconColor = LocalDynamicColors.current.accent,
-            label = "Move Up",
+            label = stringResource(R.string.action_move_up),
             enabled = canMoveUp,
             onClick = { onMove(-1) },
         )
         AlbumOptionRow(
             icon = Icons.Rounded.ArrowDownward,
             iconColor = LocalDynamicColors.current.accent,
-            label = "Move Down",
+            label = stringResource(R.string.action_move_down),
             enabled = canMoveDown,
             onClick = { onMove(1) },
         )
@@ -463,6 +467,7 @@ private fun AlbumOptionRow(
             fontSize = 17.sp,
             color = LocalAppColors.current.textPrimary.copy(alpha = alpha),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp).weight(1f),
         )
         Icon(
@@ -507,7 +512,7 @@ private fun NewAlbumDialog(
                     modifier = Modifier.padding(28.dp),
                 ) {
                     Text(
-                        text = "New Album",
+                        text = stringResource(R.string.dialog_new_album_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = DesignTokens.TextPrimary,
                         modifier = Modifier.fillMaxWidth(),
@@ -519,7 +524,7 @@ private fun NewAlbumDialog(
                         value = name,
                         onValueChange = { name = it },
                         singleLine = true,
-                        label = { Text("Album Name") },
+                        label = { Text(stringResource(R.string.dialog_album_name_hint)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -531,12 +536,12 @@ private fun NewAlbumDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         com.gorilla.gallery.ui.components.DialogPillButton(
-                            text = "Cancel",
+                            text = stringResource(R.string.dialog_cancel),
                             onClick = onDismiss
                         )
                         Box(Modifier.width(8.dp))
                         com.gorilla.gallery.ui.components.DialogPillButton(
-                            text = "Create",
+                            text = stringResource(R.string.action_create),
                             enabled = canCreate,
                             onClick = { onCreate(name) },
                             isPrimary = true,
@@ -558,10 +563,12 @@ private fun AlbumsTitle(onAdd: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Albums",
+            text = stringResource(R.string.nav_albums),
             fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
             color = LocalAppColors.current.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         val appColors = LocalAppColors.current
@@ -581,7 +588,7 @@ private fun AlbumsTitle(onAdd: () -> Unit) {
         ) {
             androidx.compose.material3.Icon(
                 imageVector = Icons.Rounded.Add,
-                contentDescription = "Add Album",
+                contentDescription = stringResource(R.string.dialog_new_album_title),
                 tint = appColors.textPrimary,
                 modifier = Modifier.size(16.dp)
             )
@@ -607,7 +614,9 @@ private fun SectionHeader(
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = LocalAppColors.current.textPrimary,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
         if (action != null) {
             Text(

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gorilla.gallery.ui.theme.LocalAppColors
@@ -137,14 +138,18 @@ private fun GlassSettingsItemRow(
                             text = item.title,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = appColors.textPrimary
+                            color = appColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         item.subtitle?.let { desc ->
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = desc,
                                 fontSize = 13.sp,
-                                color = appColors.textSecondary
+                                color = appColors.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

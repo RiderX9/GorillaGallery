@@ -1,5 +1,6 @@
 package com.gorilla.gallery.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -27,8 +28,11 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.theme.DesignTokens
 import com.gorilla.gallery.ui.theme.GlassDepth
 import com.gorilla.gallery.ui.theme.LiquidGlassSurface
@@ -40,12 +44,19 @@ import com.gorilla.gallery.ui.theme.rememberHaptic
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.geometry.Offset
 
+enum class SortMode(@StringRes val labelRes: Int) {
+    DATE_TAKEN(R.string.sort_date_taken),
+    DATE_MODIFIED(R.string.sort_date_modified),
+    NAME(R.string.sort_name_az),
+    FILE_SIZE(R.string.sort_file_size)
+}
+
 @Composable
 fun SortAndOrderDialog(
-    sortMode: String,
+    sortMode: SortMode,
     sortAscending: Boolean,
     onDismissRequest: () -> Unit,
-    onSortModeChange: (String) -> Unit,
+    onSortModeChange: (SortMode) -> Unit,
     onSortAscendingChange: (Boolean) -> Unit,
     backdrop: com.kyant.backdrop.Backdrop? = null
 ) {
@@ -65,10 +76,10 @@ fun SortAndOrderDialog(
         
         val handleSelection = { index: Int ->
             when (index) {
-                0 -> { onSortModeChange("Date Taken"); onSortAscendingChange(false) }
-                1 -> { onSortModeChange("Date Modified"); onSortAscendingChange(false) }
-                2 -> { onSortModeChange("Name (A-Z)"); onSortAscendingChange(true) }
-                3 -> { onSortModeChange("File Size"); onSortAscendingChange(false) }
+                0 -> { onSortModeChange(SortMode.DATE_TAKEN); onSortAscendingChange(false) }
+                1 -> { onSortModeChange(SortMode.DATE_MODIFIED); onSortAscendingChange(false) }
+                2 -> { onSortModeChange(SortMode.NAME); onSortAscendingChange(true) }
+                3 -> { onSortModeChange(SortMode.FILE_SIZE); onSortAscendingChange(false) }
                 4 -> onSortAscendingChange(true)
                 5 -> onSortAscendingChange(false)
             }
@@ -142,7 +153,7 @@ fun SortAndOrderDialog(
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(
-                    text = "Sort & Order Options",
+                    text = stringResource(R.string.sort_dialog_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = DesignTokens.TextPrimary,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
@@ -167,6 +178,8 @@ fun SortAndOrderDialog(
                             text = label,
                             fontSize = 17.sp,
                             color = if (isActive) accentColor else appColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         if (icon != null) {
@@ -180,46 +193,52 @@ fun SortAndOrderDialog(
                     }
                 }
 
+                val nameLabel = if (sortMode == SortMode.NAME && !sortAscending) {
+                    stringResource(R.string.sort_name_za)
+                } else {
+                    stringResource(R.string.sort_name_az)
+                }
+
                 if (isLandscape) {
                     Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Sort By", color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                            OptionItem(0, "Date Taken", selected = sortMode == "Date Taken")
-                            OptionItem(1, "Date Modified", selected = sortMode == "Date Modified")
-                            OptionItem(2, if (sortMode == "Name (A-Z)" && !sortAscending) "Name (Z-A)" else "Name (A-Z)", selected = sortMode == "Name (A-Z)")
-                            OptionItem(3, "File Size", selected = sortMode == "File Size")
+                            Text(stringResource(R.string.sort_by_label), color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            OptionItem(0, stringResource(R.string.sort_date_taken), selected = sortMode == SortMode.DATE_TAKEN)
+                            OptionItem(1, stringResource(R.string.sort_date_modified), selected = sortMode == SortMode.DATE_MODIFIED)
+                            OptionItem(2, nameLabel, selected = sortMode == SortMode.NAME)
+                            OptionItem(3, stringResource(R.string.sort_file_size), selected = sortMode == SortMode.FILE_SIZE)
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                            Text("Order", color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                            OptionItem(4, "Ascending", Icons.Rounded.ArrowUpward, selected = sortAscending)
-                            OptionItem(5, "Descending", Icons.Rounded.ArrowDownward, selected = !sortAscending)
+                            Text(stringResource(R.string.sort_order_label), color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            OptionItem(4, stringResource(R.string.sort_asc), Icons.Rounded.ArrowUpward, selected = sortAscending)
+                            OptionItem(5, stringResource(R.string.sort_desc), Icons.Rounded.ArrowDownward, selected = !sortAscending)
 
                             Spacer(modifier = Modifier.weight(1f))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 DialogPillButton(
-                                    text = "Close",
+                                    text = stringResource(R.string.action_close),
                                     onClick = onDismissRequest
                                 )
                             }
                         }
                     }
                 } else {
-                    Text("Sort By", color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                    OptionItem(0, "Date Taken", selected = sortMode == "Date Taken")
-                    OptionItem(1, "Date Modified", selected = sortMode == "Date Modified")
-                    OptionItem(2, if (sortMode == "Name (A-Z)" && !sortAscending) "Name (Z-A)" else "Name (A-Z)", selected = sortMode == "Name (A-Z)")
-                    OptionItem(3, "File Size", selected = sortMode == "File Size")
+                    Text(stringResource(R.string.sort_by_label), color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    OptionItem(0, stringResource(R.string.sort_date_taken), selected = sortMode == SortMode.DATE_TAKEN)
+                    OptionItem(1, stringResource(R.string.sort_date_modified), selected = sortMode == SortMode.DATE_MODIFIED)
+                    OptionItem(2, nameLabel, selected = sortMode == SortMode.NAME)
+                    OptionItem(3, stringResource(R.string.sort_file_size), selected = sortMode == SortMode.FILE_SIZE)
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Order", color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                    OptionItem(4, "Ascending", Icons.Rounded.ArrowUpward, selected = sortAscending)
-                    OptionItem(5, "Descending", Icons.Rounded.ArrowDownward, selected = !sortAscending)
+                    Text(stringResource(R.string.sort_order_label), color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    OptionItem(4, stringResource(R.string.sort_asc), Icons.Rounded.ArrowUpward, selected = sortAscending)
+                    OptionItem(5, stringResource(R.string.sort_desc), Icons.Rounded.ArrowDownward, selected = !sortAscending)
 
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         DialogPillButton(
-                            text = "Close",
+                            text = stringResource(R.string.action_close),
                             onClick = onDismissRequest
                         )
                     }

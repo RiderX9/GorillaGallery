@@ -23,10 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.theme.DesignTokens
 import com.gorilla.gallery.ui.theme.LiquidGlassSurface
 import com.gorilla.gallery.ui.theme.LocalDynamicColors
@@ -42,14 +44,14 @@ fun SetPinDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     com.gorilla.gallery.ui.components.GlassCustomDialog(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(24.dp)) {
             Text(
-                text = "Set Secure Folder PIN",
+                text = stringResource(R.string.dialog_pin_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = DesignTokens.TextPrimary
             )
             OutlinedTextField(
                 value = pin,
                 onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) pin = it },
-                label = { Text("PIN (4–8 digits)") },
+                label = { Text(stringResource(R.string.dialog_pin_hint)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -58,7 +60,7 @@ fun SetPinDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
             OutlinedTextField(
                 value = confirm,
                 onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) confirm = it },
-                label = { Text("Confirm PIN") },
+                label = { Text(stringResource(R.string.dialog_pin_confirm_hint)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -66,7 +68,7 @@ fun SetPinDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
             )
             if (pin.isNotEmpty() && confirm.isNotEmpty() && pin != confirm) {
                 Text(
-                    text = "PINs don't match",
+                    text = stringResource(R.string.error_pin_mismatch),
                     modifier = Modifier.padding(top = 6.dp),
                     color = Color.Red
                 )
@@ -78,12 +80,12 @@ fun SetPinDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.End
             ) {
                 com.gorilla.gallery.ui.components.DialogPillButton(
-                    text = "Cancel",
+                    text = stringResource(R.string.dialog_cancel),
                     onClick = onDismiss
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 com.gorilla.gallery.ui.components.DialogPillButton(
-                    text = "Save",
+                    text = stringResource(R.string.action_save),
                     enabled = valid,
                     onClick = { onConfirm(pin) },
                     isPrimary = true,

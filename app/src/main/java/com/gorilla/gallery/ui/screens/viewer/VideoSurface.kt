@@ -90,6 +90,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.components.formatDuration
 import com.gorilla.gallery.ui.theme.LocalDynamicColors
@@ -132,6 +134,7 @@ fun VideoSurface(
     videoModifier: Modifier = Modifier,
     zoomModifier: Modifier = Modifier,
     refreshTrigger: Int = 0,
+    onFirstFrameRendered: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val accent = LocalDynamicColors.current.accent
@@ -155,21 +158,12 @@ fun VideoSurface(
             setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
             setMediaItem(ExoMediaItem.fromUri(item.uri))
             repeatMode = if (loopVideos) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
-            prepare()
         }
     }
 
-
-    var isFirstFrameRendered by remember(item.uri, refreshTrigger) { mutableStateOf(false) }
-    DisposableEffect(exo) {
-        val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() {
-                isFirstFrameRendered = true
-            }
-        }
-        exo.addListener(listener)
-        onDispose {
-            exo.removeListener(listener)
+    LaunchedEffect(exo, isActive, refreshTrigger) {
+        if (isActive || refreshTrigger > 0) {
+            exo.prepare()
         }
     }
 
@@ -189,7 +183,26 @@ fun VideoSurface(
     }
 
     val enablePipMode = com.gorilla.gallery.ui.theme.LocalAppSettings.current.enablePipMode
-    val activity = context as? androidx.activity.ComponentActivity
+    val activity = remember(context) {
+        var ctx = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is androidx.activity.ComponentActivity) break
+            ctx = ctx.baseContext
+        }
+        ctx as? androidx.activity.ComponentActivity
+    }
+
+    DisposableEffect(isPlaying, isActive, activity) {
+        val window = activity?.window
+        if (isPlaying && isActive) {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     
     DisposableEffect(activity) {
         val listener = androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo> { info ->
@@ -265,6 +278,9 @@ fun VideoSurface(
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 playerError = error
             }
+            override fun onRenderedFirstFrame() {
+                onFirstFrameRendered()
+            }
         }
         exo.addListener(listener)
         // clearVideoSurface() before release pushes a blank frame to the TextureView, so it can't
@@ -318,6 +334,10 @@ fun VideoSurface(
         }
     }
 
+    val gridThumb = previewBitmap
+        ?: (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.get(item.uri)
+        ?: (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.container?.thumbnailRepository?.getAnyCached(item.id, item.dateModifiedSec, false)
+
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
@@ -325,100 +345,91 @@ fun VideoSurface(
                 .graphicsLayer {
                     // Read state to invalidate the graphics layer every frame
                     val trigger = frameTrigger
-                    alpha = if (trigger % 2 == 0) 1f else 0.999f
+                    alpha = 1f
                 }
                 .layerBackdrop(videoFrameBackdrop), 
             contentAlignment = Alignment.Center
         ) {
             Box(modifier = Modifier.fillMaxSize().then(zoomModifier), contentAlignment = Alignment.Center) {
                 Box(modifier = videoModifier) {
-                if (!isDismissingMedia && playerError == null) {
-                    AndroidView(
-                        // Inflated from XML so the PlayerView uses a TextureView surface — a SurfaceView ignores
-                        // the Compose transforms applied during the swipe-dismiss, leaving the video "stuck" at
-                        // full size over the revealed grid. A TextureView animates with the rest of the viewer.
-                        factory = { ctx ->
-                            (android.view.LayoutInflater.from(ctx)
-                                .inflate(com.gorilla.gallery.R.layout.video_player_texture, null) as PlayerView).apply {
-                                player = exo
-                                resizeMode = if (cropToFill) {
+                    // Solid 0ms instant thumbnail (no crossfade / no white fade)
+                    if (gridThumb != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = gridThumb.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = if (cropToFill) ContentScale.Crop else ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        // Fallback without crossfade so it never fades white
+                        AsyncImage(
+                            model = coil.request.ImageRequest.Builder(LocalContext.current)
+                                .data(item.uri)
+                                .crossfade(false)
+                                .build(),
+                            contentDescription = null,
+                            contentScale = if (cropToFill) ContentScale.Crop else ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    // Hardware video player (plays on top when viewing)
+                    if (!isDismissingMedia && playerError == null) {
+                        // While viewing: The video player sits on top and plays the video
+                        AndroidView(
+                            // Inflated from XML so the PlayerView uses a TextureView surface — a SurfaceView ignores
+                            // the Compose transforms applied during the swipe-dismiss, leaving the video "stuck" at
+                            // full size over the revealed grid. A TextureView animates with the rest of the viewer.
+                            factory = { ctx ->
+                                (android.view.LayoutInflater.from(ctx)
+                                    .inflate(com.gorilla.gallery.R.layout.video_player_texture, null) as PlayerView).apply {
+                                    player = exo
+                                    resizeMode = if (cropToFill) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                    } else {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    }
+                                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                    layoutParams = android.widget.FrameLayout.LayoutParams(
+                                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                                    )
+                                    isClickable = false
+                                    isFocusable = false
+                                    setOnTouchListener { _, _ -> false }
+                                    keepScreenOn = isPlaying && isActive
+                                    onVideoTextureUpdate(this.videoSurfaceView as? android.view.TextureView)
+                                }
+                            },
+                            update = { view ->
+                                view.keepScreenOn = isPlaying && isActive
+                                if (view.player !== exo) {
+                                    view.player = exo
+                                    onVideoTextureUpdate(view.videoSurfaceView as? android.view.TextureView)
+                                }
+                                view.resizeMode = if (cropToFill) {
                                     AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                                 } else {
                                     AspectRatioFrameLayout.RESIZE_MODE_FIT
                                 }
-                                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                layoutParams = android.widget.FrameLayout.LayoutParams(
-                                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-                                )
-                                isClickable = false
-                                isFocusable = false
-                                setOnTouchListener { _, _ -> false }
-                                onVideoTextureUpdate(this.videoSurfaceView as? android.view.TextureView)
-                            }
-                        },
-                        update = { view ->
-                            if (view.player !== exo) {
-                                view.player = exo
-                                onVideoTextureUpdate(view.videoSurfaceView as? android.view.TextureView)
-                            }
-                            view.resizeMode = if (cropToFill) {
-                                AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                            } else {
-                                AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            }
-                        },
-                        onRelease = { view ->
-                            view.player = null
-                            onVideoTextureUpdate(null)
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                val thumbAlpha by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (isFirstFrameRendered) 0f else 1f,
-                    animationSpec = tween(durationMillis = 250)
-                )
-
-                val currentAlpha = if (isDismissingMedia) 1f else thumbAlpha
-
-                var isOpening by remember { mutableStateOf(true) }
-                LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(400)
-                    isOpening = false
-                }
-
-                if (currentAlpha > 0f) {
-                    if (!isOpening && isDismissingMedia && previewBitmap != null) {
+                            },
+                            onRelease = { view ->
+                                view.keepScreenOn = false
+                                view.player = null
+                                onVideoTextureUpdate(null)
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else if (gridThumb != null) {
+                        // While swiping down to dismiss: Shows the grid thumbnail flying back home!
                         androidx.compose.foundation.Image(
-                            bitmap = previewBitmap.asImageBitmap(),
+                            bitmap = gridThumb.asImageBitmap(),
                             contentDescription = null,
                             contentScale = if (cropToFill) ContentScale.Crop else ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize().alpha(currentAlpha)
+                            modifier = Modifier.fillMaxSize()
                         )
-                    } else {
-                        Box(modifier = Modifier.fillMaxSize().alpha(currentAlpha)) {
-                            if (previewBitmap != null && !skipEnterAnimation) {
-                                androidx.compose.foundation.Image(
-                                    bitmap = previewBitmap.asImageBitmap(),
-                                    contentDescription = null,
-                                    contentScale = if (cropToFill) ContentScale.Crop else ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            AsyncImage(
-                                model = coil.request.ImageRequest.Builder(LocalContext.current)
-                                    .data(item.uri)
-                                    .build(),
-                                contentDescription = null,
-                                contentScale = if (cropToFill) ContentScale.Crop else ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
                     }
                 }
-            }
             }
         }
         
@@ -430,7 +441,7 @@ fun VideoSurface(
             if (isLandscape) {
                 AnimatedVisibility(
                     visible = controlsVisible && !inPip,
-                    enter = slideInVertically(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)) { -it } + fadeIn(animationSpec = tween(durationMillis = 100, easing = LinearEasing)),
+                    enter = slideInVertically(animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)) { -it } + fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing)),
                     exit = slideOutVertically(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)) { -it } + fadeOut(animationSpec = tween(durationMillis = 100, easing = LinearEasing)),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -469,7 +480,7 @@ fun VideoSurface(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = stringResource(R.string.action_back),
                                         tint = chromeIconTint,
                                         modifier = Modifier.size(20.dp),
                                     )
@@ -483,6 +494,8 @@ fun VideoSurface(
                                                 fontSize = 13.5.sp
                                             ),
                                             color = chromeIconTint,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
                                     }
                                     Text(
@@ -492,6 +505,8 @@ fun VideoSurface(
                                             fontSize = 10.5.sp
                                         ),
                                         color = chromeSecondaryTint,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -515,25 +530,25 @@ fun VideoSurface(
                                     VideoActionIcon(onClick = onFavorite) {
                                         Icon(
                                             if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                            contentDescription = "Favorite",
+                                            contentDescription = stringResource(R.string.action_favorite),
                                             tint = if (isFavorite) accent else chromeIconTint,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
                                     VideoActionIcon(onClick = onEdit) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = chromeIconTint, modifier = Modifier.size(20.dp))
                                     }
                                     VideoActionIcon(onClick = onShare) {
-                                        Icon(Icons.Rounded.Share, contentDescription = "Share", tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = chromeIconTint, modifier = Modifier.size(20.dp))
                                     }
                                     VideoActionIcon(onClick = onDelete) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = chromeIconTint, modifier = Modifier.size(20.dp))
                                     }
                                     VideoActionIcon(onClick = onInfo) {
-                                        Icon(Icons.Rounded.Info, contentDescription = "Info", tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = chromeIconTint, modifier = Modifier.size(20.dp))
                                     }
                                     VideoActionIcon(onClick = onMenu) {
-                                        Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = chromeIconTint, modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }
@@ -544,7 +559,7 @@ fun VideoSurface(
 
             AnimatedVisibility(
                 visible = controlsVisible && !inPip,
-                enter = slideInVertically(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)) { it } + fadeIn(animationSpec = tween(durationMillis = 100, easing = LinearEasing)),
+                enter = slideInVertically(animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)) { it } + fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing)),
                 exit = slideOutVertically(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)) { it } + fadeOut(animationSpec = tween(durationMillis = 100, easing = LinearEasing)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
@@ -718,7 +733,7 @@ fun VideoSurface(
                                 ) {
                                     Icon(
                                         if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = "Mute",
+                                        contentDescription = stringResource(R.string.audio_mute),
                                         tint = chromeSecondaryTint,
                                         modifier = Modifier.size(24.dp)
                                     )
@@ -842,7 +857,7 @@ fun VideoSurface(
                                 ) {
                                     Icon(
                                         if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = "Mute",
+                                        contentDescription = stringResource(R.string.audio_mute),
                                         tint = chromeIconTint,
                                         modifier = Modifier.size(24.dp)
                                     )
@@ -867,21 +882,21 @@ fun VideoSurface(
                                 VideoActionIconOld(onClick = if (showActionPill) onFavorite else { {} }) {
                                     Icon(
                                         if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = "Favorite",
+                                        contentDescription = stringResource(R.string.action_favorite),
                                         tint = if (isFavorite) accent else chromeIconTint,
                                     )
                                 }
                                 VideoActionIconOld(onClick = if (showActionPill) onEdit else { {} }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = chromeIconTint)
+                                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = chromeIconTint)
                                 }
                                 VideoActionIconOld(onClick = if (showActionPill) onShare else { {} }) {
-                                    Icon(Icons.Rounded.Share, contentDescription = "Share", tint = chromeIconTint)
+                                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = chromeIconTint)
                                 }
                                 VideoActionIconOld(onClick = if (showActionPill) onDelete else { {} }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = chromeIconTint)
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = chromeIconTint)
                                 }
                                 VideoActionIconOld(onClick = if (showActionPill) onInfo else { {} }) {
-                                    Icon(Icons.Rounded.Info, contentDescription = "Info", tint = chromeIconTint)
+                                    Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = chromeIconTint)
                                 }
                             }
                         }

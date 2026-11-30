@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,6 +36,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 
 @Composable
 fun AlbumHeader(
@@ -53,8 +56,8 @@ fun AlbumHeader(
     onRenameAlbum: ((String) -> Unit)? = null,
     onShareAlbum: (() -> Unit)? = null,
     onExportAlbum: (() -> Unit)? = null,
-    sortMode: String = "Date Taken",
-    onSortModeChange: ((String) -> Unit)? = null,
+    sortMode: SortMode = SortMode.DATE_TAKEN,
+    onSortModeChange: ((SortMode) -> Unit)? = null,
     sortAscending: Boolean = false,
     onSortAscendingChange: ((Boolean) -> Unit)? = null,
     filters: List<String> = emptyList(),
@@ -74,6 +77,7 @@ fun AlbumHeader(
     var isMenuOpen by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
+    val showAlbumFilterRow = com.gorilla.gallery.ui.theme.LocalAppSettings.current.showAlbumFilterRow
     
     Column(
         modifier = modifier
@@ -87,13 +91,15 @@ fun AlbumHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp)
-                .padding(top = 6.dp, bottom = 14.dp),
+                .padding(top = 6.dp, bottom = if (showAlbumFilterRow && filters.isNotEmpty()) 14.dp else 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Left Navigation Pill
             Row(
                 modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(end = 8.dp)
                     .let { if (onBack != null) it.pressScale(0.96f) else it }
                     .height(42.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(21.dp))
@@ -104,17 +110,18 @@ fun AlbumHeader(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBack != null) {
+                    val backIconTint = if (accentColor.luminance() > 0.5f) Color(0xFF111111) else Color.White
                     Box(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(appColors.textPrimary.copy(alpha = 0.08f)),
+                            .background(accentColor),
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.material3.Icon(
                             imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = appColors.textPrimary,
+                            contentDescription = stringResource(R.string.header_back),
+                            tint = backIconTint,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -170,7 +177,10 @@ fun AlbumHeader(
                             color = accentColor,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.01.sp
+                            letterSpacing = 0.01.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 } else if (onSelectToggle != null) {
@@ -186,11 +196,14 @@ fun AlbumHeader(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (isSelectionMode) "Cancel" else "Select",
+                            text = if (isSelectionMode) stringResource(R.string.dialog_cancel) else stringResource(R.string.action_select),
                             color = accentColor,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.01.sp
+                            letterSpacing = 0.01.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -207,7 +220,7 @@ fun AlbumHeader(
                 ) {
                     androidx.compose.material3.Icon(
                         imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = com.gorilla.gallery.R.drawable.ic_sort_custom),
-                        contentDescription = "Sort Options",
+                        contentDescription = stringResource(R.string.header_sort),
                         tint = appColors.textPrimary.copy(alpha = 0.85f),
                         modifier = Modifier.size(15.dp)
                     )
@@ -229,7 +242,7 @@ fun AlbumHeader(
                     ) {
                         androidx.compose.material3.Icon(
                             imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "More Options",
+                            contentDescription = stringResource(R.string.header_more),
                             tint = appColors.textPrimary.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp)
                         )
@@ -240,7 +253,7 @@ fun AlbumHeader(
                             modifier = Modifier.background(appColors.bgSurface)
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Select All", color = appColors.textPrimary) },
+                                text = { Text(stringResource(R.string.action_select_all), color = appColors.textPrimary) },
                                 onClick = { 
                                     isMenuOpen = false
                                     onSelectAll?.invoke()
@@ -248,7 +261,7 @@ fun AlbumHeader(
                             )
                             if (onRenameAlbum != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Rename", color = appColors.textPrimary) },
+                                    text = { Text(stringResource(R.string.action_rename), color = appColors.textPrimary) },
                                     onClick = { 
                                         isMenuOpen = false
                                         showRenameDialog = true
@@ -256,14 +269,14 @@ fun AlbumHeader(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Share Album", color = appColors.textPrimary) },
+                                text = { Text(stringResource(R.string.header_share_album), color = appColors.textPrimary) },
                                 onClick = { 
                                     isMenuOpen = false
                                     onShareAlbum?.invoke()
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Export as Zip/PDF", color = appColors.textPrimary) },
+                                text = { Text(stringResource(R.string.header_export_zip), color = appColors.textPrimary) },
                                 onClick = { 
                                     isMenuOpen = false
                                     onExportAlbum?.invoke()
@@ -291,11 +304,11 @@ fun AlbumHeader(
                     modifier = Modifier.width(300.dp).scale(scale).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}),
                 ) {
                         Column(modifier = Modifier.padding(28.dp)) {
-                            Text(text = "Rename", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = com.gorilla.gallery.ui.theme.DesignTokens.TextPrimary, modifier = Modifier.fillMaxWidth())
+                            Text(text = stringResource(R.string.action_rename), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = com.gorilla.gallery.ui.theme.DesignTokens.TextPrimary, modifier = Modifier.fillMaxWidth())
                             Box(Modifier.height(18.dp))
                             androidx.compose.material3.OutlinedTextField(
                                 value = newName, onValueChange = { newName = it }, singleLine = true,
-                                label = { Text("Name") }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text(stringResource(R.string.dialog_album_name_hint)) }, modifier = Modifier.fillMaxWidth(),
                                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = accentColor, unfocusedBorderColor = appColors.textPrimary.copy(alpha = 0.2f),
                                     focusedContainerColor = appColors.textPrimary.copy(alpha = 0.1f), unfocusedContainerColor = appColors.textPrimary.copy(alpha = 0.05f)
@@ -304,14 +317,14 @@ fun AlbumHeader(
                             Box(Modifier.height(24.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                                 com.gorilla.gallery.ui.components.DialogPillButton(
-                                    text = "Cancel",
+                                    text = stringResource(R.string.dialog_cancel),
                                     onClick = { showRenameDialog = false }
                                 )
                                 Box(Modifier.width(8.dp))
                                 com.gorilla.gallery.ui.components.DialogPillButton(
-                                    text = "Rename",
+                                    text = stringResource(R.string.action_rename),
                                     enabled = canCreate,
-                                    onClick = { showRenameDialog = false; android.widget.Toast.makeText(context, "Renamed to $newName", android.widget.Toast.LENGTH_SHORT).show(); onRenameAlbum?.invoke(newName) },
+                                    onClick = { showRenameDialog = false; android.widget.Toast.makeText(context, context.getString(R.string.toast_album_renamed, newName), android.widget.Toast.LENGTH_SHORT).show(); onRenameAlbum?.invoke(newName) },
                                     isPrimary = true,
                                     textColor = accentColor
                                 )
@@ -333,8 +346,14 @@ fun AlbumHeader(
         }
         
 
+        androidx.compose.runtime.LaunchedEffect(showAlbumFilterRow, filters) {
+            if (!showAlbumFilterRow && filters.isNotEmpty() && selectedFilter != filters.first()) {
+                onFilterSelected(filters.first())
+            }
+        }
+
         // Filter Strip
-        if (filters.isNotEmpty()) {
+        if (showAlbumFilterRow && filters.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

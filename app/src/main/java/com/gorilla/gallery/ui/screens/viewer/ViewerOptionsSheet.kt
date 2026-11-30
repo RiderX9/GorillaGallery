@@ -50,9 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.components.LightweightGlassPanel
 import com.gorilla.gallery.ui.components.ModalSheetScaffold
@@ -99,7 +102,7 @@ fun ViewerOptionsSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Options",
+                    text = stringResource(R.string.viewer_options_title),
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black),
@@ -110,15 +113,15 @@ fun ViewerOptionsSheet(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickTile(
                     icon = Icons.Rounded.Wallpaper,
-                    label = "Set Wallpaper",
-                    sub = "Home & lock screen",
+                    label = stringResource(R.string.opt_wallpaper_title),
+                    sub = stringResource(R.string.opt_wallpaper_desc),
                     onClick = onWallpaper,
                     modifier = Modifier.weight(1f)
                 )
                 QuickTile(
                     icon = Icons.Rounded.ContentCopy,
-                    label = "Copy Image",
-                    sub = "To clipboard",
+                    label = stringResource(R.string.opt_clipboard_title),
+                    sub = stringResource(R.string.opt_clipboard_desc),
                     onClick = onCopy,
                     modifier = Modifier.weight(1f)
                 )
@@ -131,22 +134,22 @@ fun ViewerOptionsSheet(
                 Column {
                     ActionRow(
                         icon = Icons.Rounded.Info,
-                        label = "File Info",
-                        sub = "EXIF details, camera specs & location",
+                        label = stringResource(R.string.opt_info_title),
+                        sub = stringResource(R.string.opt_info_desc),
                         onClick = onInfo
                     )
                     HorizontalDivider(color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.06f), thickness = 1.dp)
                     ActionRow(
                         icon = Icons.Rounded.Edit,
-                        label = "Edit Metadata",
-                        sub = "Adjust date, time and tags",
+                        label = stringResource(R.string.opt_metadata_title),
+                        sub = stringResource(R.string.opt_metadata_desc),
                         onClick = onEditMetadata
                     )
                     HorizontalDivider(color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.06f), thickness = 1.dp)
                     ActionRow(
                         icon = Icons.AutoMirrored.Rounded.DriveFileMove,
-                        label = "Move to…",
-                        sub = "Choose album or folder",
+                        label = stringResource(R.string.opt_move_title),
+                        sub = stringResource(R.string.opt_move_desc),
                         onClick = onMove
                     )
                 }
@@ -191,8 +194,8 @@ private fun QuickTile(icon: ImageVector, label: String, sub: String, onClick: ()
                 Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black), lineHeight = 14.sp)
-                Text(sub, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.45f), modifier = Modifier.padding(top = 2.dp))
+                Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black), lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.45f), modifier = Modifier.padding(top = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -223,9 +226,9 @@ private fun ActionRow(icon: ImageVector, label: String, sub: String, onClick: ()
             ) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.85f))
             }
-            Column {
-                Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black), lineHeight = 15.sp)
-                Text(sub, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.42f), modifier = Modifier.padding(top = 2.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black), lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.42f), modifier = Modifier.padding(top = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.3f), modifier = Modifier.size(18.dp))
@@ -234,8 +237,8 @@ private fun ActionRow(icon: ImageVector, label: String, sub: String, onClick: ()
 
 @Composable
 private fun SecurityActionCard(isSecured: Boolean, onClick: () -> Unit) {
-    val title = if (isSecured) "Remove from Secure Folder" else "Move to Secure Folder"
-    val sub = if (isSecured) "Return to main gallery" else "Encrypted & hidden from gallery"
+    val title = if (isSecured) stringResource(R.string.opt_unsecure_title) else stringResource(R.string.opt_secure_title)
+    val sub = if (isSecured) stringResource(R.string.opt_unsecure_desc) else stringResource(R.string.opt_secure_desc)
     val icon = if (isSecured) Icons.Rounded.LockOpen else Icons.Rounded.Lock
     
     val greenColor = MaterialTheme.colorScheme.primary
@@ -259,7 +262,7 @@ private fun SecurityActionCard(isSecured: Boolean, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Box(
                     modifier = Modifier
                         .size(34.dp)
@@ -269,9 +272,9 @@ private fun SecurityActionCard(isSecured: Boolean, onClick: () -> Unit) {
                 ) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = greenColor)
                 }
-                Column {
-                    Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black), lineHeight = 15.sp)
-                    Text(sub, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.42f), modifier = Modifier.padding(top = 2.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black), lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sub, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = (if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.42f), modifier = Modifier.padding(top = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             
@@ -281,7 +284,7 @@ private fun SecurityActionCard(isSecured: Boolean, onClick: () -> Unit) {
                     .border(1.dp, greenColor.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
-                Text("Private", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = greenColor, letterSpacing = 0.03.sp)
+                Text(stringResource(R.string.status_locked), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = greenColor, letterSpacing = 0.03.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -321,7 +324,7 @@ fun EditMetadataDialog(
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
             val contentColor = LocalAppColors.current.textPrimary
         Text(
-            "Edit Metadata",
+            stringResource(R.string.metadata_edit_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
@@ -329,7 +332,7 @@ fun EditMetadataDialog(
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("File Name", color = contentColor.copy(alpha = 0.7f)) },
+            label = { Text(stringResource(R.string.metadata_filename), color = contentColor.copy(alpha = 0.7f)) },
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
@@ -349,7 +352,7 @@ fun EditMetadataDialog(
             OutlinedTextField(
                 value = dateStr,
                 onValueChange = { dateStr = it },
-                label = { Text("Date", color = contentColor.copy(alpha = 0.7f)) },
+                label = { Text(stringResource(R.string.metadata_date), color = contentColor.copy(alpha = 0.7f)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -361,7 +364,7 @@ fun EditMetadataDialog(
             OutlinedTextField(
                 value = timeStr,
                 onValueChange = { timeStr = it },
-                label = { Text("Time", color = contentColor.copy(alpha = 0.7f)) },
+                label = { Text(stringResource(R.string.metadata_time), color = contentColor.copy(alpha = 0.7f)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -378,7 +381,7 @@ fun EditMetadataDialog(
                     locationStr = it 
                     showLocationDropdown = false
                 },
-                label = { Text("Search Location (e.g. Paris)", color = contentColor.copy(alpha = 0.7f)) },
+                label = { Text(stringResource(R.string.metadata_search_loc_hint), color = contentColor.copy(alpha = 0.7f)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -410,21 +413,21 @@ fun EditMetadataDialog(
                                                     locationResults = results
                                                     showLocationDropdown = true
                                                 } else {
-                                                    android.widget.Toast.makeText(context, "No results found", android.widget.Toast.LENGTH_SHORT).show()
+                                                    android.widget.Toast.makeText(context, context.getString(R.string.metadata_no_results), android.widget.Toast.LENGTH_SHORT).show()
                                                 }
                                                 isSearching = false
                                             }
                                         } catch (e: Exception) {
                                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                                 isSearching = false
-                                                android.widget.Toast.makeText(context, "Search failed", android.widget.Toast.LENGTH_SHORT).show()
+                                                android.widget.Toast.makeText(context, context.getString(R.string.metadata_search_failed), android.widget.Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     }
                                 }
                             }
                         ) {
-                            Icon(Icons.Rounded.Search, contentDescription = "Search Location", tint = contentColor.copy(alpha = 0.7f))
+                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.metadata_search_loc_hint), tint = contentColor.copy(alpha = 0.7f))
                         }
                     }
                 }
@@ -451,7 +454,7 @@ fun EditMetadataDialog(
         }
         
         DialogButtons(
-            confirmLabel = "Save",
+            confirmLabel = stringResource(R.string.action_save),
             onConfirm = {
                 var newDateMs = currentDateMs
                 try {
@@ -483,19 +486,19 @@ fun WallpaperConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit, isVideo
     GlassDialog(onDismiss = onDismiss, surfaceAlpha = if (isVideo) 0.78f else 0.92f) {
         val contentColor = LocalAppColors.current.textPrimary
         Text(
-            "Set wallpaper",
+            stringResource(R.string.dialog_wallpaper_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
         )
         Text(
-            "Set this image as your home screen wallpaper?",
+            stringResource(R.string.dialog_wallpaper_prompt),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 16.dp),
             color = contentColor,
         )
         DialogButtons(
-            confirmLabel = "Confirm",
+            confirmLabel = stringResource(R.string.action_set_wallpaper),
             onConfirm = onConfirm,
             onDismiss = onDismiss,
         )
@@ -513,7 +516,7 @@ fun FolderPickerDialog(
     GlassDialog(onDismiss = onDismiss, surfaceAlpha = if (isVideo) 0.78f else 0.92f) {
         val contentColor = LocalAppColors.current.textPrimary
         Text(
-            "Move to…",
+            stringResource(R.string.opt_move_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 8.dp),
@@ -532,7 +535,7 @@ fun FolderPickerDialog(
                     val itemColor = LocalAppColors.current.textPrimary
                     Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(22.dp), tint = itemColor)
                     Spacer(Modifier.width(14.dp))
-                    Text(folderName, style = MaterialTheme.typography.bodyLarge, color = itemColor)
+                    Text(folderName, style = MaterialTheme.typography.bodyLarge, color = itemColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -589,7 +592,7 @@ private fun DialogButtons(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             com.gorilla.gallery.ui.components.DialogPillButton(
-                text = "Cancel",
+                text = stringResource(R.string.dialog_cancel),
                 onClick = onDismiss
             )
             if (confirmLabel != null) {

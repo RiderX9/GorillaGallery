@@ -1,30 +1,33 @@
 package com.gorilla.gallery.data.model
 
+import androidx.annotation.StringRes
+import com.gorilla.gallery.R
+
 /** Filter presets for the editor; each maps to a base ColorMatrix in editor/Adjust.kt. */
-enum class FilterPreset(val label: String) {
-    ORIGINAL("Original"),
-    VIVID("Vivid"),
-    COOL("Cool"),
-    WARM("Warm"),
-    FADED("Faded"),
-    MONO("Mono"),
-    NOIR("Noir"),
-    SEPIA("Sepia"),
-    POLAROID("Polaroid"),
-    CINEMATIC("Cinema"),
-    WASHED("Washed"),
-    CYBERPUNK("Punk"),
+enum class FilterPreset(val label: String, @StringRes val labelRes: Int) {
+    ORIGINAL("Original", R.string.filter_original),
+    VIVID("Vivid", R.string.filter_vivid),
+    COOL("Cool", R.string.filter_cool),
+    WARM("Warm", R.string.filter_warm),
+    FADED("Faded", R.string.filter_faded),
+    MONO("Mono", R.string.filter_mono),
+    NOIR("Noir", R.string.filter_noir),
+    SEPIA("Sepia", R.string.filter_sepia),
+    POLAROID("Polaroid", R.string.filter_polaroid),
+    CINEMATIC("Cinema", R.string.filter_cinema),
+    WASHED("Washed", R.string.filter_washed),
+    CYBERPUNK("Punk", R.string.filter_punk),
 }
 
 /** Aspect-ratio presets for the crop tool. null = free. */
-enum class CropAspect(val label: String, val ratio: Float?) {
-    FREE("Free", null),
-    SQUARE("1:1", 1f),
-    PORTRAIT("4:5", 4f / 5f),
-    STORY("9:16", 9f / 16f),
-    STANDARD("4:3", 4f / 3f),
-    WIDE("16:9", 16f / 9f),
-    ORIGINAL("Original", null),
+enum class CropAspect(val label: String, val ratio: Float?, @StringRes val labelRes: Int? = null) {
+    FREE("Free", null, R.string.crop_free),
+    SQUARE("1:1", 1f, null),
+    PORTRAIT("4:5", 4f / 5f, null),
+    STORY("9:16", 9f / 16f, null),
+    STANDARD("4:3", 4f / 3f, null),
+    WIDE("16:9", 16f / 9f, null),
+    ORIGINAL("Original", null, R.string.filter_original),
 }
 
 /**

@@ -4,6 +4,7 @@ import androidx.compose.foundation.basicMarquee
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.IntrinsicSize
 
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.TextFields
@@ -132,6 +133,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.CropAspect
 import com.gorilla.gallery.data.model.EditMatrix
 import com.gorilla.gallery.data.model.EditState
@@ -164,26 +168,26 @@ private enum class Tool(val label: String) {
     CONTRAST("Contrast"), SATURATION("Saturation"), WARMTH("Warmth")
 }
 
-private enum class PhotoEditorMode(val label: String, val icon: ImageVector) {
-    EDIT("Edit", Icons.Rounded.Tune),
-    DOODLE("Doodle", Icons.Rounded.Brush),
-    FILTERS("Filters", Icons.Rounded.FilterVintage),
-    CROP("Crop", Icons.Rounded.Crop),
+private enum class PhotoEditorMode(@StringRes val labelRes: Int, val icon: ImageVector) {
+    EDIT(R.string.mode_edit, Icons.Rounded.Tune),
+    DOODLE(R.string.mode_doodle, Icons.Rounded.Brush),
+    FILTERS(R.string.mode_filters, Icons.Rounded.FilterVintage),
+    CROP(R.string.mode_crop, Icons.Rounded.Crop),
 }
 
-private enum class EditOption(val label: String) {
-    ROTATE("Rotate"),
-    EXPOSURE("Exposure"),
-    BRILLIANCE("Brilliance"),
-    BRIGHTNESS("Brightness"),
-    HIGHLIGHTS("Highlights"),
-    SHADOWS("Shadows"),
-    CONTRAST("Contrast"),
-    SATURATION("Saturation"),
-    VIBRANCY("Vibrancy"),
-    WARMTH("Warmth"),
-    VIGNETTE("Vignette"),
-    SHARPNESS("Sharpness"),
+private enum class EditOption(@StringRes val labelRes: Int) {
+    ROTATE(R.string.action_rotate),
+    EXPOSURE(R.string.adj_exposure),
+    BRILLIANCE(R.string.adj_brilliance),
+    BRIGHTNESS(R.string.adj_brightness),
+    HIGHLIGHTS(R.string.adj_highlights),
+    SHADOWS(R.string.adj_shadows),
+    CONTRAST(R.string.adj_contrast),
+    SATURATION(R.string.adj_saturation),
+    VIBRANCY(R.string.adj_vibrancy),
+    WARMTH(R.string.adj_warmth),
+    VIGNETTE(R.string.adj_vignette),
+    SHARPNESS(R.string.adj_sharpness),
 }
 
 @Composable
@@ -209,6 +213,29 @@ fun EditorScreen(
     val workingBmp = vm.workingBitmap.value
     val context = androidx.compose.ui.platform.LocalContext.current
     val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val instantThumb = remember(item.uri) {
+        (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.get(item.uri)
+            ?: (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.container?.thumbnailRepository?.getAnyCached(item.id, item.dateModifiedSec, false)
+    }
+    val cachedViewerBitmap = remember(item.uri, item.dateModifiedSec) {
+        val galleryApp = context.applicationContext as? com.gorilla.gallery.GalleryApp
+        val memCache = galleryApp?.container?.imageLoader?.memoryCache
+        memCache?.get(coil.memory.MemoryCache.Key("${item.uri}_${item.dateModifiedSec}_${app.refreshTrigger}"))?.bitmap
+            ?: memCache?.get(coil.memory.MemoryCache.Key("${item.uri}_${item.dateModifiedSec}_0"))?.bitmap
+            ?: memCache?.keys?.firstOrNull { it.key.startsWith(item.uri.toString()) }?.let { memCache[it]?.bitmap }
+    }
+    val initialPreviewBitmap = remember(item.uri) { app.editorPhotoBitmap ?: cachedViewerBitmap ?: instantThumb }
+    val coilRequest = remember(item.uri, item.dateModifiedSec) {
+        coil.request.ImageRequest.Builder(context)
+            .data(item.uri)
+            .setParameter("date_modified", item.dateModifiedSec)
+            .memoryCacheKey("${item.uri}_${item.dateModifiedSec}_${app.refreshTrigger}")
+            .diskCacheKey("${item.uri}_${item.dateModifiedSec}_${app.refreshTrigger}")
+            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+            .crossfade(false)
+            .build()
+    }
 
     fun setEditState(next: EditState) {
         if (next == edit) return
@@ -306,6 +333,7 @@ fun EditorScreen(
     }
 
     LaunchedEffect(item.uri) {
+        kotlinx.coroutines.delay(320)
         vm.loadPhoto(item.uri.toString())
         showOriginalPreview = false
     }
@@ -354,8 +382,11 @@ fun EditorScreen(
     val previewBitmap = sharpPreviewBitmap ?: workingBmp
 
     val isRotatedOdd = ((edit.rotationDeg / 90f).toInt() % 2) != 0
-    val baseWidth = workingBmp?.width ?: item.width
-    val baseHeight = workingBmp?.height ?: item.height
+    val itemRotated = item.orientation == 90 || item.orientation == 270
+    val rawBaseWidth = if (itemRotated) item.height else item.width
+    val rawBaseHeight = if (itemRotated) item.width else item.height
+    val baseWidth = workingBmp?.width ?: rawBaseWidth
+    val baseHeight = workingBmp?.height ?: rawBaseHeight
     val imageRatio = if (isRotatedOdd) {
         baseHeight.toFloat() / baseWidth.toFloat()
     } else {
@@ -363,6 +394,33 @@ fun EditorScreen(
     }
 
     val loadError = vm.loadError.value
+
+    val originalOnClose = onClose
+    val animProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    var isClosing by remember { mutableStateOf(false) }
+    val onClose: () -> Unit = {
+        if (loadError) {
+            originalOnClose()
+        } else if (!isClosing) {
+            isClosing = true
+        }
+    }
+    LaunchedEffect(isClosing, loadError) {
+        if (loadError) return@LaunchedEffect
+        if (!isClosing) {
+            animProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            )
+        } else {
+            val closeDuration = (350f * animProgress.value).toInt().coerceIn(80, 350)
+            animProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = androidx.compose.animation.core.tween(closeDuration, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            )
+            originalOnClose()
+        }
+    }
 
     val editorBackdrop = rememberLayerBackdrop()
 
@@ -390,7 +448,7 @@ fun EditorScreen(
                     CirclePill(onClick = onClose) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Cancel",
+                            contentDescription = stringResource(R.string.dialog_cancel),
                             tint = DesignTokens.TextPrimary,
                             modifier = Modifier.size(24.dp)
                         )
@@ -414,7 +472,7 @@ fun EditorScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Text(
-                            text = "Couldn't open this photo",
+                            text = stringResource(R.string.editor_load_error),
                             color = DesignTokens.TextPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
@@ -432,7 +490,7 @@ fun EditorScreen(
                                     .padding(horizontal = 24.dp, vertical = 12.dp)
                             ) {
                                 Text(
-                                    text = "Retry",
+                                    text = stringResource(R.string.action_retry),
                                     color = accent,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp
@@ -443,75 +501,27 @@ fun EditorScreen(
                 }
             }
         } else {
-            val originalOnClose = onClose
-            var uiVisible by remember { mutableStateOf(false) }
-            val closeScope = androidx.compose.runtime.rememberCoroutineScope()
-            val onClose: () -> Unit = {
-                if (uiVisible) {
-                    uiVisible = false
-                    closeScope.launch {
-                        kotlinx.coroutines.delay(250)
-                        originalOnClose()
-                    }
-                } else {
-                    originalOnClose()
+            val progress = animProgress.value
+            val topOffset = ((-100f) * (1f - progress)).dp
+            val bottomOffset = (100f * (1f - progress)).dp
+            val uiAlpha = progress
+
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                onDispose {
+                    app.isEditorReady = false
                 }
             }
-            LaunchedEffect(Unit) { uiVisible = true }
-            val topOffset by androidx.compose.animation.core.animateDpAsState(if (uiVisible) 0.dp else (-100).dp, androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            val bottomOffset by androidx.compose.animation.core.animateDpAsState(if (uiVisible) 0.dp else 100.dp, androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            val uiAlpha by androidx.compose.animation.core.animateFloatAsState(if (uiVisible) 1f else 0f, androidx.compose.animation.core.tween(400))
 
-            Box(Modifier.fillMaxSize()) {
-            Column(
+            Box(
                 Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .zIndex(1f)
-                    .offset(y = topOffset)
-                    .alpha(uiAlpha)
-                    .statusBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .fillMaxSize()
+                    .drawWithContent {
+                        drawContent()
+                        if (!app.isEditorReady) {
+                            app.isEditorReady = true
+                        }
+                    }
             ) {
-            val undoRedoPill = @Composable {
-                PhotoUndoRedoPill(
-                    canUndo = when {
-                        tool == Tool.DOODLE -> vm.undoStack.isNotEmpty()
-                        openMode == PhotoEditorMode.CROP -> vm.cropHistory.isNotEmpty()
-                        else -> isSelectedEditOptionChanged() || edit.preset != FilterPreset.ORIGINAL || editUndoStack.isNotEmpty()
-                    },
-                    canRedo = when {
-                        tool == Tool.DOODLE -> vm.redoStack.isNotEmpty()
-                        openMode == PhotoEditorMode.CROP -> vm.cropRedoHistory.isNotEmpty()
-                        else -> editRedoStack.isNotEmpty()
-                    },
-                    onUndo = ::undoEditorChange,
-                    onRedo = ::redoEditorChange,
-                    modifier = Modifier,
-                )
-            }
-
-            if (isLandscape) {
-                PhotoEditorTopChrome(
-                    saving = saving,
-                    onCancel = onClose,
-                    onDone = { showSaveOptions = true },
-                    modifier = Modifier,
-                    centerContent = undoRedoPill,
-                )
-            } else {
-                PhotoEditorTopChrome(
-                    saving = saving,
-                    onCancel = onClose,
-                    onDone = { showSaveOptions = true },
-                    modifier = Modifier,
-                )
-                undoRedoPill()
-            }
-            }
-
             // Preview (fills remaining space).
             val zoomableState = me.saket.telephoto.zoomable.rememberZoomableState(
                 zoomSpec = me.saket.telephoto.zoomable.ZoomSpec(maxZoomFactor = 10f)
@@ -546,10 +556,10 @@ fun EditorScreen(
                 val fullW = maxWidth.value
                 val fullH = maxHeight.value
 
-                val startPad = if (isLandscape) 120f else 32f
-                val endPad = if (isLandscape) 120f else 32f
-                val topPad = if (isLandscape) 32f else 120f
-                val bottomPad = if (isLandscape) 32f else 220f
+                val startPad = (if (isLandscape) 120f else 32f) * progress
+                val endPad = (if (isLandscape) 120f else 32f) * progress
+                val topPad = (if (isLandscape) 32f else 120f) * progress
+                val bottomPad = (if (isLandscape) 32f else 220f) * progress
 
                 val parentW = fullW - startPad - endPad
                 val parentH = fullH - topPad - bottomPad
@@ -560,8 +570,9 @@ fun EditorScreen(
                     val boxH = if (imageRatio > parentAspect) (parentW / imageRatio) else parentH
 
                     val density = androidx.compose.ui.platform.LocalDensity.current
-                    LaunchedEffect(boxW, boxH, fullW, fullH) {
-                        if (boxW > 0f && boxH > 0f) {
+                    val isSettled = progress >= 0.99f
+                    LaunchedEffect(isSettled, boxW, boxH, fullW, fullH) {
+                        if (isSettled && boxW > 0f && boxH > 0f) {
                             zoomableState.setContentLocation(
                                 object : me.saket.telephoto.zoomable.ZoomableContentLocation {
                                     override fun location(
@@ -633,6 +644,7 @@ fun EditorScreen(
                         }
                     }
 
+                    val hasAnyEdits = edit.hasEdits || vm.undoStack.isNotEmpty() || vm.cropHistory.isNotEmpty()
                     val zoomModifier = if (tool != Tool.CROP) {
                         Modifier.zoomable(
                             state = zoomableState,
@@ -657,7 +669,7 @@ fun EditorScreen(
                             modifier = Modifier
                                 .size(boxW.dp, boxH.dp)
                                     .then(
-                                        if (tool != Tool.CROP && tool != Tool.DOODLE) {
+                                        if (tool != Tool.CROP && tool != Tool.DOODLE && hasAnyEdits) {
                                             Modifier.pressAndHoldOriginalPreview(
                                                 onShowOriginalChange = { showOriginalPreview = it }
                                             )
@@ -666,21 +678,25 @@ fun EditorScreen(
                                         }
                                     )
                                     .onGloballyPositioned { coords ->
-                                        val w = coords.size.width
-                                        val h = coords.size.height
-                                        if (w > 0 && h > 0) {
-                                            vm.initOverlay(w, h)
+                                        if (progress >= 0.99f) {
+                                            val w = coords.size.width
+                                            val h = coords.size.height
+                                            if (w > 0 && h > 0) {
+                                                vm.initOverlay(w, h)
+                                            }
                                         }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                            LaunchedEffect(boxW, boxH) {
-                                containerW = boxW
-                                containerH = boxH
+                            LaunchedEffect(boxW, boxH, progress >= 0.99f) {
+                                if (progress >= 0.99f) {
+                                    containerW = boxW
+                                    containerH = boxH
+                                }
                             }
 
-                            LaunchedEffect(tool, boxW, boxH) {
-                                if (tool == Tool.CROP && vm.cropRect.value == null) {
+                            LaunchedEffect(tool, boxW, boxH, progress >= 0.99f, vm.cropRect.value) {
+                                if (progress >= 0.99f && tool == Tool.CROP && vm.cropRect.value == null && boxW > 0f && boxH > 0f) {
                                     val initial = androidx.compose.ui.geometry.Rect(
                                         left = edit.cropLeft * boxW,
                                         top = edit.cropTop * boxH,
@@ -692,20 +708,37 @@ fun EditorScreen(
                             }
 
                             if (showOriginalPreview) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data(item.uri)
-                                        .memoryCachePolicy(CachePolicy.ENABLED)
-                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                        .crossfade(false)
-                                        .build(),
-                                    contentDescription = item.displayName,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else previewBitmap?.let { bmp ->
+                                val originalBmp = initialPreviewBitmap ?: previewBitmap
+                                if (originalBmp != null) {
                                     androidx.compose.foundation.Image(
-                                        bitmap = bmp.asImageBitmap(),
+                                        bitmap = originalBmp.asImageBitmap(),
+                                        contentDescription = item.displayName,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(item.uri)
+                                            .memoryCachePolicy(CachePolicy.ENABLED)
+                                            .diskCachePolicy(CachePolicy.ENABLED)
+                                            .crossfade(false)
+                                            .build(),
+                                        contentDescription = item.displayName,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            } else {
+                                val displayBitmap = if (progress >= 0.99f) {
+                                    previewBitmap ?: initialPreviewBitmap
+                                } else {
+                                    initialPreviewBitmap ?: previewBitmap
+                                }
+
+                                if (displayBitmap != null) {
+                                    androidx.compose.foundation.Image(
+                                        bitmap = displayBitmap.asImageBitmap(),
                                         contentDescription = item.displayName,
                                         contentScale = ContentScale.Fit,
                                         colorFilter = ColorFilter.colorMatrix(composeMatrix),
@@ -717,52 +750,45 @@ fun EditorScreen(
                                             .scale(scaleX = if (edit.flipHorizontal) -1f else 1f, scaleY = 1f)
                                             .rotate(edit.rotationDeg)
                                             .onGloballyPositioned { coords ->
-                                                val containerSize = coords.size
-                                                val isRotatedOdd = ((edit.rotationDeg / 90f).toInt() % 2) != 0
-                                                val bmpW = if (isRotatedOdd) bmp.height else bmp.width
-                                                val bmpH = if (isRotatedOdd) bmp.width else bmp.height
+                                                if (progress >= 0.99f) {
+                                                    val containerSize = coords.size
+                                                    val isRotatedOdd = ((edit.rotationDeg / 90f).toInt() % 2) != 0
+                                                    val bmpW = if (isRotatedOdd) displayBitmap.height else displayBitmap.width
+                                                    val bmpH = if (isRotatedOdd) displayBitmap.width else displayBitmap.height
 
-                                                val bitmapAspect = bmpW.toFloat() / bmpH.toFloat()
-                                                val containerAspect = containerSize.width.toFloat() / containerSize.height.toFloat()
+                                                    val bitmapAspect = bmpW.toFloat() / bmpH.toFloat()
+                                                    val containerAspect = containerSize.width.toFloat() / containerSize.height.toFloat()
 
-                                                val renderedWidth: Float
-                                                val renderedHeight: Float
-                                                if (bitmapAspect > containerAspect) {
-                                                    renderedWidth = containerSize.width.toFloat()
-                                                    renderedHeight = containerSize.width / bitmapAspect
-                                                } else {
-                                                    renderedHeight = containerSize.height.toFloat()
-                                                    renderedWidth = containerSize.height * bitmapAspect
+                                                    val renderedWidth: Float
+                                                    val renderedHeight: Float
+                                                    if (bitmapAspect > containerAspect) {
+                                                        renderedWidth = containerSize.width.toFloat()
+                                                        renderedHeight = containerSize.width / bitmapAspect
+                                                    } else {
+                                                        renderedHeight = containerSize.height.toFloat()
+                                                        renderedWidth = containerSize.height * bitmapAspect
+                                                    }
+
+                                                    val offsetX = (containerSize.width - renderedWidth) / 2f
+                                                    val offsetY = (containerSize.height - renderedHeight) / 2f
+                                                    val topLeft = Offset(offsetX, offsetY)
+
+                                                    vm.imageRenderedBounds = androidx.compose.ui.geometry.Rect(
+                                                        offset = topLeft,
+                                                        size = androidx.compose.ui.geometry.Size(renderedWidth, renderedHeight)
+                                                    )
                                                 }
-
-                                                val offsetX = (containerSize.width - renderedWidth) / 2f
-                                                val offsetY = (containerSize.height - renderedHeight) / 2f
-                                                val topLeft = Offset(offsetX, offsetY)
-
-                                                vm.imageRenderedBounds = androidx.compose.ui.geometry.Rect(
-                                                    offset = topLeft,
-                                                    size = androidx.compose.ui.geometry.Size(renderedWidth, renderedHeight)
-                                                )
                                             },
                                     )
-                                } ?: AsyncImage(
-                                model = ImageRequest.Builder(context)
-                                    .data(item.uri)
-                                    .memoryCachePolicy(CachePolicy.ENABLED)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .crossfade(false)
-                                    .build(),
-                                contentDescription = item.displayName,
-                                contentScale = ContentScale.Fit,
-                                colorFilter = ColorFilter.colorMatrix(composeMatrix),
-                                modifier = Modifier
-                                    .requiredSize(
-                                        width = if (isRotatedOdd) boxH.dp else boxW.dp,
-                                        height = if (isRotatedOdd) boxW.dp else boxH.dp
+                                } else {
+                                    AsyncImage(
+                                        model = coilRequest,
+                                        contentDescription = item.displayName,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
                                     )
-                                    .scale(scaleX = if (edit.flipHorizontal) -1f else 1f, scaleY = 1f)
-                                    .rotate(edit.rotationDeg)
-                            )
+                                }
+                            }
 
                             if (!showOriginalPreview && edit.vignette > 0f) {
                                 VignettePreview(
@@ -777,7 +803,7 @@ fun EditorScreen(
                                 )
                             }
 
-                            if (!showOriginalPreview && tool == Tool.CROP) {
+                            if (!isClosing && !showOriginalPreview && tool == Tool.CROP) {
                                 CropOverlay(
                                     cropAspect = edit.cropAspect,
                                     cropRect = vm.cropRect.value,
@@ -796,6 +822,55 @@ fun EditorScreen(
                             )
                         }
                     }
+                }
+            }
+
+            Column(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .zIndex(1f)
+                    .offset(y = topOffset)
+                    .alpha(uiAlpha)
+                    .statusBarsPadding()
+                    .padding(horizontal = 28.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val undoRedoPill = @Composable {
+                    PhotoUndoRedoPill(
+                        canUndo = when {
+                            tool == Tool.DOODLE -> vm.undoStack.isNotEmpty()
+                            openMode == PhotoEditorMode.CROP -> vm.cropHistory.isNotEmpty()
+                            else -> isSelectedEditOptionChanged() || edit.preset != FilterPreset.ORIGINAL || editUndoStack.isNotEmpty()
+                        },
+                        canRedo = when {
+                            tool == Tool.DOODLE -> vm.redoStack.isNotEmpty()
+                            openMode == PhotoEditorMode.CROP -> vm.cropRedoHistory.isNotEmpty()
+                            else -> editRedoStack.isNotEmpty()
+                        },
+                        onUndo = ::undoEditorChange,
+                        onRedo = ::redoEditorChange,
+                        modifier = Modifier,
+                    )
+                }
+
+                if (isLandscape) {
+                    PhotoEditorTopChrome(
+                        saving = saving,
+                        onCancel = onClose,
+                        onDone = { showSaveOptions = true },
+                        modifier = Modifier,
+                        centerContent = undoRedoPill,
+                    )
+                } else {
+                    PhotoEditorTopChrome(
+                        saving = saving,
+                        onCancel = onClose,
+                        onDone = { showSaveOptions = true },
+                        modifier = Modifier,
+                    )
+                    undoRedoPill()
                 }
             }
 
@@ -865,6 +940,7 @@ fun EditorScreen(
                                                     preset = preset,
                                                     selected = edit.preset == preset,
                                                     imageUri = item.uri,
+                                                    previewBitmap = initialPreviewBitmap ?: previewBitmap,
                                                     onClick = { setEditState(edit.copy(preset = preset)) }
                                                 )
                                             }
@@ -889,7 +965,7 @@ fun EditorScreen(
                                                                 modifier = Modifier.size(16.dp),
                                                             )
                                                         },
-                                                        label = aspect.label,
+                                                        label = aspect.labelRes?.let { stringResource(it) } ?: aspect.label,
                                                         selected = edit.cropAspect == aspect,
                                                     ) {
                                                         setEditState(edit.copy(cropAspect = aspect))
@@ -923,7 +999,7 @@ fun EditorScreen(
                                                             modifier = Modifier.size(16.dp),
                                                         )
                                                     },
-                                                    label = "Reset",
+                                                    label = stringResource(R.string.action_reset),
                                                     selected = false,
                                                     enabled = canReset,
                                                     modifier = Modifier.weight(1f),
@@ -932,6 +1008,7 @@ fun EditorScreen(
                                                         vm.setCropRect(androidx.compose.ui.geometry.Rect(0f, 0f, containerW, containerH))
                                                     }
                                                 )
+                                                val cropLabel = edit.cropAspect.labelRes?.let { stringResource(it) } ?: edit.cropAspect.label
                                                 FeaturePill(
                                                     icon = { tint ->
                                                         Icon(
@@ -941,7 +1018,7 @@ fun EditorScreen(
                                                             modifier = Modifier.size(16.dp),
                                                         )
                                                     },
-                                                    label = "Apply ${edit.cropAspect.label}",
+                                                    label = stringResource(R.string.crop_apply, cropLabel),
                                                     selected = true,
                                                     modifier = Modifier.weight(1f),
                                                     onClick = {
@@ -963,7 +1040,7 @@ fun EditorScreen(
                                                                 }
                                                             )
                                                         } else {
-                                                            android.widget.Toast.makeText(context, "Select a crop area first", android.widget.Toast.LENGTH_SHORT).show()
+                                                            android.widget.Toast.makeText(context, context.getString(R.string.toast_crop_select_first), android.widget.Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
                                                 )
@@ -1027,6 +1104,7 @@ fun EditorScreen(
                                                     preset = preset,
                                                     selected = edit.preset == preset,
                                                     imageUri = item.uri,
+                                                    previewBitmap = initialPreviewBitmap ?: previewBitmap,
                                                     onClick = { setEditState(edit.copy(preset = preset)) }
                                                 )
                                             }
@@ -1056,7 +1134,7 @@ fun EditorScreen(
                                                                 modifier = Modifier.size(16.dp),
                                                             )
                                                         },
-                                                        label = aspect.label,
+                                                        label = aspect.labelRes?.let { stringResource(it) } ?: aspect.label,
                                                         selected = edit.cropAspect == aspect,
                                                     ) {
                                                         setEditState(edit.copy(cropAspect = aspect))
@@ -1090,7 +1168,7 @@ fun EditorScreen(
                                                             modifier = Modifier.size(16.dp),
                                                         )
                                                     },
-                                                    label = "Reset",
+                                                    label = stringResource(R.string.action_reset),
                                                     selected = false,
                                                     enabled = canReset,
                                                     modifier = Modifier.weight(1f),
@@ -1099,6 +1177,7 @@ fun EditorScreen(
                                                         vm.setCropRect(androidx.compose.ui.geometry.Rect(0f, 0f, containerW, containerH))
                                                     }
                                                 )
+                                                val cropLabel = edit.cropAspect.labelRes?.let { stringResource(it) } ?: edit.cropAspect.label
                                                 FeaturePill(
                                                     icon = { tint ->
                                                         Icon(
@@ -1108,7 +1187,7 @@ fun EditorScreen(
                                                             modifier = Modifier.size(16.dp),
                                                         )
                                                     },
-                                                    label = "Apply ${edit.cropAspect.label}",
+                                                    label = stringResource(R.string.crop_apply, cropLabel),
                                                     selected = true,
                                                     modifier = Modifier.weight(1f),
                                                     onClick = {
@@ -1130,7 +1209,7 @@ fun EditorScreen(
                                                                 }
                                                             )
                                                         } else {
-                                                            android.widget.Toast.makeText(context, "Select a crop area first", android.widget.Toast.LENGTH_SHORT).show()
+                                                            android.widget.Toast.makeText(context, context.getString(R.string.toast_crop_select_first), android.widget.Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
                                                 )
@@ -1201,18 +1280,18 @@ fun EditorScreen(
             onDismissRequest = { showSaveOptions = false }
         ) {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Save photo?", style = MaterialTheme.typography.titleLarge, color = DesignTokens.TextPrimary)
-                Text("Save a new edited copy, or overwrite the original file.", style = MaterialTheme.typography.bodyMedium, color = DesignTokens.TextSecondary, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.dialog_save_photo_title), style = MaterialTheme.typography.titleLarge, color = DesignTokens.TextPrimary)
+                Text(stringResource(R.string.dialog_save_photo_message), style = MaterialTheme.typography.bodyMedium, color = DesignTokens.TextSecondary, textAlign = TextAlign.Center)
                 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     androidx.compose.material3.Button(
                         onClick = {
                             showSaveOptions = false
                             vm.saveCopy(app, item, edit) { onClose() }
                         },
-                        modifier = Modifier.weight(1f).pressScale(scale = 0.92f)
+                        modifier = Modifier.weight(1f).fillMaxHeight().pressScale(scale = 0.92f)
                     ) {
-                        Text("Save copy", textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.action_save_copy), textAlign = TextAlign.Center)
                     }
 
                     androidx.compose.material3.Button(
@@ -1220,10 +1299,10 @@ fun EditorScreen(
                             showSaveOptions = false
                             confirmOverwrite = true
                         },
-                        modifier = Modifier.weight(1f).pressScale(scale = 0.92f),
+                        modifier = Modifier.weight(1f).fillMaxHeight().pressScale(scale = 0.92f),
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha=0.2f), contentColor = Color.Red)
                     ) {
-                        Text("Overwrite", textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.action_overwrite), textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -1233,14 +1312,14 @@ fun EditorScreen(
     if (confirmOverwrite) {
         GlassAlertDialog(
             onDismissRequest = { confirmOverwrite = false },
-            title = "Overwrite original?",
-            text = "This replaces the original file. This can't be undone.",
-            confirmLabel = "Overwrite",
+            title = stringResource(R.string.dialog_overwrite_title),
+            text = stringResource(R.string.dialog_overwrite_message),
+            confirmLabel = stringResource(R.string.action_overwrite),
             onConfirm = {
                 confirmOverwrite = false
                 vm.overwrite(app, item, edit) { onClose() }
             },
-            dismissLabel = "Cancel",
+            dismissLabel = stringResource(R.string.dialog_cancel),
             onDismiss = { confirmOverwrite = false }
         )
     }
@@ -1257,11 +1336,10 @@ private fun PhotoEditorTopChrome(
 ) {
     Box(modifier.widthIn(max = 520.dp).fillMaxWidth()) {
         PhotoHeaderButton(
-            label = "Cancel",
+            label = stringResource(R.string.dialog_cancel),
+            minWidth = 96.dp,
             onClick = onCancel,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(96.dp),
+            modifier = Modifier.align(Alignment.CenterStart),
         )
 
         if (centerContent != null) {
@@ -1270,7 +1348,7 @@ private fun PhotoEditorTopChrome(
             }
         } else {
             Text(
-                "PHOTO",
+                stringResource(R.string.editor_header),
                 color = Color.White.copy(alpha = 0.52f),
                 fontWeight = FontWeight.Medium,
                 style = MaterialTheme.typography.titleMedium,
@@ -1279,13 +1357,12 @@ private fun PhotoEditorTopChrome(
         }
 
         PhotoHeaderButton(
-            label = if (saving) "" else "Done",
+            label = if (saving) "" else stringResource(R.string.action_done),
+            minWidth = 86.dp,
             enabled = !saving,
             accentFill = true,
             onClick = onDone,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(86.dp),
+            modifier = Modifier.align(Alignment.CenterEnd),
         ) {
             if (saving) {
                 CircularProgressIndicator(
@@ -1302,6 +1379,7 @@ private fun PhotoEditorTopChrome(
 private fun PhotoHeaderButton(
     label: String,
     modifier: Modifier = Modifier,
+    minWidth: Dp = 86.dp,
     enabled: Boolean = true,
     accentFill: Boolean = false,
     onClick: () -> Unit,
@@ -1316,7 +1394,8 @@ private fun PhotoHeaderButton(
     ) {
         Box(
             Modifier
-                .fillMaxSize()
+                .defaultMinSize(minWidth = minWidth, minHeight = 42.dp)
+                .height(42.dp)
                 .clip(CapsuleShape)
                 .background(if (accentFill) accent.copy(alpha = 0.20f) else Color.Transparent)
                 .border(
@@ -1330,7 +1409,7 @@ private fun PhotoHeaderButton(
                     indication = null,
                     onClick = onClick,
                 )
-                .padding(horizontal = 17.dp),
+                .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (label.isNotEmpty()) {
@@ -1340,6 +1419,8 @@ private fun PhotoHeaderButton(
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             trailingContent()
@@ -1375,7 +1456,7 @@ fun PhotoUndoRedoPill(
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = "Undo",
+                    contentDescription = stringResource(R.string.action_undo),
                     tint = Color.White.copy(alpha = if (canUndo) 0.94f else 0.30f),
                     modifier = Modifier.size(19.dp),
                 )
@@ -1392,7 +1473,7 @@ fun PhotoUndoRedoPill(
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.Redo,
-                    contentDescription = "Redo",
+                    contentDescription = stringResource(R.string.action_redo),
                     tint = Color.White.copy(alpha = if (canRedo) 0.94f else 0.30f),
                     modifier = Modifier.size(19.dp),
                 )
@@ -1608,10 +1689,11 @@ private fun PhotoDockButton(
 ) {
     val accent = LocalDynamicColors.current.accent
     val tint = if (selected) Color.White else Color.White.copy(alpha = 0.46f)
+    val label = stringResource(mode.labelRes)
+    val labelFontSize = if (label.length >= 10) 9.5.sp else 11.sp
     Column(
         modifier
             .height(50.dp)
-            .clip(CapsuleShape)
             .pressScale(scale = 0.94f)
             .pointerInput(mode) {
                 awaitEachGesture {
@@ -1626,23 +1708,24 @@ private fun PhotoDockButton(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             mode.icon,
-            contentDescription = mode.label,
+            contentDescription = label,
             tint = if (selected) accent else tint,
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            mode.label,
+            label,
             color = tint,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = labelFontSize),
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1776,10 +1859,11 @@ private fun PhotoDockButtonVertical(
 ) {
     val accent = LocalDynamicColors.current.accent
     val tint = if (selected) Color.White else Color.White.copy(alpha = 0.46f)
+    val label = stringResource(mode.labelRes)
+    val labelFontSize = if (label.length >= 10) 8.5.sp else 10.sp
     Column(
         modifier
             .width(64.dp)
-            .clip(RoundedCornerShape(24.dp))
             .pressScale(scale = 0.94f)
             .pointerInput(mode) {
                 awaitEachGesture {
@@ -1800,12 +1884,19 @@ private fun PhotoDockButtonVertical(
     ) {
         Icon(
             mode.icon, 
-            contentDescription = mode.label, 
+            contentDescription = label, 
             modifier = Modifier.size(24.dp), 
             tint = if (selected) accent else tint
         )
         Spacer(Modifier.height(2.dp))
-        Text(mode.label, color = tint, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp))
+        Text(
+            label,
+            color = tint,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = labelFontSize),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1834,7 +1925,7 @@ private fun RotateControlRow(
         ) {
             Icon(
                 Icons.Rounded.Flip,
-                contentDescription = "Flip",
+                contentDescription = stringResource(R.string.action_flip),
                 tint = Color.White,
                 modifier = Modifier.size(16.dp)
             )
@@ -1863,7 +1954,7 @@ private fun RotateControlRow(
         ) {
             Icon(
                 Icons.Rounded.Rotate90DegreesCw,
-                contentDescription = "Rotate right",
+                contentDescription = stringResource(R.string.action_rotate_right),
                 tint = Color.White,
                 modifier = Modifier.size(16.dp)
             )
@@ -1910,7 +2001,7 @@ private fun EditOptionSelector(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    option.label,
+                    stringResource(option.labelRes),
                     color = if (isSelected) accent else Color.White.copy(alpha = 0.6f),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.5.sp,
@@ -2061,6 +2152,7 @@ private fun FilterChip(
     preset: FilterPreset,
     selected: Boolean,
     imageUri: android.net.Uri,
+    previewBitmap: android.graphics.Bitmap? = null,
     onClick: () -> Unit,
 ) {
     val haptic = rememberHaptic()
@@ -2099,16 +2191,26 @@ private fun FilterChip(
                         shape = RoundedCornerShape(14.dp)
                     )
             ) {
-                AsyncImage(
-                    model = imageUri,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = ColorFilter.colorMatrix(matrix),
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (previewBitmap != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = previewBitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        colorFilter = ColorFilter.colorMatrix(matrix),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    AsyncImage(
+                        model = imageUri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        colorFilter = ColorFilter.colorMatrix(matrix),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
             Text(
-                text = preset.label,
+                text = stringResource(preset.labelRes),
                 color = if (selected) accent else com.gorilla.gallery.ui.theme.DesignTokens.TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
@@ -2447,7 +2549,7 @@ private fun DoodleCanvas(
                         ) {
                             androidx.compose.material3.Icon(
                                 imageVector = androidx.compose.material.icons.Icons.Default.Close,
-                                contentDescription = "Delete Text",
+                                contentDescription = stringResource(R.string.action_delete_text),
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -2513,7 +2615,7 @@ private fun DoodleCanvas(
                         ) {
                             androidx.compose.material3.Icon(
                                 imageVector = androidx.compose.material.icons.Icons.Rounded.Rotate90DegreesCw,
-                                contentDescription = "Rotate Text",
+                                contentDescription = stringResource(R.string.action_rotate_text),
                                 tint = Color.Black,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -2626,9 +2728,9 @@ private fun DoodleControls(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Text Settings", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Text(stringResource(R.string.text_settings_title), style = MaterialTheme.typography.titleMedium, color = Color.White)
                 
-                Text("Font Style", style = MaterialTheme.typography.labelMedium, color = DesignTokens.TextSecondary)
+                Text(stringResource(R.string.font_style), style = MaterialTheme.typography.labelMedium, color = DesignTokens.TextSecondary)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -2648,23 +2750,31 @@ private fun DoodleControls(
                                 .background(if (selected) LocalDynamicColors.current.accent else Color.White.copy(alpha = 0.1f))
                                 .clickable {
                                     ft?.let { vm.floatingText.value = it.copy(fontFamily = family) }
-                                },
+                                }
+                                .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(name, color = if (selected) Color.Black else Color.White, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                name,
+                                color = if (selected) Color.Black else Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
 
-                Text("Font Weight", style = MaterialTheme.typography.labelMedium, color = DesignTokens.TextSecondary)
+                Text(stringResource(R.string.font_weight), style = MaterialTheme.typography.labelMedium, color = DesignTokens.TextSecondary)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     val weights = listOf(
-                        "Thin" to FontWeight.Thin,
-                        "Normal" to FontWeight.Normal,
-                        "Bold" to FontWeight.Bold
+                        stringResource(R.string.weight_thin) to FontWeight.Thin,
+                        stringResource(R.string.weight_normal) to FontWeight.Normal,
+                        stringResource(R.string.weight_bold) to FontWeight.Bold
                     )
                     weights.forEach { (name, weight) ->
                         val selected = ft?.fontWeight == weight
@@ -2676,10 +2786,18 @@ private fun DoodleControls(
                                 .background(if (selected) LocalDynamicColors.current.accent else Color.White.copy(alpha = 0.1f))
                                 .clickable {
                                     ft?.let { vm.floatingText.value = it.copy(fontWeight = weight) }
-                                },
+                                }
+                                .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(name, color = if (selected) Color.Black else Color.White, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                name,
+                                color = if (selected) Color.Black else Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -2788,6 +2906,7 @@ private fun DoodleControls(
             }
 
             val isTextMode = vm.isTextMode.value
+            val addTextHint = stringResource(R.string.add_text_hint)
             Row(
                 modifier = Modifier
                     .height(32.dp)
@@ -2805,7 +2924,7 @@ private fun DoodleControls(
                             vm.isTextMode.value = true
                             if (vm.floatingText.value == null) {
                                 vm.floatingText.value = FloatingText(
-                                    text = "Add text here",
+                                    text = addTextHint,
                                     offset = vm.imageRenderedBounds.center,
                                     color = lastUsedColor,
                                     scale = 1f
@@ -2824,7 +2943,7 @@ private fun DoodleControls(
                     modifier = Modifier.size(13.dp)
                 )
                 Text(
-                    text = "Add Text",
+                    text = stringResource(R.string.action_add_text),
                     color = if (isTextMode) com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent else Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 )

@@ -20,9 +20,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -46,9 +49,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.settings.AccentChoice
 import com.gorilla.gallery.data.settings.AppSettings
 import com.gorilla.gallery.ui.theme.ThemeMode
@@ -69,18 +75,21 @@ fun rememberThemeSettingsItem(
 ): GlassSettingsItem {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val haptic = rememberHaptic()
-    val colorLabel = settings.accent.name.lowercase().replace("_", " ").split(" ").joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
+    val colorLabel = stringResource(settings.accent.labelRes())
 
     return GlassSettingsItem(
-        title = "Theme",
-        subtitle = "${settings.themeMode.displayLabel()} • $colorLabel",
+        title = stringResource(R.string.theme_title),
+        subtitle = "${stringResource(settings.themeMode.labelRes)} • $colorLabel",
         icon = Icons.Outlined.Palette,
         trailingContent = {
             Text(
-                text = if (expanded) "Hide" else "Edit",
+                text = if (expanded) stringResource(R.string.action_see_less) else stringResource(R.string.action_edit),
                 color = LocalDynamicColors.current.accent,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .clickable {
@@ -102,8 +111,8 @@ fun rememberThemeSettingsItem(
                 ) {
 
                     SettingBlock(
-                        title = "Theme mode",
-                        subtitle = "Choose how light and dark surfaces are displayed",
+                        title = stringResource(R.string.theme_mode_title),
+                        subtitle = stringResource(R.string.theme_mode_desc),
                     ) {
                         ThemeModeGrid(
                             selected = settings.themeMode,
@@ -113,7 +122,7 @@ fun rememberThemeSettingsItem(
 
 
                     SettingBlock(
-                        title = "Accent color",
+                        title = stringResource(R.string.accent_color_title),
                         subtitle = colorLabel,
                     ) {
                         ColorSwatchRow(
@@ -125,8 +134,8 @@ fun rememberThemeSettingsItem(
                     }
 
                     SettingBlock(
-                        title = "App icon",
-                        subtitle = settings.appIcon.label,
+                        title = stringResource(R.string.app_icon_title),
+                        subtitle = stringResource(settings.appIcon.labelRes),
                     ) {
                         AppIconGrid(
                             selected = settings.appIcon,
@@ -143,14 +152,6 @@ fun rememberThemeSettingsItem(
     )
 }
 
-private fun ThemeMode.displayLabel(): String =
-    when (this) {
-        ThemeMode.AUTO -> "Auto"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.DARK -> "Dark"
-        ThemeMode.AMOLED -> "AMOLED"
-    }
-
 private data class ThemeModeItem(
     val mode: ThemeMode,
     val label: String,
@@ -163,10 +164,10 @@ fun ThemeModeGrid(
     onSelect: (ThemeMode) -> Unit,
 ) {
     val entries = listOf(
-        ThemeModeItem(ThemeMode.AUTO, "Auto", Icons.Outlined.BrightnessAuto),
-        ThemeModeItem(ThemeMode.LIGHT, "Light", Icons.Outlined.LightMode),
-        ThemeModeItem(ThemeMode.DARK, "Dark", Icons.Outlined.DarkMode),
-        ThemeModeItem(ThemeMode.AMOLED, "AMOLED", Icons.Outlined.Contrast),
+        ThemeModeItem(ThemeMode.AUTO, stringResource(ThemeMode.AUTO.labelRes), Icons.Outlined.BrightnessAuto),
+        ThemeModeItem(ThemeMode.LIGHT, stringResource(ThemeMode.LIGHT.labelRes), Icons.Outlined.LightMode),
+        ThemeModeItem(ThemeMode.DARK, stringResource(ThemeMode.DARK.labelRes), Icons.Outlined.DarkMode),
+        ThemeModeItem(ThemeMode.AMOLED, stringResource(ThemeMode.AMOLED.labelRes), Icons.Outlined.Contrast),
     )
     val accent = LocalDynamicColors.current.accent
     val appColors = LocalAppColors.current
@@ -176,6 +177,7 @@ fun ThemeModeGrid(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Max)
             .clip(trackShape)
             .background(appColors.bgGlass)
             .border(1.dp, appColors.borderGlass, trackShape)
@@ -190,6 +192,7 @@ fun ThemeModeGrid(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .accentBloom(accent, active = isSel, shape = optionShape)
                     .pressScale(interaction, pressedScale = 0.95f)
                     .clip(optionShape)
@@ -220,9 +223,11 @@ fun ThemeModeGrid(
                     Text(
                         text = item.label,
                         color = contentColor,
-                        fontSize = 11.sp,
+                        fontSize = if (item.label.length >= 9) 9.5.sp else 11.sp,
                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -316,6 +321,7 @@ fun AppIconGrid(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Max)
             .clip(trackShape)
             .background(appColors.bgGlass)
             .border(1.dp, appColors.borderGlass, trackShape)
@@ -330,6 +336,7 @@ fun AppIconGrid(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .accentBloom(accent, active = isSel, shape = optionShape)
                     .pressScale(interaction, pressedScale = 0.95f)
                     .clip(optionShape)
@@ -346,13 +353,16 @@ fun AppIconGrid(
                 } else {
                     appColors.textSecondary
                 }
+                val itemLabel = stringResource(item.labelRes)
 
                 Text(
-                    text = item.label,
+                    text = itemLabel,
                     color = contentColor,
-                    fontSize = 11.sp,
+                    fontSize = if (itemLabel.length >= 9) 9.5.sp else 11.sp,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

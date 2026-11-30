@@ -62,11 +62,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import com.gorilla.gallery.ui.components.MediaGrid
 import com.gorilla.gallery.ui.components.MediaSection
 import com.gorilla.gallery.ui.components.SelectionActionBar
+import com.gorilla.gallery.ui.components.SortMode
 import com.gorilla.gallery.ui.components.shareItems
 import com.gorilla.gallery.ui.theme.SpringSpecs
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.gorilla.gallery.R
 
 @Composable
 fun GalleryNavHost(
@@ -166,6 +169,10 @@ fun GalleryNavHost(
             com.gorilla.gallery.ui.screens.securefolder.SecureFolderScreen(
                 app = app,
                 viewerOpen = viewerOpen,
+                shouldLockOnDispose = {
+                    val route = navController.currentDestination?.route
+                    route?.startsWith("editor") != true && route?.startsWith("videoEditor") != true
+                },
                 onClose = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
             )
@@ -210,7 +217,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Photos",
+                title = stringResource(R.string.album_photos),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -222,7 +229,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Selfies",
+                title = stringResource(R.string.album_selfies),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -233,7 +240,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Screenshots",
+                title = stringResource(R.string.album_screenshots),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -244,7 +251,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Edited",
+                title = stringResource(R.string.album_edited),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -269,7 +276,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Videos",
+                title = stringResource(R.string.album_videos),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -280,7 +287,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "RAW Shots",
+                title = stringResource(R.string.cat_raw_shots),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -302,7 +309,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Nature",
+                title = stringResource(R.string.subject_nature_title),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -324,7 +331,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Pets",
+                title = stringResource(R.string.subject_pets_title),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -417,7 +424,7 @@ fun GalleryNavHost(
             MediaTypeScreen(
                 app = app,
                 viewerOpen = viewerOpen,
-                title = "Documents",
+                title = stringResource(R.string.cat_documents),
                 contentPadding = contentPadding,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = onOpenViewer,
@@ -430,7 +437,9 @@ fun GalleryNavHost(
         ) { backStackEntry ->
             val clusterId = backStackEntry.arguments?.getInt("clusterId") ?: -1
             val isAll = clusterId == -2
-            var resolvedName by remember { mutableStateOf(if (isAll) "People & Pets" else "Person") }
+            val defaultAllLabel = stringResource(R.string.subject_pets_title)
+            val defaultPersonLabel = stringResource(R.string.person_eyebrow)
+            var resolvedName by remember { mutableStateOf(if (isAll) defaultAllLabel else defaultPersonLabel) }
             var resolvedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
             var refreshTrigger by remember { mutableIntStateOf(0) }
 
@@ -458,16 +467,19 @@ fun GalleryNavHost(
                 else allItems.filter { it.uri.toString() in resolvedPaths && !it.isScreenshot }
             }
             val settings by app.settings.collectAsStateWithLifecycle()
+            val allMediaLabel = stringResource(R.string.filter_all_media)
+            val photosLabel = stringResource(R.string.album_photos)
+            val videosLabel = stringResource(R.string.album_videos)
             
-            var selectedFilter by remember { mutableStateOf("All Media") }
+            var selectedFilter by remember { mutableStateOf(allMediaLabel) }
             var searchQuery by remember { mutableStateOf("") }
-            var sortMode by remember { mutableStateOf("Date Taken") }
+            var sortMode by remember { mutableStateOf(SortMode.DATE_TAKEN) }
             var sortAscending by remember { mutableStateOf(false) }
 
-            val baseFilteredItems = remember(filteredItems, selectedFilter, searchQuery) {
+            val baseFilteredItems = remember(filteredItems, selectedFilter, searchQuery, photosLabel, videosLabel) {
                 val filteredByFilter = when (selectedFilter) {
-                    "Photos" -> filteredItems.filter { !it.isVideo }
-                    "Videos" -> filteredItems.filter { it.isVideo }
+                    photosLabel -> filteredItems.filter { !it.isVideo }
+                    videosLabel -> filteredItems.filter { it.isVideo }
                     else -> filteredItems
                 }
                 if (searchQuery.isBlank()) {
@@ -480,11 +492,10 @@ fun GalleryNavHost(
             // finalFilteredItems is still needed for AlbumHeader count and selectAll
             val finalFilteredItems = remember(baseFilteredItems, sortMode, sortAscending) {
                 val sorted = when (sortMode) {
-                    "Date Taken" -> baseFilteredItems.sortedBy { it.dateTakenMs }
-                    "Date Modified" -> baseFilteredItems.sortedBy { it.dateModifiedSec }
-                    "Name (A-Z)" -> baseFilteredItems.sortedBy { it.displayName }
-                    "File Size" -> baseFilteredItems.sortedBy { it.sizeBytes }
-                    else -> baseFilteredItems.sortedBy { it.dateTakenMs }
+                    SortMode.DATE_TAKEN -> baseFilteredItems.sortedBy { it.dateTakenMs }
+                    SortMode.DATE_MODIFIED -> baseFilteredItems.sortedBy { it.dateModifiedSec }
+                    SortMode.NAME -> baseFilteredItems.sortedBy { it.displayName }
+                    SortMode.FILE_SIZE -> baseFilteredItems.sortedBy { it.sizeBytes }
                 }
                 if (sortAscending) sorted else sorted.reversed()
             }
@@ -528,18 +539,17 @@ fun GalleryNavHost(
                         val (currentSortMode, currentSortAscending) = state
                         val currentItems = remember(baseFilteredItems, currentSortMode, currentSortAscending) {
                             val sorted = when (currentSortMode) {
-                                "Date Taken" -> baseFilteredItems.sortedBy { it.dateTakenMs }
-                                "Date Modified" -> baseFilteredItems.sortedBy { it.dateModifiedSec }
-                                "Name (A-Z)" -> baseFilteredItems.sortedBy { it.displayName }
-                                "File Size" -> baseFilteredItems.sortedBy { it.sizeBytes }
-                                else -> baseFilteredItems.sortedBy { it.dateTakenMs }
+                                SortMode.DATE_TAKEN -> baseFilteredItems.sortedBy { it.dateTakenMs }
+                                SortMode.DATE_MODIFIED -> baseFilteredItems.sortedBy { it.dateModifiedSec }
+                                SortMode.NAME -> baseFilteredItems.sortedBy { it.displayName }
+                                SortMode.FILE_SIZE -> baseFilteredItems.sortedBy { it.sizeBytes }
                             }
                             if (currentSortAscending) sorted else sorted.reversed()
                         }
                         
                         MediaGrid(
                             sections = if (currentItems.isEmpty()) emptyList() else {
-                                if (currentSortMode == "Date Taken" || currentSortMode == "Date Modified") {
+                                if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) {
                                     groupByGranularity(currentItems, settings.dateGranularity)
                                 } else {
                                     listOf(MediaSection(key = "", label = "", items = currentItems))
@@ -571,13 +581,13 @@ fun GalleryNavHost(
 
                 com.gorilla.gallery.ui.components.AlbumHeader(
                     title = resolvedName,
-                    eyebrow = if (isAll) "Collection" else "Person",
-                    countText = "${finalFilteredItems.size} Items",
+                    eyebrow = if (isAll) stringResource(R.string.album_collection_eyebrow) else defaultPersonLabel,
+                    countText = if (finalFilteredItems.size == 1) stringResource(R.string.album_item_count, 1) else stringResource(R.string.album_items_count, finalFilteredItems.size),
                     onBack = { navController.popBackStack() },
                     onSelectToggle = {
                         if (selectionMode) clear() else isSelecting = true
                     },
-                    customActionText = if (isAll || selectionMode) null else "Add",
+                    customActionText = if (isAll || selectionMode) null else stringResource(R.string.action_import),
                     onCustomAction = if (isAll || selectionMode) null else {
                         { photoPickerLauncher.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                     },
@@ -660,7 +670,10 @@ fun GalleryNavHost(
                         item = item,
                         onClose = {
                             onEditorClosed()
-                            navController.popBackStack()
+                            val route = navController.currentBackStackEntry?.destination?.route
+                            if (route?.startsWith("editor") == true || route?.startsWith("videoEditor") == true) {
+                                navController.popBackStack()
+                            }
                         }
                     )
                 }
@@ -685,7 +698,10 @@ fun GalleryNavHost(
                         item = item,
                         onClose = {
                             onEditorClosed()
-                            navController.popBackStack()
+                            val route = navController.currentBackStackEntry?.destination?.route
+                            if (route?.startsWith("editor") == true || route?.startsWith("videoEditor") == true) {
+                                navController.popBackStack()
+                            }
                         },
             )
                 }
@@ -696,7 +712,8 @@ fun GalleryNavHost(
 
 private fun tabEnterTransition(initialRoute: String?, targetRoute: String?): EnterTransition {
     val targetIsEditor = isEditorRoute(targetRoute)
-    if (targetIsEditor) return EnterTransition.None
+    val initialIsEditor = isEditorRoute(initialRoute)
+    if (targetIsEditor || initialIsEditor) return EnterTransition.None
 
     val initialDepth = routeDepth(initialRoute)
     val targetDepth = routeDepth(targetRoute)

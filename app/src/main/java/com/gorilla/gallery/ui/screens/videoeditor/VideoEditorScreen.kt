@@ -3,6 +3,9 @@ package com.gorilla.gallery.ui.screens.videoeditor
 import me.saket.telephoto.zoomable.zoomable
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 
 import androidx.compose.runtime.setValue
 
@@ -38,6 +41,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import com.gorilla.gallery.ui.theme.DesignTokens
@@ -129,6 +133,8 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.data.model.CropAspect
@@ -151,20 +157,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop
 import kotlin.math.abs
 
-private enum class VideoEditorMode(val label: String, val icon: ImageVector) {
-    TRIM("Video", Icons.Rounded.ContentCut),
-    AUDIO("Audio", Icons.AutoMirrored.Rounded.VolumeUp),
-    FILTERS("Filters", Icons.Rounded.FilterVintage),
-    CROP("Crop", Icons.Rounded.Crop),
+private enum class VideoEditorMode(@StringRes val labelRes: Int, val icon: ImageVector) {
+    TRIM(R.string.mode_video, Icons.Rounded.ContentCut),
+    AUDIO(R.string.mode_audio, Icons.AutoMirrored.Rounded.VolumeUp),
+    FILTERS(R.string.mode_filters, Icons.Rounded.FilterVintage),
+    CROP(R.string.mode_crop, Icons.Rounded.Crop),
 }
 
-private enum class VideoCropPreset(val label: String, val ratio: Float?) {
-    ORIGINAL("Original", null),
-    FREE("Free", null),
-    SQUARE("1:1", 1f),
-    PORTRAIT("4:5", 4f / 5f),
-    STORY("9:16", 9f / 16f),
-    WIDE("16:9", 16f / 9f),
+private enum class VideoCropPreset(val label: String, val ratio: Float?, @StringRes val labelRes: Int = 0) {
+    ORIGINAL("Original", null, R.string.filter_original),
+    FREE("Free", null, R.string.crop_free),
+    SQUARE("1:1", 1f, 0),
+    PORTRAIT("4:5", 4f / 5f, 0),
+    STORY("9:16", 9f / 16f, 0),
+    WIDE("16:9", 16f / 9f, 0),
 }
 
 private fun combineCrops(absolute: androidx.compose.ui.geometry.Rect?, relative: androidx.compose.ui.geometry.Rect?): androidx.compose.ui.geometry.Rect? {
@@ -213,11 +219,36 @@ fun VideoEditorScreen(
     val chromeText = appColors.textPrimary
     val chromeTextSecondary = appColors.textSecondary
     val videoFrameBackdrop = rememberLayerBackdrop()
+    val instantThumb = remember(item.uri) {
+        (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.get(item.uri)
+            ?: (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.container?.thumbnailRepository?.getAnyCached(item.id, item.dateModifiedSec, false)
+    }
     val durationMs = item.durationMs.coerceAtLeast(1L)
     var trimStartMs by remember(item.uri) { mutableLongStateOf(0L) }
     var trimEndMs by remember(item.uri) { mutableLongStateOf(durationMs) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(false) }
+
+    val activity = remember(context) {
+        var ctx = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is androidx.activity.ComponentActivity) break
+            ctx = ctx.baseContext
+        }
+        ctx as? androidx.activity.ComponentActivity
+    }
+
+    DisposableEffect(isPlaying, activity) {
+        val window = activity?.window
+        if (isPlaying) {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     var muted by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf(VideoEditorMode.TRIM) }
     var openMode by remember { mutableStateOf<VideoEditorMode?>(VideoEditorMode.TRIM) }
@@ -465,126 +496,53 @@ fun VideoEditorScreen(
         showSaveOptions = true
     }
 
+    val originalOnClose = onClose
+    val animProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    var isClosing by remember { mutableStateOf(false) }
+    val onClose: () -> Unit = {
+        if (!isClosing) {
+            isClosing = true
+        }
+    }
+    LaunchedEffect(isClosing) {
+        if (!isClosing) {
+            animProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            )
+        } else {
+            val closeDuration = (350f * animProgress.value).toInt().coerceIn(80, 350)
+            animProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = androidx.compose.animation.core.tween(closeDuration, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            )
+            originalOnClose()
+        }
+    }
+
     CompositionLocalProvider(LocalLiquidGlassContentBackdrop provides videoFrameBackdrop) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(Color.Black)
+                .drawWithContent {
+                    drawContent()
+                    if (!app.isEditorReady) {
+                        app.isEditorReady = true
+                    }
+                },
         ) {
 
-        val originalOnClose = onClose
-        var uiVisible by remember { mutableStateOf(false) }
-        val closeScope = androidx.compose.runtime.rememberCoroutineScope()
-        val onClose: () -> Unit = {
-            if (uiVisible) {
-                uiVisible = false
-                closeScope.launch {
-                    kotlinx.coroutines.delay(250)
-                    originalOnClose()
-                }
-            } else {
-                originalOnClose()
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose {
+                app.isEditorReady = false
             }
         }
-        LaunchedEffect(Unit) { uiVisible = true }
-        val topOffset by androidx.compose.animation.core.animateDpAsState(if (uiVisible) 0.dp else (-100).dp, androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        val bottomOffset by androidx.compose.animation.core.animateDpAsState(if (uiVisible) 0.dp else 100.dp, androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        val uiAlpha by androidx.compose.animation.core.animateFloatAsState(if (uiVisible) 1f else 0f, androidx.compose.animation.core.tween(400))
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .zIndex(1f)
-                .offset(y = topOffset)
-                .alpha(uiAlpha)
-                .statusBarsPadding()
-                .padding(horizontal = 28.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val undoRedoPill = @Composable {
-                com.gorilla.gallery.ui.screens.editor.PhotoUndoRedoPill(
-                    canUndo = editUndoStack.isNotEmpty() || filterPreset != com.gorilla.gallery.data.model.FilterPreset.ORIGINAL,
-                    canRedo = editRedoStack.isNotEmpty(),
-                    onUndo = {
-                        if (openMode == VideoEditorMode.FILTERS && filterPreset != com.gorilla.gallery.data.model.FilterPreset.ORIGINAL) {
-                            undoFilter()
-                        } else if (editUndoStack.isNotEmpty()) {
-                            val previous = editUndoStack.removeAt(editUndoStack.size - 1)
-                            editRedoStack.add(
-                                VideoEditState(
-                                    trimStartMs = trimStartMs,
-                                    trimEndMs = trimEndMs,
-                                    appliedCropPreset = appliedCropPreset,
-                                    appliedCropRect = appliedCropRect,
-                                    filterPreset = filterPreset,
-                                    replacementAudioUri = replacementAudioUri,
-                                    audioStartMs = audioStartMs,
-                                    muted = muted,
-                                )
-                            )
-                            trimStartMs = previous.trimStartMs
-                            trimEndMs = previous.trimEndMs
-                            appliedCropPreset = previous.appliedCropPreset
-                            vm.applyCrop(previous.appliedCropRect)
-                            filterPreset = previous.filterPreset
-                            replacementAudioUri = previous.replacementAudioUri
-                            audioStartMs = previous.audioStartMs
-                            muted = previous.muted
-                            player.seekTo(trimStartMs)
-                            haptic()
-                        } else if (filterPreset != com.gorilla.gallery.data.model.FilterPreset.ORIGINAL) {
-                            undoFilter()
-                        }
-                    },
-                    onRedo = {
-                        if (editRedoStack.isNotEmpty()) {
-                            val next = editRedoStack.removeAt(editRedoStack.size - 1)
-                            editUndoStack.add(
-                                VideoEditState(
-                                    trimStartMs = trimStartMs,
-                                    trimEndMs = trimEndMs,
-                                    appliedCropPreset = appliedCropPreset,
-                                    appliedCropRect = appliedCropRect,
-                                    filterPreset = filterPreset,
-                                    replacementAudioUri = replacementAudioUri,
-                                    audioStartMs = audioStartMs,
-                                    muted = muted,
-                                )
-                            )
-                            trimStartMs = next.trimStartMs
-                            trimEndMs = next.trimEndMs
-                            appliedCropPreset = next.appliedCropPreset
-                            vm.applyCrop(next.appliedCropRect)
-                            filterPreset = next.filterPreset
-                            replacementAudioUri = next.replacementAudioUri
-                            audioStartMs = next.audioStartMs
-                            muted = next.muted
-                            player.seekTo(trimStartMs)
-                            haptic()
-                        }
-                    },
-                )
-            }
-            if (isLandscape) {
-                AppleEditorTopChrome(
-                    saving = saving,
-                    backdrop = videoFrameBackdrop,
-                    onCancel = onClose,
-                    onDone = saveEditedVideo,
-                    centerContent = undoRedoPill,
-                )
-            } else {
-                AppleEditorTopChrome(
-                    saving = saving,
-                    backdrop = videoFrameBackdrop,
-                    onCancel = onClose,
-                    onDone = saveEditedVideo,
-                )
-                undoRedoPill()
-            }
-        }
+        val progress = animProgress.value
+        val topOffset = ((-100f) * (1f - progress)).dp
+        val bottomOffset = (100f * (1f - progress)).dp
+        val uiAlpha = progress
 
         val zoomableState = me.saket.telephoto.zoomable.rememberZoomableState(
             zoomSpec = me.saket.telephoto.zoomable.ZoomSpec(maxZoomFactor = 10f)
@@ -619,10 +577,10 @@ fun VideoEditorScreen(
             val fullW = maxWidth.value
             val fullH = maxHeight.value
 
-            val startPad = if (isLandscape) 120f else 32f
-            val endPad = if (isLandscape) 120f else 32f
-            val topPad = if (isLandscape) 32f else 120f
-            val bottomPad = if (isLandscape) 32f else 220f
+            val startPad = (if (isLandscape) 120f else 32f) * progress
+            val endPad = (if (isLandscape) 120f else 32f) * progress
+            val topPad = (if (isLandscape) 32f else 120f) * progress
+            val bottomPad = (if (isLandscape) 32f else 220f) * progress
 
             val cropVertPad = cropVerticalPadding.value
 
@@ -798,6 +756,15 @@ fun VideoEditorScreen(
                                         colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(cm))
                                     }
                                 }) {
+                                val capturedFrame = remember { app.editorVideoFrame }
+                                if (capturedFrame != null) {
+                                    Image(
+                                        bitmap = capturedFrame.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                                 VideoPlayerView(
                                     player = player,
                                     resizeMode = previewResizeMode,
@@ -866,6 +833,100 @@ fun VideoEditorScreen(
             }
         }
 
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .zIndex(1f)
+                .offset(y = topOffset)
+                .alpha(uiAlpha)
+                .statusBarsPadding()
+                .padding(horizontal = 28.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val undoRedoPill = @Composable {
+                com.gorilla.gallery.ui.screens.editor.PhotoUndoRedoPill(
+                    canUndo = editUndoStack.isNotEmpty() || filterPreset != com.gorilla.gallery.data.model.FilterPreset.ORIGINAL,
+                    canRedo = editRedoStack.isNotEmpty(),
+                    onUndo = {
+                        if (openMode == VideoEditorMode.FILTERS && filterPreset != com.gorilla.gallery.data.model.FilterPreset.ORIGINAL) {
+                            undoFilter()
+                        } else if (editUndoStack.isNotEmpty()) {
+                            val previous = editUndoStack.removeAt(editUndoStack.size - 1)
+                            editRedoStack.add(
+                                VideoEditState(
+                                    trimStartMs = trimStartMs,
+                                    trimEndMs = trimEndMs,
+                                    appliedCropPreset = appliedCropPreset,
+                                    appliedCropRect = appliedCropRect,
+                                    filterPreset = filterPreset,
+                                    replacementAudioUri = replacementAudioUri,
+                                    audioStartMs = audioStartMs,
+                                    muted = muted,
+                                )
+                            )
+                            trimStartMs = previous.trimStartMs
+                            trimEndMs = previous.trimEndMs
+                            appliedCropPreset = previous.appliedCropPreset
+                            vm.applyCrop(previous.appliedCropRect)
+                            filterPreset = previous.filterPreset
+                            replacementAudioUri = previous.replacementAudioUri
+                            audioStartMs = previous.audioStartMs
+                            muted = previous.muted
+                            player.seekTo(trimStartMs)
+                            haptic()
+                        } else if (filterPreset != com.gorilla.gallery.data.model.FilterPreset.ORIGINAL) {
+                            undoFilter()
+                        }
+                    },
+                    onRedo = {
+                        if (editRedoStack.isNotEmpty()) {
+                            val next = editRedoStack.removeAt(editRedoStack.size - 1)
+                            editUndoStack.add(
+                                VideoEditState(
+                                    trimStartMs = trimStartMs,
+                                    trimEndMs = trimEndMs,
+                                    appliedCropPreset = appliedCropPreset,
+                                    appliedCropRect = appliedCropRect,
+                                    filterPreset = filterPreset,
+                                    replacementAudioUri = replacementAudioUri,
+                                    audioStartMs = audioStartMs,
+                                    muted = muted,
+                                )
+                            )
+                            trimStartMs = next.trimStartMs
+                            trimEndMs = next.trimEndMs
+                            appliedCropPreset = next.appliedCropPreset
+                            vm.applyCrop(next.appliedCropRect)
+                            filterPreset = next.filterPreset
+                            replacementAudioUri = next.replacementAudioUri
+                            audioStartMs = next.audioStartMs
+                            muted = next.muted
+                            player.seekTo(trimStartMs)
+                            haptic()
+                        }
+                    },
+                )
+            }
+            if (isLandscape) {
+                AppleEditorTopChrome(
+                    saving = saving,
+                    backdrop = videoFrameBackdrop,
+                    onCancel = onClose,
+                    onDone = saveEditedVideo,
+                    centerContent = undoRedoPill,
+                )
+            } else {
+                AppleEditorTopChrome(
+                    saving = saving,
+                    backdrop = videoFrameBackdrop,
+                    onCancel = onClose,
+                    onDone = saveEditedVideo,
+                )
+                undoRedoPill()
+            }
+        }
 
         Column(
             modifier = Modifier
@@ -1001,6 +1062,7 @@ fun VideoEditorScreen(
                             FilterPresetStrip(
                                 selected = filterPreset,
                                 imageUri = item.uri,
+                                previewBitmap = app.editorVideoFrame ?: instantThumb,
                                 onSelect = { 
                                     if (filterPreset != it) {
                                         saveUndoState()
@@ -1121,8 +1183,8 @@ fun VideoEditorScreen(
                         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}),
                 ) {
                         Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text("Save Video", style = MaterialTheme.typography.titleLarge, color = appColors.textPrimary)
-                            Text("Do you want to save as a new copy or overwrite the original video?", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary, textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.dialog_save_video_title), style = MaterialTheme.typography.titleLarge, color = appColors.textPrimary)
+                            Text(stringResource(R.string.dialog_save_video_message), style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary, textAlign = TextAlign.Center)
                             
                             val saveAsCopy = {
                                 showSaveOptions = false
@@ -1148,16 +1210,16 @@ fun VideoEditorScreen(
                                 )
                             }
 
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 val int1 = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 val press1 by int1.collectIsPressedAsState()
                                 val scale1 by androidx.compose.animation.core.animateFloatAsState(if (press1) 0.92f else 1f, label = "s1")
                                 androidx.compose.material3.Button(
                                     onClick = saveAsCopy, 
                                     interactionSource = int1,
-                                    modifier = Modifier.weight(1f).graphicsLayer { scaleX = scale1; scaleY = scale1 }
+                                    modifier = Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = scale1; scaleY = scale1 }
                                 ) {
-                                    Text("Save as copy", textAlign = TextAlign.Center)
+                                    Text(stringResource(R.string.action_save_copy), textAlign = TextAlign.Center)
                                 }
 
                                 val int2 = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1166,10 +1228,10 @@ fun VideoEditorScreen(
                                 androidx.compose.material3.Button(
                                     onClick = saveOverwrite, 
                                     interactionSource = int2,
-                                    modifier = Modifier.weight(1f).graphicsLayer { scaleX = scale2; scaleY = scale2 },
+                                    modifier = Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = scale2; scaleY = scale2 },
                                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha=0.2f), contentColor = Color.Red)
                                 ) {
-                                    Text("Overwrite", textAlign = TextAlign.Center)
+                                    Text(stringResource(R.string.action_overwrite), textAlign = TextAlign.Center)
                                 }
                             }
                         }
@@ -1189,7 +1251,7 @@ private fun AppleEditorTopChrome(
     modifier: Modifier = Modifier,
     centerContent: @Composable () -> Unit = {
         Text(
-            "VIDEO",
+            stringResource(R.string.video_editor_header),
             color = Color.White.copy(alpha = 0.52f),
             fontWeight = FontWeight.Medium,
             style = MaterialTheme.typography.titleMedium,
@@ -1199,12 +1261,11 @@ private fun AppleEditorTopChrome(
 ) {
     Box(modifier.widthIn(max = 520.dp).fillMaxWidth()) {
         HeaderActionButton(
-            label = "Cancel",
+            label = stringResource(R.string.dialog_cancel),
             backdrop = backdrop,
+            minWidth = 96.dp,
             onClick = onCancel,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(96.dp),
+            modifier = Modifier.align(Alignment.CenterStart),
         )
 
         Box(modifier = Modifier.align(Alignment.Center)) {
@@ -1212,14 +1273,13 @@ private fun AppleEditorTopChrome(
         }
 
         HeaderActionButton(
-            label = if (saving) "" else "Done",
+            label = if (saving) "" else stringResource(R.string.action_done),
             backdrop = backdrop,
+            minWidth = 86.dp,
             enabled = !saving,
             accentFill = true,
             onClick = onDone,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(86.dp),
+            modifier = Modifier.align(Alignment.CenterEnd),
         ) {
             if (saving) {
                 CircularProgressIndicator(
@@ -1237,6 +1297,7 @@ private fun HeaderActionButton(
     label: String,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    minWidth: Dp = 86.dp,
     enabled: Boolean = true,
     accentFill: Boolean = false,
     onClick: () -> Unit,
@@ -1253,7 +1314,8 @@ private fun HeaderActionButton(
     ) {
         Box(
             Modifier
-                .fillMaxSize()
+                .defaultMinSize(minWidth = minWidth, minHeight = 42.dp)
+                .height(42.dp)
                 .clip(CapsuleShape)
                 .background(if (accentFill) accent.copy(alpha = 0.20f) else Color.Transparent)
                 .border(
@@ -1267,7 +1329,7 @@ private fun HeaderActionButton(
                     indication = null,
                     onClick = onClick,
                 )
-                .padding(horizontal = 17.dp),
+                .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (label.isNotEmpty()) {
@@ -1277,6 +1339,8 @@ private fun HeaderActionButton(
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             trailingContent()
@@ -1363,7 +1427,7 @@ private fun AppleTrimTimeline(
         ) {
             Icon(
                 if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                contentDescription = "Mute",
+                contentDescription = stringResource(R.string.audio_mute),
                 tint = Color.White,
                 modifier = Modifier.size(if (isLandscape) 20.dp else 24.dp),
             )
@@ -1510,10 +1574,11 @@ private fun DockModeButton(
 ) {
     val accent = LocalDynamicColors.current.accent
     val tint = if (selected) Color.White else Color.White.copy(alpha = 0.46f)
+    val label = stringResource(mode.labelRes)
+    val labelFontSize = if (label.length >= 10) 9.5.sp else 11.sp
     Column(
         modifier
             .height(50.dp)
-            .clip(CapsuleShape)
             .pressScale(scale = 0.94f)
             .pointerInput(mode) {
                 awaitEachGesture {
@@ -1528,23 +1593,24 @@ private fun DockModeButton(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             mode.icon,
-            contentDescription = mode.label,
+            contentDescription = label,
             tint = if (selected) accent else tint,
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            mode.label,
+            label,
             color = tint,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = labelFontSize),
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1681,10 +1747,11 @@ private fun DockModeButtonVertical(
 ) {
     val accent = LocalDynamicColors.current.accent
     val tint = if (selected) Color.White else Color.White.copy(alpha = 0.46f)
+    val label = stringResource(mode.labelRes)
+    val labelFontSize = if (label.length >= 10) 8.5.sp else 10.sp
     Column(
         modifier
             .width(64.dp)
-            .clip(RoundedCornerShape(24.dp))
             .pressScale(scale = 0.94f)
             .pointerInput(mode) {
                 awaitEachGesture {
@@ -1705,16 +1772,17 @@ private fun DockModeButtonVertical(
     ) {
         Icon(
             mode.icon,
-            contentDescription = mode.label,
+            contentDescription = label,
             modifier = Modifier.size(24.dp),
             tint = if (selected) accent else tint
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            mode.label,
+            label,
             color = tint,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = labelFontSize),
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1739,12 +1807,12 @@ private fun CropPresetStrip(
             icon = { tint ->
                 Icon(
                     Icons.Rounded.Rotate90DegreesCw,
-                    contentDescription = "Rotate",
+                    contentDescription = stringResource(R.string.action_rotate),
                     tint = tint,
                     modifier = Modifier.size(16.dp),
                 )
             },
-            label = "Rotate",
+            label = stringResource(R.string.action_rotate),
             selected = false,
             onClick = onRotate,
         )
@@ -1758,7 +1826,7 @@ private fun CropPresetStrip(
                         modifier = Modifier.size(16.dp),
                     )
                 },
-                label = preset.label,
+                label = if (preset.labelRes != 0) stringResource(preset.labelRes) else preset.label,
                 selected = preset == selected,
             ) {
                 onSelect(preset)
@@ -1787,12 +1855,13 @@ private fun CropApplyRow(
                     modifier = Modifier.size(16.dp),
                 )
             },
-            label = "Reset",
+            label = stringResource(R.string.action_reset),
             selected = false,
             enabled = canReset,
             modifier = Modifier.weight(1f),
             onClick = onReset,
         )
+        val presetLabel = if (selected.labelRes != 0) stringResource(selected.labelRes) else selected.label
         FeaturePill(
             icon = { tint ->
                 Icon(
@@ -1802,7 +1871,7 @@ private fun CropApplyRow(
                     modifier = Modifier.size(16.dp),
                 )
             },
-            label = if (selected == VideoCropPreset.ORIGINAL) "Apply Original" else "Apply ${selected.label}",
+            label = stringResource(R.string.crop_apply, presetLabel),
             selected = true,
             modifier = Modifier.weight(1f),
             onClick = onApply,
@@ -1815,6 +1884,7 @@ private fun FilterChip(
     preset: com.gorilla.gallery.data.model.FilterPreset,
     selected: Boolean,
     imageUri: android.net.Uri,
+    previewBitmap: android.graphics.Bitmap? = null,
     onClick: () -> Unit,
 ) {
     val haptic = rememberHaptic()
@@ -1853,16 +1923,26 @@ private fun FilterChip(
                         shape = RoundedCornerShape(14.dp)
                     )
             ) {
-                coil.compose.AsyncImage(
-                    model = imageUri,
-                    contentDescription = null,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix),
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (previewBitmap != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = previewBitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    coil.compose.AsyncImage(
+                        model = imageUri,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
             Text(
-                text = preset.label,
+                text = stringResource(preset.labelRes),
                 color = if (selected) accent else com.gorilla.gallery.ui.theme.DesignTokens.TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
@@ -1882,6 +1962,7 @@ private fun FilterChip(
 private fun FilterPresetStrip(
     selected: com.gorilla.gallery.data.model.FilterPreset,
     imageUri: android.net.Uri,
+    previewBitmap: android.graphics.Bitmap? = null,
     onSelect: (com.gorilla.gallery.data.model.FilterPreset) -> Unit,
 ) {
     val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -1899,6 +1980,7 @@ private fun FilterPresetStrip(
                 preset = preset,
                 selected = preset == selected,
                 imageUri = imageUri,
+                previewBitmap = previewBitmap,
                 onClick = { onSelect(preset) }
             )
         }
@@ -1979,7 +2061,7 @@ private fun AudioControlRow(
                         modifier = Modifier.size(17.dp),
                     )
                 },
-                label = if (muted) "Muted" else "Original audio",
+                label = if (muted) stringResource(R.string.audio_muted) else stringResource(R.string.audio_original),
                 selected = muted,
                 modifier = if (isLandscape) Modifier else Modifier.weight(1f),
                 onClick = onToggleMuted,
@@ -1994,7 +2076,7 @@ private fun AudioControlRow(
                         modifier = Modifier.size(17.dp),
                     )
                 },
-                label = if (replacementAudioUri != null) "Audio replaced" else "Replace audio",
+                label = if (replacementAudioUri != null) stringResource(R.string.audio_replaced) else stringResource(R.string.audio_replace),
                 selected = replacementAudioUri != null,
                 modifier = if (isLandscape) Modifier else Modifier.weight(1f),
                 onClick = {
@@ -2011,7 +2093,7 @@ private fun AudioControlRow(
             Spacer(Modifier.height(16.dp))
             val audioEndMs = (audioStartMs + videoDurationMs).coerceAtMost(audioDurationMs)
             Text(
-                "Audio portion: ${formatDuration(audioStartMs)} - ${formatDuration(audioEndMs)}", 
+                stringResource(R.string.audio_portion_label, formatDuration(audioStartMs), formatDuration(audioEndMs)), 
                 style = MaterialTheme.typography.bodySmall, 
                 color = LocalAppColors.current.textSecondary, 
                 modifier = Modifier.padding(start = 12.dp)
@@ -2036,7 +2118,7 @@ private fun AudioControlRow(
                         modifier = Modifier.size(16.dp),
                     )
                 },
-                label = "Apply Audio",
+                label = stringResource(R.string.action_apply_audio),
                 selected = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 onClick = onApply,

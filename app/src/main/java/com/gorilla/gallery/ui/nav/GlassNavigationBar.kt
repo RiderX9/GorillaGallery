@@ -14,7 +14,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gorilla.gallery.ui.theme.DesignTokens
 import com.gorilla.gallery.ui.theme.LocalDynamicColors
 import com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop
@@ -34,12 +37,14 @@ fun GlassNavigationBar(
     onSelect: (Destination) -> Unit,
     modifier: Modifier = Modifier,
     destinations: List<Destination> = Destination.bottomBar,
+    itemMinWidthOverride: androidx.compose.ui.unit.Dp? = null,
 ) {
     LiquidGlassNavigationBar(
         current = current,
         onSelect = onSelect,
         modifier = modifier,
         destinations = destinations,
+        itemMinWidthOverride = itemMinWidthOverride,
     )
 }
 
@@ -49,6 +54,7 @@ private fun LiquidGlassNavigationBar(
     onSelect: (Destination) -> Unit,
     modifier: Modifier = Modifier,
     destinations: List<Destination> = Destination.bottomBar,
+    itemMinWidthOverride: androidx.compose.ui.unit.Dp? = null,
 ) {
     val contentBackdrop = LocalLiquidGlassContentBackdrop.current ?: com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     var lastValidIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -84,26 +90,40 @@ private fun LiquidGlassNavigationBar(
             val inactiveColor = DesignTokens.TextSecondary
             val tint = if (isSelected) accent.copy(alpha = 0.75f) else inactiveColor
 
+            val label = stringResource(dest.labelRes)
+            val itemMinWidth = itemMinWidthOverride ?: if (destinations.size <= 3) 84.dp else 76.dp
+            val labelFontSize = when {
+                label.length >= 12 -> 9.5.sp
+                label.length >= 10 -> 10.sp
+                else -> 11.sp
+            }
+            val labelLetterSpacing = if (label.length >= 10) (-0.2).sp else 0.sp
             FloatingBottomBarItem(
                 onClick = {
                     if (!isSelected) haptic()
                     onSelect(dest)
                 },
-                modifier = Modifier.defaultMinSize(minWidth = 76.dp)
+                modifier = Modifier
+                    .defaultMinSize(minWidth = itemMinWidth)
+                    .padding(horizontal = 6.dp)
             ) {
                 Icon(
                     imageVector = dest.icon,
-                    contentDescription = dest.label,
+                    contentDescription = label,
                     modifier = Modifier.size(24.dp),
                     tint = tint
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = dest.label,
-                    style = MaterialTheme.typography.labelSmall,
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = labelFontSize,
+                        letterSpacing = labelLetterSpacing
+                    ),
                     color = tint,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -122,6 +142,7 @@ private fun NavItem(
     val tint = if (selected) accent.copy(alpha = 0.75f) else inactiveColor
     val haptic = rememberHaptic()
     val interaction = remember { MutableInteractionSource() }
+    val label = stringResource(destination.labelRes)
 
     Column(
         modifier = modifier
@@ -139,14 +160,14 @@ private fun NavItem(
         ) {
             Icon(
                 imageVector = destination.icon,
-                contentDescription = destination.label,
+                contentDescription = label,
                 modifier = Modifier.size(24.dp),
                 tint = tint
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = destination.label,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = tint,
             maxLines = 1,
@@ -196,6 +217,7 @@ fun GlassNavigationRail(
             val accent = LocalDynamicColors.current.accent
             val inactiveColor = DesignTokens.TextSecondary
             val tint = if (isSelected) accent.copy(alpha = 0.75f) else inactiveColor
+            val label = stringResource(dest.labelRes)
 
             FloatingSideBarItem(
                 onClick = {
@@ -206,7 +228,7 @@ fun GlassNavigationRail(
             ) {
                 Icon(
                     imageVector = dest.icon,
-                    contentDescription = dest.label,
+                    contentDescription = label,
                     modifier = Modifier.size(24.dp),
                     tint = tint
                 )

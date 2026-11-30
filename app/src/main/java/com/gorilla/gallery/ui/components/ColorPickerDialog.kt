@@ -22,9 +22,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import android.content.res.Configuration
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.ColorUtils
+import com.gorilla.gallery.R
 
 @Composable
 fun ColorPickerDialog(
@@ -104,7 +106,7 @@ fun ColorPickerDialog(
                     Spacer(modifier = Modifier.width(24.dp))
 
                     Column(
-                        modifier = Modifier.width(IntrinsicSize.Max).height(200.dp)
+                        modifier = Modifier.width(200.dp).height(200.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -112,10 +114,11 @@ fun ColorPickerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Pick a Color",
-                                style = MaterialTheme.typography.titleLarge,
+                                text = stringResource(R.string.color_picker_title),
+                                style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                         
@@ -209,14 +212,14 @@ fun ColorPickerDialog(
 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DialogPillButton(
-                                    text = "Cancel",
+                                    text = stringResource(R.string.dialog_cancel),
                                     onClick = onDismissRequest,
                                     textColor = Color.White,
                                     modifier = Modifier.height(32.dp),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
                                 )
                                 DialogPillButton(
-                                    text = "OK",
+                                    text = stringResource(R.string.action_ok),
                                     isPrimary = true,
                                     onClick = { 
                                         onColorSelected(currentColor)
@@ -233,7 +236,7 @@ fun ColorPickerDialog(
                 Column(
                     modifier = Modifier
                         .padding(24.dp)
-                        .width(IntrinsicSize.Min)
+                        .width(240.dp)
                 ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -241,9 +244,12 @@ fun ColorPickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Pick a Color",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
+                        text = stringResource(R.string.color_picker_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(Color.Red, Color.Yellow, Color.Blue, Color.Green).forEach { presetColor ->
@@ -377,14 +383,14 @@ fun ColorPickerDialog(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DialogPillButton(
-                            text = "Cancel",
+                            text = stringResource(R.string.dialog_cancel),
                             onClick = onDismissRequest,
                             textColor = Color.White,
                             modifier = Modifier.height(32.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
                         )
                         DialogPillButton(
-                            text = "OK",
+                            text = stringResource(R.string.action_ok),
                             isPrimary = true,
                             onClick = { 
                                 onColorSelected(currentColor)

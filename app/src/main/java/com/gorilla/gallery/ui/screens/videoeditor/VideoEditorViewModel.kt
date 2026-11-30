@@ -4,13 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.geometry.Rect
 import com.gorilla.gallery.AppContainer
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.AppViewModel
 import com.gorilla.gallery.ui.viewModelFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class VideoEditorViewModel(private val container: AppContainer) : ViewModel() {
     private val repo = container.videoEditorRepository
@@ -53,12 +56,13 @@ class VideoEditorViewModel(private val container: AppContainer) : ViewModel() {
                     filterPreset = filterPreset,
                     rotationDegrees = rotationDegrees,
                 )
-            }.onSuccess {
-                app.showSnackbar.tryEmit("Video saved")
+            }.onSuccess { savedUri ->
+                app.lastSavedCopyUri = savedUri
+                app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_saved))
                 container.mediaRepository.scan()
                 onDone()
             }.onFailure {
-                app.showSnackbar.tryEmit("Video export failed")
+                app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_export_failed))
             }
             _saving.value = false
         }
@@ -94,7 +98,7 @@ class VideoEditorViewModel(private val container: AppContainer) : ViewModel() {
                     overwrite = true,
                 )
             }.onSuccess {
-                app.showSnackbar.tryEmit("Video overwritten")
+                app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_overwritten))
                 container.thumbnailRepository.evict(item.id)
                 container.mediaRepository.scan()
                 val newThumb = container.thumbnailRepository.load(
@@ -107,13 +111,22 @@ class VideoEditorViewModel(private val container: AppContainer) : ViewModel() {
                 if (newThumb != null) {
                     container.thumbnailRepository.putDirect(item.id, newThumb, item.dateModifiedSec)
                     container.thumbnailRepository.putDirect(item.id, newThumb, 0L)
+                    (container.context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.put(item.uri, newThumb)
+                } else {
+                    (container.context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.remove(item.uri)
                 }
+                app.videoTextureViews.remove(item.id)
+                app.editorVideoFrame = null
+                app.isViewerVideoReady = false
                 app.bumpRefresh()
-                kotlinx.coroutines.delay(200)
+                withTimeoutOrNull(2500) {
+                    androidx.compose.runtime.snapshotFlow { app.isViewerVideoReady }.first { it }
+                }
+                kotlinx.coroutines.delay(100)
                 _saving.value = false
                 onDone()
             }.onFailure {
-                app.showSnackbar.tryEmit("Video export failed")
+                app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_export_failed))
                 _saving.value = false
             }
         }

@@ -26,16 +26,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.ui.AppViewModel
 import com.gorilla.gallery.ui.components.EmptyState
 import com.gorilla.gallery.ui.components.MediaGrid
 import com.gorilla.gallery.ui.components.MediaSection
 import com.gorilla.gallery.ui.components.SelectionActionBar
+import com.gorilla.gallery.ui.components.SortMode
 import com.gorilla.gallery.ui.components.shareItems
 import com.gorilla.gallery.ui.theme.SpringSpecs
 
@@ -52,15 +55,18 @@ fun FavoritesScreen(
     val settings by app.settings.collectAsStateWithLifecycle()
     val focusedItem by app.focusedItem.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var selectedFilter by remember { mutableStateOf("All Media") }
+    val allMediaLabel = stringResource(R.string.filter_all_media)
+    val photosLabel = stringResource(R.string.album_photos)
+    val videosLabel = stringResource(R.string.album_videos)
+    var selectedFilter by remember { mutableStateOf(allMediaLabel) }
     var searchQuery by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf("Date Taken") }
+    var sortMode by remember { mutableStateOf(SortMode.DATE_TAKEN) }
     var sortAscending by remember { mutableStateOf(false) }
     
-    val favorites = remember(allFavorites, selectedFilter, searchQuery, sortMode, sortAscending) {
+    val favorites = remember(allFavorites, selectedFilter, searchQuery, sortMode, sortAscending, photosLabel, videosLabel) {
         val filteredByFilter = when (selectedFilter) {
-            "Photos" -> allFavorites.filter { !it.isVideo }
-            "Videos" -> allFavorites.filter { it.isVideo }
+            photosLabel -> allFavorites.filter { !it.isVideo }
+            videosLabel -> allFavorites.filter { it.isVideo }
             else -> allFavorites
         }
         val searched = if (searchQuery.isBlank()) {
@@ -69,11 +75,10 @@ fun FavoritesScreen(
             filteredByFilter.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
         }
         val sorted = when (sortMode) {
-            "Date Taken" -> searched.sortedBy { it.dateTakenMs }
-            "Date Modified" -> searched.sortedBy { it.dateModifiedSec }
-            "Name (A-Z)" -> searched.sortedBy { it.displayName }
-            "File Size" -> searched.sortedBy { it.sizeBytes }
-            else -> searched.sortedBy { it.dateTakenMs }
+            SortMode.DATE_TAKEN -> searched.sortedBy { it.dateTakenMs }
+            SortMode.DATE_MODIFIED -> searched.sortedBy { it.dateModifiedSec }
+            SortMode.NAME -> searched.sortedBy { it.displayName }
+            SortMode.FILE_SIZE -> searched.sortedBy { it.sizeBytes }
         }
         if (sortAscending) sorted else sorted.reversed()
     }
@@ -88,14 +93,15 @@ fun FavoritesScreen(
     var headerHeightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val topPadding = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() }
     val gridBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+    val favoritesTitle = stringResource(R.string.favorites_title)
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
             if (allFavorites.isEmpty()) {
                 Box(Modifier.fillMaxSize()) {
                     EmptyState(
-                        title = "No favorites yet",
-                        subtitle = "Tap the heart on any photo to add it here.",
+                        title = stringResource(R.string.favorites_empty_title),
+                        subtitle = stringResource(R.string.favorites_empty_subtitle),
                         icon = Icons.Rounded.FavoriteBorder,
                     )
                 }
@@ -105,10 +111,10 @@ fun FavoritesScreen(
                     contentKey = { it }
                 ) { state ->
                     val (currentSortMode, currentSortAscending) = state
-                    val currentItems = remember(allFavorites, selectedFilter, searchQuery, currentSortMode, currentSortAscending) {
+                    val currentItems = remember(allFavorites, selectedFilter, searchQuery, currentSortMode, currentSortAscending, photosLabel, videosLabel) {
                         val filteredByFilter = when (selectedFilter) {
-                            "Photos" -> allFavorites.filter { !it.isVideo }
-                            "Videos" -> allFavorites.filter { it.isVideo }
+                            photosLabel -> allFavorites.filter { !it.isVideo }
+                            videosLabel -> allFavorites.filter { it.isVideo }
                             else -> allFavorites
                         }
                         val searched = if (searchQuery.isBlank()) {
@@ -117,11 +123,10 @@ fun FavoritesScreen(
                             filteredByFilter.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
                         }
                         val sorted = when (currentSortMode) {
-                            "Date Taken" -> searched.sortedBy { it.dateTakenMs }
-                            "Date Modified" -> searched.sortedBy { it.dateModifiedSec }
-                            "Name (A-Z)" -> searched.sortedBy { it.displayName }
-                            "File Size" -> searched.sortedBy { it.sizeBytes }
-                            else -> searched.sortedBy { it.dateTakenMs }
+                            SortMode.DATE_TAKEN -> searched.sortedBy { it.dateTakenMs }
+                            SortMode.DATE_MODIFIED -> searched.sortedBy { it.dateModifiedSec }
+                            SortMode.NAME -> searched.sortedBy { it.displayName }
+                            SortMode.FILE_SIZE -> searched.sortedBy { it.sizeBytes }
                         }
                         if (currentSortAscending) sorted else sorted.reversed()
                     }
@@ -129,13 +134,16 @@ fun FavoritesScreen(
                     MediaGrid(
                         viewerOpen = viewerOpen,
                         focusedItem = focusedItem,
-                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == "Date Taken" || currentSortMode == "Date Modified") com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending) else {
+                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context) else {
                             val headerLabel = if (settings.dateGranularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (currentSortMode) {
-                                "Name (A-Z)" -> if (currentSortAscending) "Name (A-Z)" else "Name (Z-A)"
-                                "File Size" -> if (currentSortAscending) "File Size ↑" else "File Size ↓"
-                                else -> currentSortMode
+                                SortMode.NAME -> if (currentSortAscending) stringResource(R.string.sort_name_az) else stringResource(R.string.sort_name_za)
+                                SortMode.FILE_SIZE -> {
+                                    val base = stringResource(R.string.sort_file_size)
+                                    if (currentSortAscending) "$base ↑" else "$base ↓"
+                                }
+                                else -> stringResource(currentSortMode.labelRes)
                             }
-                            listOf(MediaSection(currentSortMode, headerLabel, currentItems))
+                            listOf(MediaSection(currentSortMode.name, headerLabel, currentItems))
                         },
                         columns = settings.gridColumns,
                         selectionMode = selectionMode,
@@ -164,13 +172,13 @@ fun FavoritesScreen(
         }
         
         com.gorilla.gallery.ui.components.AlbumHeader(
-            title = "Favorites",
-            eyebrow = "Local Album",
-            countText = "${favorites.size} Items",
+            title = favoritesTitle,
+            eyebrow = stringResource(R.string.favorites_local_album),
+            countText = if (favorites.size == 1) stringResource(R.string.album_item_count, 1) else stringResource(R.string.album_items_count, favorites.size),
             onBack = onBack,
             onSelectToggle = if (allFavorites.isEmpty()) null else { { if (selectionMode) clear() else isSelecting = true } },
             isSelectionMode = selectionMode,
-            filters = if (allFavorites.isEmpty()) emptyList() else listOf("All Media", "Photos", "Videos"),
+            filters = if (allFavorites.isEmpty()) emptyList() else listOf(allMediaLabel, photosLabel, videosLabel),
             selectedFilter = selectedFilter,
             onFilterSelected = { selectedFilter = it },
             searchQuery = searchQuery,
@@ -180,9 +188,9 @@ fun FavoritesScreen(
             sortAscending = sortAscending,
             onSortAscendingChange = { sortAscending = it },
             onSelectAll = if (allFavorites.isEmpty()) null else { { selected = favorites.map { it.id }.toSet(); isSelecting = true } },
-            onRenameAlbum = { android.widget.Toast.makeText(context, "Rename album not supported yet", android.widget.Toast.LENGTH_SHORT).show() },
+            onRenameAlbum = { android.widget.Toast.makeText(context, context.getString(R.string.toast_rename_unsupported), android.widget.Toast.LENGTH_SHORT).show() },
             onShareAlbum = { com.gorilla.gallery.ui.components.shareItems(context, favorites) },
-            onExportAlbum = { com.gorilla.gallery.ui.components.exportAsZip(context, favorites, "Favorites") },
+            onExportAlbum = { com.gorilla.gallery.ui.components.exportAsZip(context, favorites, favoritesTitle) },
             backdrop = gridBackdrop,
             modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height }
         )

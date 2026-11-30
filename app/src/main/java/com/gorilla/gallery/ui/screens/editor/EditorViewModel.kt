@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gorilla.gallery.AppContainer
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.EditMatrix
 import com.gorilla.gallery.data.model.EditState
 import com.gorilla.gallery.data.model.MediaItem
@@ -374,7 +375,7 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
         val cropH = ((cropBottom - cropTop) * source.height).roundToInt()
         
         if (cropW <= 0 || cropH <= 0) {
-            onFailure("Select a crop area first")
+            onFailure(container.context.getString(R.string.toast_crop_select_first))
             return
         }
         
@@ -382,7 +383,7 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
         val finalH = cropH.coerceAtMost(source.height - cropY)
         
         if (finalW <= 0 || finalH <= 0) {
-            onFailure("Select a crop area first")
+            onFailure(container.context.getString(R.string.toast_crop_select_first))
             return
         }
         
@@ -567,6 +568,8 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
             val bmp = bakeBitmap(item, edit)
             val uri = repo.saveCopy(bmp, item.displayName)
             bmp.recycle()
+            app.lastSavedCopyUri = uri
+            app.container.mediaRepository.scan()
             
             val context = app.container.context
             val req = coil.request.ImageRequest.Builder(context)
@@ -574,7 +577,7 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
                 .build()
             coil.Coil.imageLoader(context).execute(req)
             
-            app.showSnackbar.tryEmit("Saved")
+            app.showSnackbar.tryEmit(context.getString(R.string.toast_photo_saved))
             _saving.value = false
             onDone()
         }

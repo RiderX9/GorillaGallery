@@ -16,7 +16,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.theme.DesignTokens
 import com.gorilla.gallery.ui.theme.kernelSuGlassBackdrop
 import com.gorilla.gallery.ui.theme.LocalAppColors
@@ -31,7 +33,7 @@ import com.kyant.backdrop.Backdrop
 fun GlassBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     GlassIconPill(
         icon = Icons.AutoMirrored.Rounded.ArrowBack,
-        contentDescription = "Back",
+        contentDescription = stringResource(R.string.action_back),
         onClick = onBack,
         modifier = modifier,
     )

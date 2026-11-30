@@ -27,8 +27,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.theme.DesignTokens
 import com.gorilla.gallery.ui.theme.GlassDepth
 import com.gorilla.gallery.ui.theme.LiquidGlassSurface
@@ -146,7 +149,7 @@ private fun HeaderGroup(accent: Color) {
         modifier = Modifier.padding(top = 6.dp)
     ) {
         Text(
-            text = "GORILLA GALLERY",
+            text = stringResource(R.string.perm_gate_title),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.sp,
@@ -155,7 +158,7 @@ private fun HeaderGroup(accent: Color) {
             color = accent
         )
         Text(
-            text = "Your Library,\nCompletely Private.",
+            text = stringResource(R.string.perm_gate_tagline),
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 25.sp,
@@ -165,7 +168,7 @@ private fun HeaderGroup(accent: Color) {
             textAlign = TextAlign.Center
         )
         Text(
-            text = "To organize, edit, and categorize your photos on-device without cloud tracking.",
+            text = stringResource(R.string.perm_gate_desc),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = 13.sp,
                 lineHeight = 18.sp
@@ -189,22 +192,22 @@ private fun PermissionsContainer(accent: Color) {
         Column {
             PermissionRow(
                 icon = Icons.Rounded.PhotoLibrary,
-                title = "Local Media Access",
-                desc = "Required to seamlessly load, display, and organize your local photos and videos.",
+                title = stringResource(R.string.perm_feat_media_title),
+                desc = stringResource(R.string.perm_feat_media_desc),
                 tint = accent
             )
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
             PermissionRow(
                 icon = Icons.Rounded.Lock,
-                title = "100% Offline Privacy",
-                desc = "Your library never leaves this phone. No cloud sync, no tracking, total privacy.",
+                title = stringResource(R.string.perm_feat_privacy_title),
+                desc = stringResource(R.string.perm_feat_privacy_desc),
                 tint = Color(0xFF38BDF8) // Light blue
             )
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
             PermissionRow(
                 icon = Icons.Rounded.Search,
-                title = "Powerful yet Simple",
-                desc = "Edit your photos and videos, effortlessly organize albums, and explore using Google Lens.",
+                title = stringResource(R.string.perm_feat_features_title),
+                desc = stringResource(R.string.perm_feat_features_desc),
                 tint = Color(0xFFFBBF24) // Amber
             )
         }
@@ -234,12 +237,16 @@ private fun PermissionRow(icon: ImageVector, title: String, desc: String, tint: 
             Text(
                 title, 
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp), 
-                color = DesignTokens.TextPrimary
+                color = DesignTokens.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 desc, 
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp), 
-                color = DesignTokens.TextSecondary
+                color = DesignTokens.TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -277,9 +284,11 @@ private fun ActionDeck(accent: Color, haptic: () -> Unit, onRequest: () -> Unit)
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = if (isSettingUp) "Setting up library..." else "Grant Access",
+                    text = if (isSettingUp) stringResource(R.string.status_setting_up) else stringResource(R.string.action_grant_access),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                    color = Color(0xFF0B0A12)
+                    color = Color(0xFF0B0A12),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!isSettingUp) {
                     Icon(
@@ -293,7 +302,7 @@ private fun ActionDeck(accent: Color, haptic: () -> Unit, onRequest: () -> Unit)
         }
         
         Text(
-            text = "Permissions can be modified anytime in your device's Settings.",
+            text = stringResource(R.string.perm_settings_notice),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
             color = DesignTokens.TextSecondary,
             textAlign = TextAlign.Center

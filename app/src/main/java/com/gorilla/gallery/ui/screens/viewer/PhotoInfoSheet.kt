@@ -45,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
 import com.gorilla.gallery.data.model.PhotoExif
 import com.gorilla.gallery.ui.AppViewModel
@@ -193,7 +195,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
@@ -213,11 +215,13 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Geotagged",
+                                    text = stringResource(R.string.exif_geotagged),
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = textColorSecondary.copy(alpha = 0.7f),
-                                    modifier = Modifier.padding(top = 2.dp)
+                                    modifier = Modifier.padding(top = 2.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -230,7 +234,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                                 .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
-                            Text("Maps", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.exif_open_maps), color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, contentDescription = null, tint = accentColor, modifier = Modifier.size(11.dp))
                         }
                     }
@@ -248,9 +252,9 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val profileTitle = if (item.isVideo) "VIDEO PROFILE" else "IMAGE PROFILE"
+                        val profileTitle = if (item.isVideo) stringResource(R.string.exif_video_profile) else stringResource(R.string.exif_image_profile)
                         val profileBadge = if (item.format == "SVG") "Vector" else (exif.profileBadge ?: if (item.isVideo) "SDR" else "sRGB")
-                        Text(profileTitle, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.7f), letterSpacing = 0.8.sp)
+                        Text(profileTitle, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.7f), letterSpacing = 0.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                         Box(
                             modifier = Modifier
                                 .background((if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.04f), RoundedCornerShape(8.dp))
@@ -270,9 +274,9 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val dimensionsText = if (actualWidth > 0 && actualHeight > 0) "$actualWidth × $actualHeight" else "Scalable"
                         val megapixelsText = if (actualWidth > 0 && actualHeight > 0) megapixels(actualWidth, actualHeight) else "Vector"
-                        InnerMetricCard(tag = "Dimensions", value = dimensionsText, modifier = Modifier.weight(1.25f))
-                        InnerMetricCard(tag = "Megapixels", value = megapixelsText, modifier = Modifier.weight(1f))
-                        InnerMetricCard(tag = "File Size", value = formatFileSize(item.sizeBytes), modifier = Modifier.weight(1f))
+                        InnerMetricCard(tag = stringResource(R.string.exif_dimensions), value = dimensionsText, modifier = Modifier.weight(1.25f))
+                        InnerMetricCard(tag = stringResource(R.string.exif_megapixels), value = megapixelsText, modifier = Modifier.weight(1f))
+                        InnerMetricCard(tag = stringResource(R.string.exif_filesize), value = formatFileSize(item.sizeBytes), modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -289,20 +293,20 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("CAMERA OPTICS", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.7f), letterSpacing = 0.8.sp)
+                            Text(stringResource(R.string.exif_camera_optics), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.7f), letterSpacing = 0.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp))
                             if (exif.cameraModel != null) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = accentColor, modifier = Modifier.size(12.dp))
-                                    Text(exif.cameraModel!!, color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(exif.cameraModel!!, color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
 
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            exif.aperture?.let { InnerMetricCard(tag = "Aperture", value = it, modifier = Modifier.weight(1f), centerAlign = true) }
-                            exif.shutter?.let { InnerMetricCard(tag = "Shutter", value = it, modifier = Modifier.weight(1f), centerAlign = true) }
-                            exif.iso?.let { InnerMetricCard(tag = "ISO", value = it, modifier = Modifier.weight(1f), centerAlign = true) }
-                            exif.focalLength?.let { InnerMetricCard(tag = "Focal", value = it, modifier = Modifier.weight(1f), centerAlign = true) }
+                            exif.aperture?.let { InnerMetricCard(tag = stringResource(R.string.exif_aperture), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
+                            exif.shutter?.let { InnerMetricCard(tag = stringResource(R.string.exif_shutter), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
+                            exif.iso?.let { InnerMetricCard(tag = stringResource(R.string.exif_iso), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
+                            exif.focalLength?.let { InnerMetricCard(tag = stringResource(R.string.exif_focal), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
                         }
                     }
                 }
@@ -331,7 +335,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                 ) {
                     Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = accentColor, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Adjust Date", color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.exif_adjust_date), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 // Search Image
@@ -473,7 +477,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                 ) {
                     Icon(Icons.Rounded.LensBlur, contentDescription = null, tint = textColorPrimary.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Search Image", color = textColorPrimary.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_google_lens), color = textColorPrimary.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -499,14 +503,18 @@ private fun InnerMetricCard(tag: String, value: String, modifier: Modifier = Mod
                 fontSize = 9.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = LocalAppColors.current.textSecondary.copy(alpha = 0.7f),
-                letterSpacing = 0.4.sp
+                letterSpacing = 0.4.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = LocalAppColors.current.textPrimary,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(top = 2.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

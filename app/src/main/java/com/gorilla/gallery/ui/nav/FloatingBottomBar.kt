@@ -83,7 +83,6 @@ fun RowScope.FloatingBottomBarItem(
     val scale = LocalFloatingBottomBarTabScale.current
     Column(
         modifier
-            .clip(CircleShape)
             .clickable(
                 interactionSource = null,
                 indication = null,

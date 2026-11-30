@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.gorilla.gallery.R
 import com.gorilla.gallery.ui.theme.SpringSpecs
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +36,7 @@ import com.gorilla.gallery.ui.AppViewModel
 import com.gorilla.gallery.ui.components.MediaGrid
 import com.gorilla.gallery.ui.components.MediaSection
 import com.gorilla.gallery.ui.components.SelectionActionBar
+import com.gorilla.gallery.ui.components.SortMode
 import com.gorilla.gallery.ui.components.shareItems
 
 fun groupByGranularity(items: List<MediaItem>, granularity: com.gorilla.gallery.data.settings.DateGranularity): List<MediaSection> {
@@ -63,20 +66,24 @@ fun AlbumDetailScreen(
     val itemsFlow = remember(bucketId) { albumRepo.itemsInAlbum(bucketId) }
     val nameFlow = remember(bucketId) { albumRepo.albumName(bucketId) }
     val items by itemsFlow.collectAsStateWithLifecycle(emptyList())
-    val name by nameFlow.collectAsStateWithLifecycle("Album")
+    val name by nameFlow.collectAsStateWithLifecycle(stringResource(R.string.nav_albums))
     val settings by app.settings.collectAsStateWithLifecycle()
     val focusedItem by app.focusedItem.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var selectedFilter by remember { mutableStateOf("All Media") }
+    val allMediaLabel = stringResource(R.string.filter_all_media)
+    val photosLabel = stringResource(R.string.album_photos)
+    val videosLabel = stringResource(R.string.album_videos)
+
+    var selectedFilter by remember { mutableStateOf(allMediaLabel) }
     var searchQuery by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf("Date Taken") }
+    var sortMode by remember { mutableStateOf(SortMode.DATE_TAKEN) }
     var sortAscending by remember { mutableStateOf(false) }
 
-    val searchedItems = remember(items, selectedFilter, searchQuery) {
+    val searchedItems = remember(items, selectedFilter, searchQuery, photosLabel, videosLabel) {
         val filteredByFilter = when (selectedFilter) {
-            "Photos" -> items.filter { !it.isVideo }
-            "Videos" -> items.filter { it.isVideo }
+            photosLabel -> items.filter { !it.isVideo }
+            videosLabel -> items.filter { it.isVideo }
             else -> items
         }
         if (searchQuery.isBlank()) {
@@ -88,11 +95,10 @@ fun AlbumDetailScreen(
 
     val filteredItems = remember(searchedItems, sortMode, sortAscending) {
         val sorted = when (sortMode) {
-            "Date Taken" -> searchedItems.sortedBy { it.dateTakenMs }
-            "Date Modified" -> searchedItems.sortedBy { it.dateModifiedSec }
-            "Name (A-Z)" -> searchedItems.sortedBy { it.displayName }
-            "File Size" -> searchedItems.sortedBy { it.sizeBytes }
-            else -> searchedItems.sortedBy { it.dateTakenMs }
+            SortMode.DATE_TAKEN -> searchedItems.sortedBy { it.dateTakenMs }
+            SortMode.DATE_MODIFIED -> searchedItems.sortedBy { it.dateModifiedSec }
+            SortMode.NAME -> searchedItems.sortedBy { it.displayName }
+            SortMode.FILE_SIZE -> searchedItems.sortedBy { it.sizeBytes }
         }
         if (sortAscending) sorted else sorted.reversed()
     }
@@ -121,11 +127,10 @@ fun AlbumDetailScreen(
                 val (currentSortMode, currentSortAscending) = state
                 val currentItems = remember(searchedItems, currentSortMode, currentSortAscending) {
                     val sorted = when (currentSortMode) {
-                        "Date Taken" -> searchedItems.sortedBy { it.dateTakenMs }
-                        "Date Modified" -> searchedItems.sortedBy { it.dateModifiedSec }
-                        "Name (A-Z)" -> searchedItems.sortedBy { it.displayName }
-                        "File Size" -> searchedItems.sortedBy { it.sizeBytes }
-                        else -> searchedItems.sortedBy { it.dateTakenMs }
+                        SortMode.DATE_TAKEN -> searchedItems.sortedBy { it.dateTakenMs }
+                        SortMode.DATE_MODIFIED -> searchedItems.sortedBy { it.dateModifiedSec }
+                        SortMode.NAME -> searchedItems.sortedBy { it.displayName }
+                        SortMode.FILE_SIZE -> searchedItems.sortedBy { it.sizeBytes }
                     }
                     if (currentSortAscending) sorted else sorted.reversed()
                 }
@@ -140,15 +145,18 @@ fun AlbumDetailScreen(
                     viewerOpen = viewerOpen,
                     focusedItem = focusedItem,
                     sections = if (currentItems.isEmpty()) emptyList() else {
-                        if (currentSortMode == "Date Taken" || currentSortMode == "Date Modified") {
+                        if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) {
                             groupByGranularity(currentItems, settings.dateGranularity)
                         } else {
                             val headerLabel = if (settings.dateGranularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (currentSortMode) {
-                                "Name (A-Z)" -> if (currentSortAscending) "Name (A-Z)" else "Name (Z-A)"
-                                "File Size" -> if (currentSortAscending) "File Size ↑" else "File Size ↓"
-                                else -> currentSortMode
+                                SortMode.NAME -> if (currentSortAscending) stringResource(R.string.sort_name_az) else stringResource(R.string.sort_name_za)
+                                SortMode.FILE_SIZE -> {
+                                    val base = stringResource(R.string.sort_file_size)
+                                    if (currentSortAscending) "$base ↑" else "$base ↓"
+                                }
+                                else -> stringResource(currentSortMode.labelRes)
                             }
-                            listOf(MediaSection(currentSortMode, headerLabel, currentItems))
+                            listOf(MediaSection(currentSortMode.name, headerLabel, currentItems))
                         }
                     },
                 columns = settings.gridColumns,
@@ -175,14 +183,14 @@ fun AlbumDetailScreen(
 
         com.gorilla.gallery.ui.components.AlbumHeader(
             title = name,
-            eyebrow = "Local Album",
-            countText = "${filteredItems.size} Items",
+            eyebrow = stringResource(R.string.favorites_local_album),
+            countText = if (filteredItems.size == 1) stringResource(R.string.album_item_count, 1) else stringResource(R.string.album_items_count, filteredItems.size),
             onBack = onBack,
             onSelectToggle = {
                 if (selectionMode) clear() else isSelecting = true
             },
             isSelectionMode = selectionMode,
-            filters = listOf("All Media", "Photos", "Videos"),
+            filters = listOf(allMediaLabel, photosLabel, videosLabel),
             selectedFilter = selectedFilter,
             onFilterSelected = { selectedFilter = it },
             searchQuery = searchQuery,
@@ -228,15 +236,15 @@ fun AlbumDetailScreen(
             val moveToTrash = com.gorilla.gallery.ui.theme.LocalAppSettings.current.moveToTrashByDefaultForDelete
             GlassAlertDialog(
                 onDismissRequest = { showDeleteConfirm = null },
-                title = "Delete ${itemsToDelete.size} item${if (itemsToDelete.size > 1) "s" else "" }?",
-                text = if (moveToTrash) "Move to Trash?" else "Permanently delete?",
-                confirmLabel = "Delete",
+                title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
+                text = if (moveToTrash) stringResource(R.string.dialog_delete_trash_prompt) else stringResource(R.string.dialog_delete_permanent_prompt),
+                confirmLabel = stringResource(R.string.dialog_delete_confirm),
                 onConfirm = {
                     showDeleteConfirm = null
                     app.moveToTrash(itemsToDelete)
                     clear()
                 },
-                dismissLabel = "Cancel",
+                dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { showDeleteConfirm = null }
             )
         }
@@ -244,15 +252,15 @@ fun AlbumDetailScreen(
         showSecureConfirm?.let { itemsToSecure ->
             GlassAlertDialog(
                 onDismissRequest = { showSecureConfirm = null },
-                title = "Move to Secure Folder?",
-                text = "Move ${itemsToSecure.size} item${if (itemsToSecure.size > 1) "s" else ""}?",
-                confirmLabel = "Move",
+                title = stringResource(R.string.dialog_secure_title),
+                text = if (itemsToSecure.size == 1) stringResource(R.string.dialog_secure_prompt_single) else stringResource(R.string.dialog_secure_prompt_multi, itemsToSecure.size),
+                confirmLabel = stringResource(R.string.dialog_secure_confirm),
                 onConfirm = {
                     showSecureConfirm = null
                     app.moveToSecure(itemsToSecure)
                     clear()
                 },
-                dismissLabel = "Cancel",
+                dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { showSecureConfirm = null }
             )
         }

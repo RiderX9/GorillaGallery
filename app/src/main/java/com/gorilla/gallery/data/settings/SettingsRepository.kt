@@ -38,12 +38,14 @@ class SettingsRepository(private val context: Context) {
         val bottomBarStyle = stringPreferencesKey("bottom_bar_style")
         val highQualityThumbnails = booleanPreferencesKey("high_quality_thumbnails")
         val playerSliderStyle = stringPreferencesKey("player_slider_style")
+        val animationSpeed = stringPreferencesKey("animation_speed")
         val loopVideos = booleanPreferencesKey("loop_videos")
         val skipConfirmationsAndToasts = booleanPreferencesKey("skip_confirmations_and_toasts")
         val enablePipMode = booleanPreferencesKey("enable_pip_mode")
         val moveToTrashByDefaultForDelete = booleanPreferencesKey("move_to_trash_by_default")
         val showScrollbar = booleanPreferencesKey("show_scrollbar")
         val autoHideBottomBar = booleanPreferencesKey("auto_hide_bottom_bar")
+        val showAlbumFilterRow = booleanPreferencesKey("show_album_filter_row")
         val secureEnabled = booleanPreferencesKey("secure_enabled")
         val biometricUnlock = booleanPreferencesKey("biometric_unlock")
         val showSecureInAlbums = booleanPreferencesKey("show_secure_in_albums")
@@ -64,12 +66,14 @@ class SettingsRepository(private val context: Context) {
             bottomBarStyle = p[Keys.bottomBarStyle]?.let { runCatching { BottomBarStyle.valueOf(it) }.getOrNull() } ?: BottomBarStyle.SPLIT,
             highQualityThumbnails = p[Keys.highQualityThumbnails] ?: false,
             playerSliderStyle = p[Keys.playerSliderStyle]?.let { runCatching { PlayerSliderStyle.valueOf(it) }.getOrNull() } ?: PlayerSliderStyle.DEFAULT,
+            animationSpeed = p[Keys.animationSpeed]?.let { runCatching { AnimationSpeed.valueOf(it) }.getOrNull() } ?: AnimationSpeed.DEFAULT,
             loopVideos = p[Keys.loopVideos] ?: false,
             skipConfirmationsAndToasts = p[Keys.skipConfirmationsAndToasts] ?: false,
             enablePipMode = p[Keys.enablePipMode] ?: false,
             moveToTrashByDefaultForDelete = p[Keys.moveToTrashByDefaultForDelete] ?: true,
             showScrollbar = p[Keys.showScrollbar] ?: false,
             autoHideBottomBar = p[Keys.autoHideBottomBar] ?: false,
+            showAlbumFilterRow = p[Keys.showAlbumFilterRow] ?: true,
             secureFolderEnabled = p[Keys.secureEnabled] ?: false,
             biometricUnlock = p[Keys.biometricUnlock] ?: true,
             showSecureInAlbums = p[Keys.showSecureInAlbums] ?: true,
@@ -91,12 +95,14 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBottomBarStyle(v: BottomBarStyle) = edit { it[Keys.bottomBarStyle] = v.name }
     suspend fun setHighQualityThumbnails(v: Boolean) = edit { it[Keys.highQualityThumbnails] = v }
     suspend fun setPlayerSliderStyle(v: PlayerSliderStyle) = edit { it[Keys.playerSliderStyle] = v.name }
+    suspend fun setAnimationSpeed(v: AnimationSpeed) = edit { it[Keys.animationSpeed] = v.name }
     suspend fun setLoopVideos(v: Boolean) = edit { it[Keys.loopVideos] = v }
     suspend fun setSkipConfirmationsAndToasts(v: Boolean) = edit { it[Keys.skipConfirmationsAndToasts] = v }
     suspend fun setEnablePipMode(v: Boolean) = edit { it[Keys.enablePipMode] = v }
     suspend fun setMoveToTrashByDefaultForDelete(v: Boolean) = edit { it[Keys.moveToTrashByDefaultForDelete] = v }
     suspend fun setShowScrollbar(v: Boolean) = edit { it[Keys.showScrollbar] = v }
     suspend fun setAutoHideBottomBar(v: Boolean) = edit { it[Keys.autoHideBottomBar] = v }
+    suspend fun setShowAlbumFilterRow(v: Boolean) = edit { it[Keys.showAlbumFilterRow] = v }
 
     suspend fun setSecureFolderEnabled(v: Boolean) = edit { it[Keys.secureEnabled] = v }
     suspend fun setBiometricUnlock(v: Boolean) = edit { it[Keys.biometricUnlock] = v }

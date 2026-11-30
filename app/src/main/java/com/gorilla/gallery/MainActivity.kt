@@ -41,9 +41,33 @@ class MainActivity : FragmentActivity(), BiometricGateway {
     private var backgroundedAt: Long = 0L
     private var activeAppViewModel: AppViewModel? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val prefs = newBase.getSharedPreferences("gorilla_locale_prefs", android.content.Context.MODE_PRIVATE)
+            val langTag = prefs.getString("selected_locale", null)
+            if (!langTag.isNullOrBlank()) {
+                val locale = java.util.Locale.forLanguageTag(langTag)
+                java.util.Locale.setDefault(locale)
+                val config = android.content.res.Configuration(newBase.resources.configuration)
+                config.setLocale(locale)
+                super.attachBaseContext(newBase.createConfigurationContext(config))
+                return
+            }
+        }
+        super.attachBaseContext(newBase)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        (application as? GalleryApp)?.container?.secureFolderRepository?.lock()
+    }
+
     override fun onStop() {
-        super.onStop()
         backgroundedAt = System.currentTimeMillis()
+        if (!isChangingConfigurations) {
+            (application as? GalleryApp)?.container?.secureFolderRepository?.lock()
+        }
+        super.onStop()
     }
 
     override fun onStart() {
@@ -72,8 +96,8 @@ class MainActivity : FragmentActivity(), BiometricGateway {
         })
         // NOTE: with DEVICE_CREDENTIAL allowed we must NOT set a negative button (would crash).
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Secure Folder")
-            .setSubtitle("Confirm it's you to view secured photos")
+            .setTitle(getString(R.string.biometric_unlock_title))
+            .setSubtitle(getString(R.string.biometric_unlock_subtitle))
             .setAllowedAuthenticators(allowed)
             .build()
         prompt.authenticate(info)
