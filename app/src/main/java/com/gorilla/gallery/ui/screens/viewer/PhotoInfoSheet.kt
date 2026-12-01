@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LensBlur
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Search
@@ -184,7 +186,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pressScale(interactionSource = locInteractionSource, pressedScale = 0.94f)
+                        .pressScale(scale = 0.94f)
                         .clickable(interactionSource = locInteractionSource, indication = null) {
                             val uri = "geo:${exif.latitude},${exif.longitude}?q=${exif.latitude},${exif.longitude}".toUri()
                             context.startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -257,13 +259,13 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                         Text(profileTitle, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.7f), letterSpacing = 0.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                         Box(
                             modifier = Modifier
-                                .background((if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.04f), RoundedCornerShape(8.dp))
-                                .border(1.dp, if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                                .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(8.dp))
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = profileBadge,
-                                color = textColorSecondary.copy(alpha = 0.9f),
+                                color = accentColor,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.3.sp
@@ -312,6 +314,76 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                 }
             }
 
+            // 4b. Directory Path Card (tap to copy)
+            val directoryPath = remember(item.absolutePath, item.relativePath, item.uri) {
+                val parent = item.absolutePath.takeIf { it.isNotBlank() }?.let { java.io.File(it).parent }
+                when {
+                    !parent.isNullOrBlank() -> parent
+                    item.relativePath.isNotBlank() -> "/storage/emulated/0/${item.relativePath.trimEnd('/')}"
+                    else -> item.uri.toString()
+                }
+            }
+            val copiedDirMsg = stringResource(R.string.exif_directory_copied)
+            val dirInteractionSource = remember { MutableInteractionSource() }
+            LightweightGlassPanel(
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressScale(scale = 0.94f)
+                    .clickable(interactionSource = dirInteractionSource, indication = null) {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Directory", directoryPath))
+                        app.showSnackbar.tryEmit(copiedDirMsg)
+                    }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(accentColor.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                            .border(1.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.exif_directory).uppercase(),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColorSecondary.copy(alpha = 0.7f),
+                            letterSpacing = 0.7.sp
+                        )
+                        Text(
+                            text = directoryPath,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColorPrimary,
+                            maxLines = 1,
+                            modifier = Modifier.basicMarquee().padding(top = 1.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .background(accentColor.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape)
+                            .border(1.dp, accentColor.copy(alpha = 0.28f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
             // 5. Action Buttons Deck
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -327,7 +399,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                     modifier = Modifier
                         .weight(1f)
                         .height(38.dp)
-                        .pressScale(interactionSource = dateInteractionSource, pressedScale = 0.94f)
+                        .pressScale(scale = 0.94f)
                         .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(19.dp))
                         .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(19.dp))
                         .clip(RoundedCornerShape(19.dp))
@@ -345,7 +417,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                     modifier = Modifier
                         .weight(1f)
                         .height(38.dp)
-                        .pressScale(interactionSource = searchInteractionSource, pressedScale = 0.94f)
+                        .pressScale(scale = 0.94f)
                         .background((if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.06f), RoundedCornerShape(19.dp))
                         .border(1.dp, if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f), RoundedCornerShape(19.dp))
                         .clip(RoundedCornerShape(19.dp))
@@ -471,7 +543,18 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                                 }
                             } else {
                                 android.util.Log.d("LensDebug", "Item is photo, launching directly...")
-                                launchLens(item.uri)
+                                val shareUri = if (item.uri.scheme == "file" || item.isSecured) {
+                                    runCatching {
+                                        item.uri.path?.let { path ->
+                                            androidx.core.content.FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                java.io.File(path)
+                                            )
+                                        }
+                                    }.getOrNull() ?: item.uri
+                                } else item.uri
+                                launchLens(shareUri)
                             }
                         }
                 ) {

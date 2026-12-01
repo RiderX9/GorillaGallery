@@ -195,7 +195,7 @@ fun <T> GlassSegmentedControl(
                     Box(
                         Modifier
                             .clip(optionShape)
-                            .pressScale(interaction, pressedScale = 0.94f)
+                            .pressScale(scale = 0.94f)
                             .clickable(interaction, indication = null) {
                                 if (!isSel) haptic()
                                 onSelect(value)

@@ -197,6 +197,8 @@
     <string name="exif_dimensions">尺寸</string>
     <string name="exif_megapixels">像素</string>
     <string name="exif_filesize">文件大小</string>
+    <string name="exif_directory">目录</string>
+    <string name="exif_directory_copied">已复制目录路径</string>
     <string name="exif_camera_optics">相机与镜头</string>
     <string name="exif_aperture">光圈</string>
     <string name="exif_shutter">快门速度</string>

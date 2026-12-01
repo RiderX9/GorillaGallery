@@ -32,6 +32,10 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material3.DropdownMenu
@@ -250,38 +254,58 @@ fun AlbumHeader(
                         DropdownMenu(
                             expanded = isMenuOpen,
                             onDismissRequest = { isMenuOpen = false },
-                            modifier = Modifier.background(appColors.bgSurface)
+                            offset = androidx.compose.ui.unit.DpOffset(0.dp, 8.dp),
+                            shape = RoundedCornerShape(22.dp),
+                            containerColor = appColors.bgSurface.copy(alpha = 0.94f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, appColors.borderGlass),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.widthIn(min = 190.dp),
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_select_all), color = appColors.textPrimary) },
-                                onClick = { 
-                                    isMenuOpen = false
-                                    onSelectAll?.invoke()
-                                }
-                            )
-                            if (onRenameAlbum != null) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_rename), color = appColors.textPrimary) },
-                                    onClick = { 
+                            Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                                AlbumMenuRow(
+                                    icon = Icons.Rounded.DoneAll,
+                                    label = stringResource(R.string.action_select_all),
+                                    tint = accentColor,
+                                    textColor = appColors.textPrimary,
+                                    onClick = {
                                         isMenuOpen = false
-                                        showRenameDialog = true
+                                        onSelectAll?.invoke()
+                                    }
+                                )
+                                if (onRenameAlbum != null) {
+                                    AlbumMenuRow(
+                                        icon = Icons.Rounded.Edit,
+                                        label = stringResource(R.string.action_rename),
+                                        tint = appColors.textPrimary.copy(alpha = 0.85f),
+                                        textColor = appColors.textPrimary,
+                                        onClick = {
+                                            isMenuOpen = false
+                                            showRenameDialog = true
+                                        }
+                                    )
+                                }
+                                AlbumMenuRow(
+                                    icon = Icons.Rounded.Share,
+                                    label = stringResource(R.string.header_share_album),
+                                    tint = appColors.textPrimary.copy(alpha = 0.85f),
+                                    textColor = appColors.textPrimary,
+                                    onClick = {
+                                        isMenuOpen = false
+                                        onShareAlbum?.invoke()
+                                    }
+                                )
+                                AlbumMenuRow(
+                                    icon = Icons.Rounded.FolderZip,
+                                    label = stringResource(R.string.header_export_zip),
+                                    tint = appColors.textPrimary.copy(alpha = 0.85f),
+                                    textColor = appColors.textPrimary,
+                                    onClick = {
+                                        isMenuOpen = false
+                                        onExportAlbum?.invoke()
                                     }
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.header_share_album), color = appColors.textPrimary) },
-                                onClick = { 
-                                    isMenuOpen = false
-                                    onShareAlbum?.invoke()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.header_export_zip), color = appColors.textPrimary) },
-                                onClick = { 
-                                    isMenuOpen = false
-                                    onExportAlbum?.invoke()
-                                }
-                            )
                         }
                     }
                 }
@@ -387,5 +411,52 @@ fun AlbumHeader(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AlbumMenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    textColor: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(scale = 0.95f)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(tint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }

@@ -168,7 +168,11 @@ class ThumbnailRepository(private val context: Context) {
             // Generate thumbnail
             val bitmap = withContext(Dispatchers.IO) {
                 val mimeType = runCatching { resolver.getType(uri) }.getOrNull()
-                val isSvg = mimeType == "image/svg+xml" || path?.endsWith(".svg", ignoreCase = true) == true || uri.toString().endsWith(".svg", ignoreCase = true)
+                val isSvg = mimeType == "image/svg+xml" ||
+                    path?.endsWith(".svg", ignoreCase = true) == true ||
+                    path?.endsWith(".svg+xml", ignoreCase = true) == true ||
+                    uri.toString().endsWith(".svg", ignoreCase = true) ||
+                    uri.toString().endsWith(".svg+xml", ignoreCase = true)
                 if (isSvg) {
                     decodeSvgThumbnail(uri, path ?: "", if (highQuality) sizePx * 2 else sizePx, mediaId)
                 } else if (highQuality) {
@@ -552,6 +556,7 @@ class ThumbnailRepository(private val context: Context) {
 
                 val bmp = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888)
                 val canvas = android.graphics.Canvas(bmp)
+                canvas.drawColor(android.graphics.Color.WHITE)
                 svg.renderToCanvas(canvas)
                 bmp
             }

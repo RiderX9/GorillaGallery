@@ -197,6 +197,8 @@
     <string name="exif_dimensions">Mga Dimensyon</string>
     <string name="exif_megapixels">Megapixels</string>
     <string name="exif_filesize">Laki ng File</string>
+    <string name="exif_directory">Direktoryo</string>
+    <string name="exif_directory_copied">Nakopya ang path ng direktoryo</string>
     <string name="exif_camera_optics">Camera at Optics</string>
     <string name="exif_aperture">Aperture</string>
     <string name="exif_shutter">Shutter Speed</string>

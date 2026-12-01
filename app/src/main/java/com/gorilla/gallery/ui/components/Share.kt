@@ -14,9 +14,11 @@ fun shareItems(context: Context, items: List<MediaItem>) {
     if (items.isEmpty()) return
     val uris = ArrayList<Uri>()
     items.forEach { item ->
-        val uri = if (item.isSecured) {
+        val uri = if (item.uri.scheme == "file" || item.isSecured) {
             runCatching {
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(item.uri.path!!))
+                item.uri.path?.let { path ->
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(path))
+                }
             }.getOrNull()
         } else item.uri
         if (uri != null) uris.add(uri)

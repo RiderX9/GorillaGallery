@@ -93,7 +93,7 @@ fun SelectionActionBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .pressScale(interaction)
+                        .pressScale(scale = 0.94f)
                         .clickable(interactionSource = interaction, indication = null) { onSelectAll() }
                         .padding(top = 2.dp)
                 )
@@ -127,7 +127,7 @@ private fun ActionIcon(
         contentDescription = label,
         tint = actualTint,
         modifier = Modifier
-            .pressScale(interaction)
+            .pressScale(scale = 0.92f)
             .clickable(interaction, indication = null) { haptic(); onClick() }
             .size(26.dp),
     )
@@ -183,7 +183,7 @@ fun InternalSelectionActionBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .pressScale(interaction)
+                        .pressScale(scale = 0.94f)
                         .clickable(interactionSource = interaction, indication = null) { onSelectAll() }
                         .padding(top = 2.dp)
                 )

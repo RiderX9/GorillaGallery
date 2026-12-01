@@ -197,6 +197,8 @@
     <string name="exif_dimensions">आयाम</string>
     <string name="exif_megapixels">मेगापिक्सल</string>
     <string name="exif_filesize">फ़ाइल का आकार</string>
+    <string name="exif_directory">फ़ोल्डर</string>
+    <string name="exif_directory_copied">फ़ोल्डर पथ कॉपी किया गया</string>
     <string name="exif_camera_optics">कैमरा और ऑप्टिक्स</string>
     <string name="exif_aperture">अपर्चर</string>
     <string name="exif_shutter">शटर स्पीड</string>

@@ -197,6 +197,8 @@
     <string name="exif_dimensions">Boyutlar</string>
     <string name="exif_megapixels">Megapiksel</string>
     <string name="exif_filesize">Dosya Boyutu</string>
+    <string name="exif_directory">Dizin</string>
+    <string name="exif_directory_copied">Dizin yolu kopyalandı</string>
     <string name="exif_camera_optics">Kamera ve Optik</string>
     <string name="exif_aperture">Diyafram</string>
     <string name="exif_shutter">Enstantane Hızı</string>

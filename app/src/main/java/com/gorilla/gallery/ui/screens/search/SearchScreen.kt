@@ -224,7 +224,7 @@ private fun SearchBar(
 private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
     return this
-        .pressScale(interaction, pressedScale = 0.88f)
+        .pressScale(scale = 0.88f)
         .clickable(
             interactionSource = interaction,
             indication = null,

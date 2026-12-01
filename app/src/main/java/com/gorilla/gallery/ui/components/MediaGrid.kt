@@ -107,6 +107,37 @@ fun MediaGrid(
     val mediaIndexById = remember(mediaItems) {
         mediaItems.mapIndexed { index, item -> item.id to index }.toMap()
     }
+    val hasHeaderContent = headerContent != null
+    val gridIndexByMediaId = remember(sections, hasHeaderContent) {
+        buildMap {
+            var lazyIndex = if (hasHeaderContent) 1 else 0
+            sections.forEach { section ->
+                if (section.label.isNotEmpty()) lazyIndex += 1
+                section.items.forEach { item ->
+                    put(item.id, lazyIndex)
+                    lazyIndex += 1
+                }
+            }
+        }
+    }
+    val lastSyncedViewerItemId = remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    androidx.compose.runtime.LaunchedEffect(viewerOpen, focusedItem?.id, gridIndexByMediaId) {
+        if (!viewerOpen) {
+            lastSyncedViewerItemId.value = null
+            return@LaunchedEffect
+        }
+        val item = focusedItem ?: return@LaunchedEffect
+        val previousItemId = lastSyncedViewerItemId.value
+        lastSyncedViewerItemId.value = item.id
+        if (previousItemId == null) return@LaunchedEffect
+        val index = gridIndexByMediaId[item.id] ?: return@LaunchedEffect
+        val firstVisible = state.firstVisibleItemIndex
+        val visibleCount = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+        val lastVisible = firstVisible + visibleCount
+        if (index !in firstVisible..lastVisible) {
+            state.scrollToItem(index.coerceAtLeast(0))
+        }
+    }
     
     val thumbnailSizePx = remember(minColumns, density, configuration.screenWidthDp, highQualityThumbnails) {
         with(density) {

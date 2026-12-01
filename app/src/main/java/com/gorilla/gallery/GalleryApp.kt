@@ -62,7 +62,7 @@ class AppContainer(app: GalleryApp) {
     val imageLoader: ImageLoader = ImageLoader.Builder(context)
         .components {
             add(VideoFrameDecoder.Factory())
-            add(coil.decode.SvgDecoder.Factory())
+            add(WhiteBgSvgDecoderFactory())
         }
         .fetcherDispatcher(imageDecodeDispatcher)
         .decoderDispatcher(imageDecodeDispatcher)
@@ -89,4 +89,40 @@ class AppContainer(app: GalleryApp) {
     val photoEditorRepository = PhotoEditorRepository(context)
     val videoEditorRepository = VideoEditorRepository(context)
     val thumbnailRepository = ThumbnailRepository(context)
+}
+
+/**
+ * Wraps Coil's [coil.decode.SvgDecoder.Factory] so decoded SVGs are composited onto a solid white
+ * canvas, matching [ThumbnailRepository] thumbnails in the full-screen viewer.
+ */
+private class WhiteBgSvgDecoderFactory : coil.decode.Decoder.Factory {
+    private val delegate = coil.decode.SvgDecoder.Factory()
+
+    override fun create(
+        result: coil.fetch.SourceResult,
+        options: coil.request.Options,
+        imageLoader: ImageLoader,
+    ): coil.decode.Decoder? {
+        val inner = delegate.create(result, options, imageLoader) ?: return null
+        return coil.decode.Decoder {
+            val decoded = inner.decode() ?: return@Decoder null
+            val bmpDrawable = decoded.drawable as? android.graphics.drawable.BitmapDrawable
+                ?: return@Decoder decoded
+            val src = bmpDrawable.bitmap
+            if (src.width <= 0 || src.height <= 0) return@Decoder decoded
+            val out = android.graphics.Bitmap.createBitmap(
+                src.width,
+                src.height,
+                android.graphics.Bitmap.Config.ARGB_8888,
+            )
+            val canvas = android.graphics.Canvas(out)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            canvas.drawBitmap(src, 0f, 0f, null)
+            src.recycle()
+            coil.decode.DecodeResult(
+                drawable = android.graphics.drawable.BitmapDrawable(options.context.resources, out),
+                isSampled = decoded.isSampled,
+            )
+        }
+    }
 }

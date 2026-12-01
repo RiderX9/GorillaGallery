@@ -197,6 +197,8 @@
     <string name="exif_dimensions">الأبعاد</string>
     <string name="exif_megapixels">ميجابكسل</string>
     <string name="exif_filesize">حجم الملف</string>
+    <string name="exif_directory">المجلد</string>
+    <string name="exif_directory_copied">تم نسخ مسار المجلد</string>
     <string name="exif_camera_optics">الكاميرا والعدسات</string>
     <string name="exif_aperture">فتحة العدسة</string>
     <string name="exif_shutter">سرعة الغالق</string>

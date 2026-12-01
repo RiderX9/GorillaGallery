@@ -197,6 +197,8 @@
     <string name="exif_dimensions">解像度</string>
     <string name="exif_megapixels">画素数</string>
     <string name="exif_filesize">ファイルサイズ</string>
+    <string name="exif_directory">ディレクトリ</string>
+    <string name="exif_directory_copied">ディレクトリパスをコピーしました</string>
     <string name="exif_camera_optics">カメラ＆レンズ情報</string>
     <string name="exif_aperture">絞り値</string>
     <string name="exif_shutter">シャッター速度</string>

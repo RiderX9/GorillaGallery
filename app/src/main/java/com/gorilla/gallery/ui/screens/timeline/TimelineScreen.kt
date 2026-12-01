@@ -124,18 +124,6 @@ fun TimelineScreen(
         }
     }
 
-    val gridIndexByMediaId = remember(sections) {
-        buildMap {
-            var lazyIndex = 1 // top title item
-            sections.forEach { section ->
-                if (section.label.isNotEmpty()) lazyIndex += 1
-                section.items.forEach { item ->
-                    put(item.id, lazyIndex)
-                    lazyIndex += 1
-                }
-            }
-        }
-    }
     var isSelecting by remember { mutableStateOf(false) }
     val skipConfirm = com.gorilla.gallery.ui.theme.LocalAppSettings.current.skipConfirmationsAndToasts
     var showDeleteConfirm by remember { mutableStateOf<List<com.gorilla.gallery.data.model.MediaItem>?>(null) }
@@ -186,28 +174,6 @@ fun TimelineScreen(
     // nav). The Photos pill sets forceShowBottomNav, which short-circuits the position check so the
     // bottom nav appears instantly even mid-fling — no waiting for scroll momentum to settle. It
     val focusedItem by app.focusedItem.collectAsStateWithLifecycle()
-    var lastSyncedViewerItemId by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(viewerOpen, focusedItem, gridIndexByMediaId) {
-        if (!viewerOpen) {
-            lastSyncedViewerItemId = null
-            return@LaunchedEffect
-        }
-        val item = focusedItem ?: return@LaunchedEffect
-        val previousItemId = lastSyncedViewerItemId
-        lastSyncedViewerItemId = item.id
-        if (previousItemId == null) return@LaunchedEffect
-        val index = gridIndexByMediaId[item.id] ?: return@LaunchedEffect
-        
-        // Use the new index to check visibility instead of relying on stale layoutInfo keys
-        val firstVisible = gridState.firstVisibleItemIndex
-        val visibleCount = gridState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
-        val lastVisible = firstVisible + visibleCount
-        val isVisible = index in firstVisible..lastVisible
-        
-        if (!isVisible) {
-            gridState.scrollToItem(index.coerceAtLeast(0))
-        }
-    }
     val resetToTop by app.resetToTop.collectAsStateWithLifecycle()
     LaunchedEffect(resetToTop) {
         if (resetToTop) {
@@ -295,7 +261,7 @@ fun TimelineScreen(
                 val density = LocalDensity.current
                 val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val headerHeightDp: androidx.compose.ui.unit.Dp = if (headerHeight > 0) with(density) { headerHeight.toDp() } else (statusBarTopDp + 68.dp)
-                
+
                 Box(Modifier.layerBackdrop(gridBackdrop).fillMaxSize().background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
                     com.gorilla.gallery.ui.components.SortTransition(
                         sortState = Triple(sortMode, sortAscending, sections),
@@ -303,10 +269,10 @@ fun TimelineScreen(
                     ) { state ->
                         val gridPadding = PaddingValues(
                             top = headerHeightDp,
-                            bottom = contentPadding.calculateBottomPadding() + 60.dp
+                            bottom = contentPadding.calculateBottomPadding()
                         )
 
-                            MediaGrid(
+                        MediaGrid(
                             sections = state.third,
                             columns = settings.gridColumns,
                             selectionMode = selectionMode,

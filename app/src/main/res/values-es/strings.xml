@@ -197,6 +197,8 @@
     <string name="exif_dimensions">Dimensiones</string>
     <string name="exif_megapixels">Megapíxeles</string>
     <string name="exif_filesize">Tamaño del archivo</string>
+    <string name="exif_directory">Directorio</string>
+    <string name="exif_directory_copied">Ruta del directorio copiada</string>
     <string name="exif_camera_optics">Cámara y óptica</string>
     <string name="exif_aperture">Apertura</string>
     <string name="exif_shutter">Velocidad de obturación</string>

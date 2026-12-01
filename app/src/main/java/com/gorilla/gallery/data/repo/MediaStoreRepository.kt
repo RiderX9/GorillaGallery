@@ -239,12 +239,28 @@ class MediaStoreRepository(
                 // Heuristic to fix corrupt MediaStore durations (e.g. 1-frame MP4s incorrectly tagged as 13 hours)
                 // A video under 1MB claiming to be over 1 minute is mathematically impossible with standard codecs.
                 val durationMs = if (isVideo && sizeBytes < 1_000_000 && rawDuration > 60_000) 0L else rawDuration
+                val itemUri = ContentUris.withAppendedId(collectionUri, id)
+                val absPath = c.getString(dataC) ?: ""
+                val displayNameStr = c.getString(nameC) ?: "Unknown"
+                val mimeStr = c.getString(mimeC) ?: if (isVideo) "video/*" else "image/*"
+                val isSvgRow = displayNameStr.endsWith(".svg", ignoreCase = true) || mimeStr.equals("image/svg+xml", ignoreCase = true)
+                if (collectionUri == MEDIA_COLLECTION || isSvgRow) {
+                    val fileExistsOnDisk = if (absPath.isNotBlank() && java.io.File(absPath).parentFile?.exists() == true) {
+                        java.io.File(absPath).exists()
+                    } else {
+                        true
+                    }
+                    val readable = fileExistsOnDisk && runCatching {
+                        resolver.openFileDescriptor(itemUri, "r")?.use { true } ?: false
+                    }.getOrDefault(false)
+                    if (!readable) continue
+                }
                 out += MediaItem(
                     id = id,
-                    uri = ContentUris.withAppendedId(collectionUri, id),
+                    uri = itemUri,
                     type = type,
-                    displayName = c.getString(nameC) ?: "Unknown",
-                    mimeType = c.getString(mimeC) ?: if (isVideo) "video/*" else "image/*",
+                    displayName = displayNameStr,
+                    mimeType = mimeStr,
                     dateTakenMs = dateTaken,
                     dateAddedSec = dateAdded,
                     dateModifiedSec = c.getLong(modC),
@@ -255,7 +271,7 @@ class MediaStoreRepository(
                     bucketId = c.getLong(bucketIdC),
                     bucketName = c.getString(bucketNameC) ?: "Unknown",
                     relativePath = c.getString(relC) ?: "",
-                    absolutePath = c.getString(dataC) ?: "",
+                    absolutePath = absPath,
                     orientation = c.getInt(orientC),
                 )
             }
@@ -277,6 +293,7 @@ class MediaStoreRepository(
         listOf(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            MEDIA_COLLECTION,
         ).forEach { resolver.registerContentObserver(it, true, observer) }
 
         scope.launch {
@@ -601,7 +618,9 @@ class MediaStoreRepository(
             FileColumns.RELATIVE_PATH, FileColumns.ORIENTATION,
             FileColumns.DURATION, FileColumns.MEDIA_TYPE, android.provider.MediaStore.MediaColumns.DATA,
         )
-        private const val MEDIA_SELECTION = "(${FileColumns.MEDIA_TYPE} IN (?, ?) OR ${FileColumns.MIME_TYPE} = 'image/svg+xml' OR ${FileColumns.DISPLAY_NAME} LIKE '%.svg')"
+        private const val MEDIA_SELECTION =
+            "((${FileColumns.MEDIA_TYPE} IN (?, ?) OR ${FileColumns.MIME_TYPE} = 'image/svg+xml' OR ${FileColumns.DISPLAY_NAME} LIKE '%.svg') " +
+                "AND ${FileColumns.IS_TRASHED} = 0 AND ${FileColumns.IS_PENDING} = 0 AND ${FileColumns.SIZE} > 0)"
         private val MEDIA_ARGS = arrayOf(
             FileColumns.MEDIA_TYPE_IMAGE.toString(),
             FileColumns.MEDIA_TYPE_VIDEO.toString(),

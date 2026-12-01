@@ -197,6 +197,8 @@
     <string name="exif_dimensions">Размеры</string>
     <string name="exif_megapixels">Мегапиксели</string>
     <string name="exif_filesize">Размер файла</string>
+    <string name="exif_directory">Каталог</string>
+    <string name="exif_directory_copied">Путь к каталогу скопирован</string>
     <string name="exif_camera_optics">Камера и оптика</string>
     <string name="exif_aperture">Диафрагма</string>
     <string name="exif_shutter">Выдержка</string>

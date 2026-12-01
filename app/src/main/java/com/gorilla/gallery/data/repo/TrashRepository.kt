@@ -76,23 +76,32 @@ class TrashRepository(
             val id = UUID.randomUUID().toString()
             val ext = MediaIo.extOf(item.mimeType, if (item.isVideo) "mp4" else "jpg")
             val file = File(dir, "$id.$ext")
-            MediaIo.copyUriToFile(context.contentResolver, item.uri, file)
-            dao.insert(
-                TrashEntity(
-                    id = id,
-                    internalPath = file.absolutePath,
-                    displayName = item.displayName,
-                    mimeType = item.mimeType,
-                    type = item.type.name,
-                    originalRelativePath = item.relativePath,
-                    dateTakenMs = item.dateTakenMs,
-                    sizeBytes = item.sizeBytes,
-                    width = item.width,
-                    height = item.height,
-                    durationMs = item.durationMs,
-                    deletedAtMs = System.currentTimeMillis(),
-                ),
-            )
+            val copied = try {
+                MediaIo.copyUriToFile(context.contentResolver, item.uri, file)
+                true
+            } catch (e: Exception) {
+                e.printStackTrace()
+                file.delete()
+                false
+            }
+            if (copied) {
+                dao.insert(
+                    TrashEntity(
+                        id = id,
+                        internalPath = file.absolutePath,
+                        displayName = item.displayName,
+                        mimeType = item.mimeType,
+                        type = item.type.name,
+                        originalRelativePath = item.relativePath,
+                        dateTakenMs = item.dateTakenMs,
+                        sizeBytes = item.sizeBytes,
+                        width = item.width,
+                        height = item.height,
+                        durationMs = item.durationMs,
+                        deletedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
             try {
                 java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName).delete()
                 context.contentResolver.delete(item.uri, null, null)

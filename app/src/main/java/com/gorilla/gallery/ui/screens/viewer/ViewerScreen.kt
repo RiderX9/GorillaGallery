@@ -802,6 +802,7 @@ fun ViewerScreen(
                         }
                     },
                     onEdit = { triggerEdit(current) },
+                    onShare = { shareItems(context, listOf(current)) },
                     onInfo = { showInfo = true },
                 )
             } else {
@@ -1618,6 +1619,7 @@ private fun InternalFolderBottomBar(
     onRestore: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
+    onShare: () -> Unit,
     onInfo: () -> Unit,
 ) {
     val iconTint = viewerChromeContentColor()
@@ -1636,13 +1638,16 @@ private fun InternalFolderBottomBar(
                 ViewerActionIcon(onClick = onRestore) {
                     Icon(Icons.Rounded.RestoreFromTrash, contentDescription = restoreLabel, tint = iconTint)
                 }
-                ViewerActionIcon(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = iconTint)
-                }
                 if (isImage) {
                     ViewerActionIcon(onClick = onEdit) {
                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = iconTint)
                     }
+                }
+                ViewerActionIcon(onClick = onShare) {
+                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = iconTint)
+                }
+                ViewerActionIcon(onClick = onDelete) {
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = iconTint)
                 }
                 ViewerActionIcon(onClick = onInfo) {
                     Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = iconTint)

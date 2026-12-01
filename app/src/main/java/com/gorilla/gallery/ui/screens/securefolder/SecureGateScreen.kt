@@ -121,7 +121,7 @@ private fun GlassButton(text: String, icon: Boolean, onClick: () -> Unit) {
 private fun Modifier.androidxClickable(onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
     return this
-        .pressScale(interaction, pressedScale = 0.94f)
+        .pressScale(scale = 0.94f)
         .clickable(
             interactionSource = interaction,
             indication = null,

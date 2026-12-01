@@ -197,6 +197,8 @@
     <string name="exif_dimensions">ابعاد</string>
     <string name="exif_megapixels">مگاپیکسل</string>
     <string name="exif_filesize">حجم فایل</string>
+    <string name="exif_directory">پوشه</string>
+    <string name="exif_directory_copied">مسیر پوشه کپی شد</string>
     <string name="exif_camera_optics">دوربین و لنز</string>
     <string name="exif_aperture">دیافراگم</string>
     <string name="exif_shutter">سرعت شاتر</string>

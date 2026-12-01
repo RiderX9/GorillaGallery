@@ -197,6 +197,8 @@
     <string name="exif_dimensions">Dimensiuni</string>
     <string name="exif_megapixels">Megapixeli</string>
     <string name="exif_filesize">Dimensiune fișier</string>
+    <string name="exif_directory">Director</string>
+    <string name="exif_directory_copied">Calea directorului a fost copiată</string>
     <string name="exif_camera_optics">Cameră și optică</string>
     <string name="exif_aperture">Diafragmă</string>
     <string name="exif_shutter">Timp de expunere</string>

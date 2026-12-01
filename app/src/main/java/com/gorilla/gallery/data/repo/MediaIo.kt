@@ -104,6 +104,7 @@ object MediaIo {
     fun extOf(mimeType: String, fallback: String = "jpg"): String =
         when (mimeType.substringAfterLast('/').lowercase()) {
             "jpeg" -> "jpg"
+            "svg+xml" -> "svg"
             "" -> fallback
             else -> mimeType.substringAfterLast('/').lowercase()
         }

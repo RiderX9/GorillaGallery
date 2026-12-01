@@ -254,7 +254,8 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                         _pendingConsent.tryEmit(ConsentRequest.Trash(prep.sender, prep.mediaIds, prep.trashIds))
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        onResult?.invoke(false)
+                        val handled = cleanupMissingOrFileUris(items)
+                        onResult?.invoke(handled)
                     }
                 }
             } else {
@@ -269,10 +270,34 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                         _pendingConsent.tryEmit(ConsentRequest.Trash(prep.sender, prep.mediaIds, prep.trashIds))
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        onResult?.invoke(false)
+                        val handled = cleanupMissingOrFileUris(items)
+                        onResult?.invoke(handled)
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun cleanupMissingOrFileUris(items: List<MediaItem>): Boolean = withContext(Dispatchers.IO) {
+        val droppedIds = ArrayList<Long>()
+        for (item in items) {
+            val isMissing = runCatching {
+                container.context.contentResolver.openFileDescriptor(item.uri, "r")?.use { false } ?: true
+            }.getOrDefault(true)
+            val isFilesUri = item.uri.toString().contains("/file/")
+            if (isMissing || isFilesUri) {
+                runCatching { container.context.contentResolver.delete(item.uri, null, null) }
+                if (item.absolutePath.isNotBlank()) {
+                    runCatching { File(item.absolutePath).delete() }
+                }
+                droppedIds += item.id
+            }
+        }
+        if (droppedIds.isNotEmpty()) {
+            mediaRepo.dropCached(droppedIds)
+            true
+        } else {
+            false
         }
     }
 
@@ -286,15 +311,20 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 secureRepo.directMoveIn(items)
                 if (!skipToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_moved_to_secure))
             } else {
-                val prep = secureRepo.prepareMoveIn(items)
-                _pendingConsent.tryEmit(
-                    ConsentRequest.SecureIn(
-                        sender = prep.sender,
-                        mediaIds = prep.mediaIds,
-                        secureIds = prep.secureIds,
-                        originalUris = prep.originalUris,
+                try {
+                    val prep = secureRepo.prepareMoveIn(items)
+                    _pendingConsent.tryEmit(
+                        ConsentRequest.SecureIn(
+                            sender = prep.sender,
+                            mediaIds = prep.mediaIds,
+                            secureIds = prep.secureIds,
+                            originalUris = prep.originalUris,
+                        )
                     )
-                )
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    cleanupMissingOrFileUris(items)
+                }
             }
         }
     }
@@ -538,12 +568,82 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** Copy the media [Uri] to the system clipboard. */
+    /** Copy the media [Uri] to the system clipboard (rasterizing SVGs to PNG and wrapping file:// URIs via FileProvider). */
     fun copyToClipboard(item: MediaItem) {
-        val clipboard = container.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clip = ClipData.newUri(container.context.contentResolver, item.displayName, item.uri)
-        clipboard?.setPrimaryClip(clip)
-        showSnackbar.tryEmit(container.context.getString(R.string.toast_copied_clipboard))
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = container.context
+            val clipUri: Uri? = runCatching {
+                when {
+                    item.isSvg -> {
+                        val stream = runCatching { context.contentResolver.openInputStream(item.uri) }.getOrNull()
+                            ?: item.absolutePath.takeIf { it.isNotEmpty() && File(it).exists() }?.let { File(it).inputStream() }
+                        stream?.use { s ->
+                            val svg = com.caverock.androidsvg.SVG.getFromInputStream(s)
+                            val docW = svg.documentWidth
+                            val docH = svg.documentHeight
+                            val vb = svg.documentViewBox
+                            val srcW = if (docW > 0) docW else vb?.width() ?: 1024f
+                            val srcH = if (docH > 0) docH else vb?.height() ?: 1024f
+                            val maxDim = maxOf(srcW, srcH).coerceAtLeast(1f)
+                            val targetMax = maxDim.coerceIn(512f, 2048f)
+                            val scale = targetMax / maxDim
+                            val dstW = (srcW * scale).toInt().coerceAtLeast(1)
+                            val dstH = (srcH * scale).toInt().coerceAtLeast(1)
+
+                            if (vb == null && docW > 0 && docH > 0) {
+                                svg.setDocumentViewBox(0f, 0f, docW, docH)
+                            }
+                            svg.setDocumentWidth("100%")
+                            svg.setDocumentHeight("100%")
+
+                            val bmp = android.graphics.Bitmap.createBitmap(
+                                dstW,
+                                dstH,
+                                android.graphics.Bitmap.Config.ARGB_8888,
+                            )
+                            val canvas = android.graphics.Canvas(bmp)
+                            canvas.drawColor(android.graphics.Color.WHITE)
+                            svg.renderToCanvas(canvas)
+
+                            val clipDir = File(context.cacheDir, "clipboard").apply { mkdirs() }
+                            val pngFile = File(clipDir, "copy_${item.id}_${item.dateModifiedSec}.png")
+                            pngFile.outputStream().use { out ->
+                                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                            }
+                            bmp.recycle()
+                            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pngFile)
+                        }
+                    }
+                    item.uri.scheme == "file" -> {
+                        val srcFile = item.uri.path?.let(::File)
+                        if (srcFile != null && srcFile.exists()) {
+                            runCatching {
+                                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", srcFile)
+                            }.getOrElse {
+                                val clipDir = File(context.cacheDir, "clipboard").apply { mkdirs() }
+                                val copyFile = File(clipDir, srcFile.name)
+                                srcFile.inputStream().use { input ->
+                                    copyFile.outputStream().use { output -> input.copyTo(output) }
+                                }
+                                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copyFile)
+                            }
+                        } else null
+                    }
+                    else -> item.uri
+                }
+            }.getOrNull()
+
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                if (clipUri != null) {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val clip = ClipData.newUri(context.contentResolver, item.displayName, clipUri)
+                    clipboard?.setPrimaryClip(clip)
+                    showSnackbar.tryEmit(context.getString(R.string.toast_copied_clipboard))
+                } else {
+                    showSnackbar.tryEmit("Failed to copy")
+                }
+            }
+        }
     }
 
     /** Hand the image to Android's native wallpaper picker. */
