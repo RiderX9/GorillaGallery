@@ -16,7 +16,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import com.gorilla.gallery.ui.theme.clearFocusOnOutsideTap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +58,11 @@ fun SettingsScreen(
     
     val context = LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    com.gorilla.gallery.ui.theme.ClearFocusOnImeCloseEffect(focusManager)
+    var rootCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var searchBarBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var headerHeight by remember { mutableIntStateOf(0) }
     val headerHeightDp = with(density) { headerHeight.toDp() }
 
@@ -79,7 +87,18 @@ fun SettingsScreen(
     val hqThumbnailsTitle = stringResource(R.string.setting_hq_thumbnails)
     val hqThumbnailsDesc = stringResource(R.string.setting_hq_thumbnails_desc)
 
-    Box(Modifier.fillMaxSize().background(LocalAppColors.current.bgBase)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(LocalAppColors.current.bgBase)
+            .onGloballyPositioned { rootCoords = it }
+            .clearFocusOnOutsideTap(
+                searchBarBounds = { searchBarBounds },
+                rootCoords = { rootCoords },
+                focusManager = focusManager,
+                keyboardController = keyboardController,
+            )
+    ) {
         LazyColumn(
             contentPadding = PaddingValues(top = headerHeightDp, bottom = contentPadding.calculateBottomPadding() + 32.dp),
             modifier = Modifier.fillMaxSize(),
@@ -277,6 +296,7 @@ fun SettingsScreen(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onGloballyPositioned { searchBarBounds = it.boundsInWindow() }
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp, top = 8.dp)
                     .border(1.dp, LocalAppColors.current.borderGlass, RoundedCornerShape(24.dp)),

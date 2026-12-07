@@ -432,6 +432,13 @@
     <string name="sort_name_az">نام (الف-ی)</string>
     <string name="sort_name_za">نام (ی-الف)</string>
     <string name="sort_file_size">حجم فایل</string>
+    <string name="sort_default">پیش‌فرض</string>
+    <string name="sort_item_count">تعداد موارد</string>
+    <string name="action_new">جدید</string>
+    <string name="action_pin">سنجاق</string>
+    <string name="action_unpin">برداشتن سنجاق</string>
+    <string name="toast_pin_limit">حداکثر ۴ آلبوم را می‌توانید سنجاق کنید</string>
+    <string name="toast_added_to_favorites">به علاقه‌مندی‌ها اضافه شد</string>
     <string name="action_select_all">انتخاب همه</string>
     <string name="action_deselect_all">لغو انتخاب همه</string>
     <string name="selection_count">%1$d مورد انتخاب شد</string>

@@ -28,6 +28,9 @@ import androidx.compose.material.icons.rounded.Camera
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.gorilla.gallery.ui.theme.clearFocusOnOutsideTap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,12 +96,25 @@ fun SearchScreen(
     val focusedItem by app.focusedItem.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    com.gorilla.gallery.ui.theme.ClearFocusOnImeCloseEffect(focusManager)
+    var rootCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var searchBarBounds by remember { mutableStateOf<Rect?>(null) }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
     var headerHeight by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val headerHeightDp = with(density) { headerHeight.toDp() }
     
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootCoords = it }
+            .clearFocusOnOutsideTap(
+                searchBarBounds = { searchBarBounds },
+                rootCoords = { rootCoords },
+                focusManager = focusManager,
+                keyboardController = keyboardController,
+            )
+    ) {
         Box(Modifier.fillMaxSize()) {
                 when {
                 query.isBlank() ->                 SearchCategories(
@@ -162,7 +178,10 @@ fun SearchScreen(
                     focusManager.clearFocus(force = true)
                     keyboardController?.hide()
                 },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).padding(bottom = 8.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(bottom = 8.dp)
+                    .onGloballyPositioned { searchBarBounds = it.boundsInWindow() },
             )
         }
     }

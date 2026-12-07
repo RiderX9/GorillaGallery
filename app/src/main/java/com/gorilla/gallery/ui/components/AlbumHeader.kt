@@ -107,7 +107,8 @@ fun AlbumHeader(
                     .let { if (onBack != null) it.pressScale(0.96f) else it }
                     .height(42.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(21.dp))
-                    .background(appColors.bgSurface.copy(alpha = 0.5f))
+                    .background(appColors.bgSurface.copy(alpha = 0.9f))
+                    .background(appColors.textPrimary.copy(alpha = 0.08f))
                     .border(1.dp, appColors.borderGlass, androidx.compose.foundation.shape.RoundedCornerShape(21.dp))
                     .let { if (onBack != null) it.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { onBack() }) else it }
                     .padding(start = 5.dp, end = 14.dp),

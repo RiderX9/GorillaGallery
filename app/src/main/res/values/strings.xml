@@ -434,6 +434,13 @@
     <string name="sort_name_az">Name (A-Z)</string>
     <string name="sort_name_za">Name (Z-A)</string>
     <string name="sort_file_size">File Size</string>
+    <string name="sort_default">Default</string>
+    <string name="sort_item_count">Item Count</string>
+    <string name="action_new">New</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="toast_pin_limit">You can pin up to 4 albums</string>
+    <string name="toast_added_to_favorites">Added to favorites</string>
     <string name="action_select_all">Select All</string>
     <string name="action_deselect_all">Deselect All</string>
     <string name="selection_count">%1$d Selected</string>

@@ -209,7 +209,32 @@ fun VideoEditorScreen(
     onClose: () -> Unit,
     vm: VideoEditorViewModel = viewModel(factory = VideoEditorViewModel.Factory),
 ) {
-
+    val editorContext = LocalContext.current
+    val restoreLightBars = !com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark
+    DisposableEffect(editorContext, restoreLightBars) {
+        var ctx: android.content.Context = editorContext
+        while (ctx is android.content.ContextWrapper && ctx !is androidx.activity.ComponentActivity) {
+            ctx = ctx.baseContext
+        }
+        val editorAct = ctx as? androidx.activity.ComponentActivity
+        val window = editorAct?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && editorAct != null) {
+            runCatching {
+                editorAct.setPictureInPictureParams(
+                    android.app.PictureInPictureParams.Builder()
+                        .setAutoEnterEnabled(false)
+                        .build()
+                )
+            }
+        }
+        onDispose {
+            controller?.isAppearanceLightStatusBars = restoreLightBars
+            controller?.isAppearanceLightNavigationBars = restoreLightBars
+        }
+    }
     val context = LocalContext.current
     val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val haptic = rememberHaptic()
@@ -422,6 +447,19 @@ fun VideoEditorScreen(
             player.clearVideoSurface()
             player.release()
         }
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, player) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE ||
+                event == androidx.lifecycle.Lifecycle.Event.ON_STOP
+            ) {
+                player.pause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(item.uri, replacementAudioUri, previewAudioStartMs) {
@@ -1943,7 +1981,7 @@ private fun FilterChip(
             }
             Text(
                 text = stringResource(preset.labelRes),
-                color = if (selected) accent else com.gorilla.gallery.ui.theme.DesignTokens.TextSecondary,
+                color = if (selected) accent else if (LocalAppColors.current.isDark) com.gorilla.gallery.ui.theme.DesignTokens.TextSecondary else Color.White.copy(alpha = 0.6f),
                 fontSize = 11.sp,
                 fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
                 letterSpacing = (-0.01).sp,
@@ -2063,6 +2101,7 @@ private fun AudioControlRow(
                 },
                 label = if (muted) stringResource(R.string.audio_muted) else stringResource(R.string.audio_original),
                 selected = muted,
+                useDarkEditorStyle = true,
                 modifier = if (isLandscape) Modifier else Modifier.weight(1f),
                 onClick = onToggleMuted,
             )
@@ -2078,6 +2117,7 @@ private fun AudioControlRow(
                 },
                 label = if (replacementAudioUri != null) stringResource(R.string.audio_replaced) else stringResource(R.string.audio_replace),
                 selected = replacementAudioUri != null,
+                useDarkEditorStyle = true,
                 modifier = if (isLandscape) Modifier else Modifier.weight(1f),
                 onClick = {
                     if (replacementAudioUri != null) {
@@ -2095,7 +2135,7 @@ private fun AudioControlRow(
             Text(
                 stringResource(R.string.audio_portion_label, formatDuration(audioStartMs), formatDuration(audioEndMs)), 
                 style = MaterialTheme.typography.bodySmall, 
-                color = LocalAppColors.current.textSecondary, 
+                color = if (LocalAppColors.current.isDark) LocalAppColors.current.textSecondary else Color.White.copy(alpha = 0.6f), 
                 modifier = Modifier.padding(start = 12.dp)
             )
             androidx.compose.material3.Slider(
@@ -2305,23 +2345,37 @@ private fun FeaturePill(
     selected: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    useDarkEditorStyle: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val accent = LocalDynamicColors.current.accent
     val appColors = LocalAppColors.current
     val primaryText = appColors.textPrimary
     val secondaryText = appColors.textSecondary
-    
+    val useEditorPillStyle = !appColors.isDark || useDarkEditorStyle
+
     val bgColor by androidx.compose.animation.animateColorAsState(
-        if (selected) accent.copy(alpha = 0.20f) else appColors.bgGlass,
+        if (useEditorPillStyle) {
+            if (selected) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f)
+        } else {
+            if (selected) accent.copy(alpha = 0.20f) else appColors.bgGlass
+        },
         label = "pillBgColor"
     )
     val borderColor by androidx.compose.animation.animateColorAsState(
-        if (selected) accent.copy(alpha = 0.42f) else appColors.borderGlass,
+        if (useEditorPillStyle) {
+            if (selected) accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f)
+        } else {
+            if (selected) accent.copy(alpha = 0.42f) else appColors.borderGlass
+        },
         label = "pillBorderColor"
     )
     val contentColor by androidx.compose.animation.animateColorAsState(
-        if (selected) primaryText else secondaryText,
+        if (useEditorPillStyle) {
+            if (selected) accent else Color.White.copy(alpha = 0.6f)
+        } else {
+            if (selected) primaryText else secondaryText
+        },
         label = "pillContentColor"
     )
 

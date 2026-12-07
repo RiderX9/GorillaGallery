@@ -432,6 +432,13 @@
     <string name="sort_name_az">Ad (A-Z)</string>
     <string name="sort_name_za">Ad (Z-A)</string>
     <string name="sort_file_size">Dosya Boyutu</string>
+    <string name="sort_default">Varsayılan</string>
+    <string name="sort_item_count">Öğe Sayısı</string>
+    <string name="action_new">Yeni</string>
+    <string name="action_pin">Sabitle</string>
+    <string name="action_unpin">Sabitlemeyi kaldır</string>
+    <string name="toast_pin_limit">En fazla 4 albüm sabitleyebilirsiniz</string>
+    <string name="toast_added_to_favorites">Favorilere eklendi</string>
     <string name="action_select_all">Tümünü Seç</string>
     <string name="action_deselect_all">Tüm Seçimi Kaldır</string>
     <string name="selection_count">%1$d Seçildi</string>

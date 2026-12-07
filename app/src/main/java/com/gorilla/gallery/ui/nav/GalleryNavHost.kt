@@ -635,7 +635,7 @@ fun GalleryNavHost(
                                 selected = finalFilteredItems.map { it.id }.toSet()
                             }
                         },
-                        onFavorite = { selectedItems.forEach { app.toggleFavorite(it) }; clear() },
+                        onFavorite = { app.favoriteSelection(selectedItems); clear() },
                         onShare = { shareItems(context, selectedItems) },
                         onSecure = { app.moveToSecure(selectedItems); clear() },
                         onDelete = { app.moveToTrash(selectedItems); clear() },

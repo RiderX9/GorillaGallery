@@ -60,6 +60,78 @@ fun SortAndOrderDialog(
     onSortAscendingChange: (Boolean) -> Unit,
     backdrop: com.kyant.backdrop.Backdrop? = null
 ) {
+    val nameLabel = if (sortMode == SortMode.NAME && !sortAscending) {
+        stringResource(R.string.sort_name_za)
+    } else {
+        stringResource(R.string.sort_name_az)
+    }
+    SortAndOrderDialogBase(
+        options = listOf(
+            stringResource(R.string.sort_date_taken) to (sortMode == SortMode.DATE_TAKEN),
+            stringResource(R.string.sort_date_modified) to (sortMode == SortMode.DATE_MODIFIED),
+            nameLabel to (sortMode == SortMode.NAME),
+            stringResource(R.string.sort_file_size) to (sortMode == SortMode.FILE_SIZE),
+        ),
+        sortAscending = sortAscending,
+        onSelectOption = { index ->
+            when (index) {
+                0 -> { onSortModeChange(SortMode.DATE_TAKEN); onSortAscendingChange(false) }
+                1 -> { onSortModeChange(SortMode.DATE_MODIFIED); onSortAscendingChange(false) }
+                2 -> { onSortModeChange(SortMode.NAME); onSortAscendingChange(true) }
+                3 -> { onSortModeChange(SortMode.FILE_SIZE); onSortAscendingChange(false) }
+            }
+        },
+        onSortAscendingChange = onSortAscendingChange,
+        onDismissRequest = onDismissRequest,
+        backdrop = backdrop,
+    )
+}
+
+@Composable
+fun AlbumSortAndOrderDialog(
+    sortMode: com.gorilla.gallery.data.settings.AlbumSortMode,
+    sortAscending: Boolean,
+    onDismissRequest: () -> Unit,
+    onSortModeChange: (com.gorilla.gallery.data.settings.AlbumSortMode) -> Unit,
+    onSortAscendingChange: (Boolean) -> Unit,
+    backdrop: com.kyant.backdrop.Backdrop? = null
+) {
+    val nameLabel = if (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.NAME && !sortAscending) {
+        stringResource(R.string.sort_name_za)
+    } else {
+        stringResource(R.string.sort_name_az)
+    }
+    SortAndOrderDialogBase(
+        options = listOf(
+            stringResource(R.string.sort_default) to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.DEFAULT),
+            stringResource(R.string.sort_date_modified) to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.DATE_MODIFIED),
+            nameLabel to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.NAME),
+            stringResource(R.string.sort_item_count) to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.ITEM_COUNT),
+        ),
+        sortAscending = sortAscending,
+        onSelectOption = { index ->
+            when (index) {
+                0 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.DEFAULT); onSortAscendingChange(false) }
+                1 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.DATE_MODIFIED); onSortAscendingChange(false) }
+                2 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.NAME); onSortAscendingChange(true) }
+                3 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.ITEM_COUNT); onSortAscendingChange(false) }
+            }
+        },
+        onSortAscendingChange = onSortAscendingChange,
+        onDismissRequest = onDismissRequest,
+        backdrop = backdrop,
+    )
+}
+
+@Composable
+private fun SortAndOrderDialogBase(
+    options: List<Pair<String, Boolean>>,
+    sortAscending: Boolean,
+    onSelectOption: (Int) -> Unit,
+    onSortAscendingChange: (Boolean) -> Unit,
+    onDismissRequest: () -> Unit,
+    backdrop: com.kyant.backdrop.Backdrop? = null
+) {
     AnimatedGlassDialog(onDismissRequest = onDismissRequest) { scale ->
         val configuration = LocalConfiguration.current
         val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -76,10 +148,7 @@ fun SortAndOrderDialog(
         
         val handleSelection = { index: Int ->
             when (index) {
-                0 -> { onSortModeChange(SortMode.DATE_TAKEN); onSortAscendingChange(false) }
-                1 -> { onSortModeChange(SortMode.DATE_MODIFIED); onSortAscendingChange(false) }
-                2 -> { onSortModeChange(SortMode.NAME); onSortAscendingChange(true) }
-                3 -> { onSortModeChange(SortMode.FILE_SIZE); onSortAscendingChange(false) }
+                in 0..3 -> onSelectOption(index)
                 4 -> onSortAscendingChange(true)
                 5 -> onSortAscendingChange(false)
             }
@@ -193,20 +262,13 @@ fun SortAndOrderDialog(
                     }
                 }
 
-                val nameLabel = if (sortMode == SortMode.NAME && !sortAscending) {
-                    stringResource(R.string.sort_name_za)
-                } else {
-                    stringResource(R.string.sort_name_az)
-                }
-
                 if (isLandscape) {
                     Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.sort_by_label), color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                            OptionItem(0, stringResource(R.string.sort_date_taken), selected = sortMode == SortMode.DATE_TAKEN)
-                            OptionItem(1, stringResource(R.string.sort_date_modified), selected = sortMode == SortMode.DATE_MODIFIED)
-                            OptionItem(2, nameLabel, selected = sortMode == SortMode.NAME)
-                            OptionItem(3, stringResource(R.string.sort_file_size), selected = sortMode == SortMode.FILE_SIZE)
+                            options.forEachIndexed { idx, (label, selected) ->
+                                OptionItem(idx, label, selected = selected)
+                            }
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -225,10 +287,9 @@ fun SortAndOrderDialog(
                     }
                 } else {
                     Text(stringResource(R.string.sort_by_label), color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                    OptionItem(0, stringResource(R.string.sort_date_taken), selected = sortMode == SortMode.DATE_TAKEN)
-                    OptionItem(1, stringResource(R.string.sort_date_modified), selected = sortMode == SortMode.DATE_MODIFIED)
-                    OptionItem(2, nameLabel, selected = sortMode == SortMode.NAME)
-                    OptionItem(3, stringResource(R.string.sort_file_size), selected = sortMode == SortMode.FILE_SIZE)
+                    options.forEachIndexed { idx, (label, selected) ->
+                        OptionItem(idx, label, selected = selected)
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(stringResource(R.string.sort_order_label), color = DesignTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))

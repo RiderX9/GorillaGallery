@@ -267,12 +267,15 @@ fun ViewerScreen(
         }
     }
 
-    DisposableEffect(uiVisible, context) {
+    val restoreLightBars = !LocalAppColors.current.isDark
+    DisposableEffect(uiVisible, context, restoreLightBars) {
         val window = (context as? ComponentActivity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
         if (window != null && controller != null) {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
             if (uiVisible) {
                 controller.show(WindowInsetsCompat.Type.systemBars())
             } else {
@@ -281,6 +284,8 @@ fun ViewerScreen(
         }
         onDispose {
             controller?.apply {
+                isAppearanceLightStatusBars = restoreLightBars
+                isAppearanceLightNavigationBars = restoreLightBars
                 show(WindowInsetsCompat.Type.systemBars())
             }
         }
@@ -412,8 +417,8 @@ fun ViewerScreen(
             }
     }
 
-    LaunchedEffect(current.isVideo, activity) {
-        if (!current.isVideo && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && activity != null) {
+    LaunchedEffect(current.isVideo, isEditorOpen, activity) {
+        if ((!current.isVideo || isEditorOpen) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && activity != null) {
             try {
                 val params = android.app.PictureInPictureParams.Builder()
                     .setAutoEnterEnabled(false)

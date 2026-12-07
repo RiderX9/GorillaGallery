@@ -432,6 +432,13 @@
     <string name="sort_name_az">Nazwa (A-Z)</string>
     <string name="sort_name_za">Nazwa (Z-A)</string>
     <string name="sort_file_size">Rozmiar pliku</string>
+    <string name="sort_default">Domyślne</string>
+    <string name="sort_item_count">Liczba elementów</string>
+    <string name="action_new">Nowy</string>
+    <string name="action_pin">Przypnij</string>
+    <string name="action_unpin">Odepnij</string>
+    <string name="toast_pin_limit">Możesz przypiąć maksymalnie 4 albumy</string>
+    <string name="toast_added_to_favorites">Dodano do ulubionych</string>
     <string name="action_select_all">Zaznacz wszystko</string>
     <string name="action_deselect_all">Odznacz wszystko</string>
     <string name="selection_count">Zaznaczono: %1$d</string>

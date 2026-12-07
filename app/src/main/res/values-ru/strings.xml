@@ -432,6 +432,13 @@
     <string name="sort_name_az">Имя (А-Я)</string>
     <string name="sort_name_za">Имя (Я-А)</string>
     <string name="sort_file_size">Размер файла</string>
+    <string name="sort_default">По умолчанию</string>
+    <string name="sort_item_count">Количество</string>
+    <string name="action_new">Новый</string>
+    <string name="action_pin">Закрепить</string>
+    <string name="action_unpin">Открепить</string>
+    <string name="toast_pin_limit">Можно закрепить до 4 альбомов</string>
+    <string name="toast_added_to_favorites">Добавлено в избранное</string>
     <string name="action_select_all">Выбрать все</string>
     <string name="action_deselect_all">Снять выделение</string>
     <string name="selection_count">Выбрано: %1$d</string>

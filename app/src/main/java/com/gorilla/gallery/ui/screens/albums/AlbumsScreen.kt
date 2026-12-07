@@ -60,6 +60,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,6 +118,7 @@ fun AlbumsScreen(
     val configuration = LocalConfiguration.current
 
     var showCreateAlbum by remember { mutableStateOf(false) }
+    var showSortDialog by remember { mutableStateOf(false) }
     val showAllAlbums by app.albumsExpanded.collectAsStateWithLifecycle()
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
     var moveAlbum by remember { mutableStateOf<Album?>(null) }
@@ -136,6 +139,10 @@ fun AlbumsScreen(
     val headerHeightDp = with(LocalDensity.current) { headerHeight.toDp() }
 
     Box(Modifier.fillMaxSize().background(appColors.bgBase)) {
+        com.gorilla.gallery.ui.components.SortTransition(
+            sortState = Triple(settings.albumSortMode, settings.albumSortAscending, visibleAlbums),
+            contentKey = { it.first to it.second },
+        ) { state ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
@@ -162,11 +169,12 @@ fun AlbumsScreen(
             }
 
             if (!isLoading) {
-                items(visibleAlbums, key = { it.bucketId }, contentType = { "album" }) { album ->
+                items(state.third, key = { it.bucketId }, contentType = { "album" }) { album ->
                     AlbumCard(
                         album = album,
                         thumbnailSizePx = albumPreviewSizePx,
                         highQualityThumbnails = settings.highQualityThumbnails,
+                        pinned = album.bucketId.toString() in settings.pinnedAlbumIds,
                         onClick = { onOpenAlbum(album.bucketId) },
                         onLongClick = { actionAlbum = album },
                         modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring),
@@ -267,6 +275,7 @@ fun AlbumsScreen(
                 }
             }
         }
+        }
 
 
 
@@ -274,7 +283,7 @@ fun AlbumsScreen(
             NewAlbumDialog(
                 onCreate = { name ->
                     if (app.container.albumRepository.createAlbum(name)) {
-                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_created))
+                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_created, name.trim()))
                     }
                     showCreateAlbum = false
                 },
@@ -283,8 +292,16 @@ fun AlbumsScreen(
         }
 
         actionAlbum?.let { album ->
+            val isPinned = album.bucketId.toString() in settings.pinnedAlbumIds
             AlbumActionDialog(
                 album = album,
+                isPinned = isPinned,
+                onTogglePin = {
+                    actionAlbum = null
+                    if (!vm.togglePinAlbum(album, settings.pinnedAlbumIds)) {
+                        app.showSnackbar.tryEmit(context.getString(R.string.toast_pin_limit))
+                    }
+                },
                 onMove = {
                     actionAlbum = null
                     moveAlbum = album
@@ -329,13 +346,26 @@ fun AlbumsScreen(
             )
         }
 
+        if (showSortDialog) {
+            com.gorilla.gallery.ui.components.AlbumSortAndOrderDialog(
+                sortMode = settings.albumSortMode,
+                sortAscending = settings.albumSortAscending,
+                onDismissRequest = { showSortDialog = false },
+                onSortModeChange = { vm.setAlbumSortMode(it) },
+                onSortAscendingChange = { vm.setAlbumSortAscending(it) },
+            )
+        }
+
         Column(
             Modifier
                 .fillMaxWidth()
                 .background(appColors.bgBase)
                 .onSizeChanged { headerHeight = it.height }
         ) {
-            AlbumsTitle(onAdd = { showCreateAlbum = true })
+            AlbumsTitle(
+                onSortClick = { showSortDialog = true },
+                onAdd = { showCreateAlbum = true },
+            )
         }
     }
 }
@@ -343,11 +373,19 @@ fun AlbumsScreen(
 @Composable
 private fun AlbumActionDialog(
     album: Album,
+    isPinned: Boolean,
+    onTogglePin: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlbumOptionsDialog(title = album.name, onDismiss = onDismiss) {
+        AlbumOptionRow(
+            icon = androidx.compose.material.icons.Icons.Rounded.PushPin,
+            iconColor = LocalDynamicColors.current.accent,
+            label = stringResource(if (isPinned) R.string.action_unpin else R.string.action_pin),
+            onClick = onTogglePin,
+        )
         AlbumOptionRow(
             icon = Icons.Rounded.SwapVert,
             iconColor = LocalDynamicColors.current.accent,
@@ -554,44 +592,94 @@ private fun NewAlbumDialog(
 }
 
 @Composable
-private fun AlbumsTitle(onAdd: () -> Unit) {
+private fun AlbumsTitle(
+    onSortClick: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    val appColors = LocalAppColors.current
+    val accent = LocalDynamicColors.current.accent
     Row(
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(R.string.nav_albums),
             fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
-            color = LocalAppColors.current.textPrimary,
+            color = appColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
-        val appColors = LocalAppColors.current
-        Box(
+        // Right Tools Capsule (mirrors PhotosMasthead)
+        Row(
             modifier = Modifier
-                .size(38.dp)
-                .pressScale(0.94f)
-                .clip(RoundedCornerShape(19.dp))
-                .background(appColors.bgSurface.copy(alpha = 0.85f))
-                .border(1.dp, appColors.borderGlass, RoundedCornerShape(19.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { onAdd() }
-                ),
-            contentAlignment = Alignment.Center
+                .padding(bottom = 4.dp)
+                .background(appColors.bgSurface.copy(alpha = 0.9f), RoundedCornerShape(25.dp))
+                .border(1.dp, appColors.borderGlass, RoundedCornerShape(25.dp))
+                .padding(2.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            androidx.compose.material3.Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.dialog_new_album_title),
-                tint = appColors.textPrimary,
-                modifier = Modifier.size(16.dp)
-            )
+            // Sort Icon
+            Box(
+                modifier = Modifier
+                    .pressScale(0.94f)
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                    .background(appColors.textPrimary.copy(alpha = 0.08f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onSortClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = R.drawable.ic_sort_custom),
+                    contentDescription = stringResource(R.string.header_sort),
+                    tint = appColors.textPrimary.copy(alpha = 0.85f),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+
+            // New Album Button
+            Row(
+                modifier = Modifier
+                    .pressScale(0.94f)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
+                    .background(accent.copy(alpha = 0.15f))
+                    .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onAdd,
+                    )
+                    .padding(start = 9.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.dialog_new_album_title),
+                    tint = accent,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = stringResource(R.string.action_new),
+                    color = accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.01.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }

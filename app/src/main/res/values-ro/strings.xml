@@ -432,6 +432,13 @@
     <string name="sort_name_az">Nume (A-Z)</string>
     <string name="sort_name_za">Nume (Z-A)</string>
     <string name="sort_file_size">Dimensiune fișier</string>
+    <string name="sort_default">Implicit</string>
+    <string name="sort_item_count">Număr elemente</string>
+    <string name="action_new">Nou</string>
+    <string name="action_pin">Fixează</string>
+    <string name="action_unpin">Anulează fixarea</string>
+    <string name="toast_pin_limit">Poți fixa până la 4 albume</string>
+    <string name="toast_added_to_favorites">Adăugat la favorite</string>
     <string name="action_select_all">Selectează tot</string>
     <string name="action_deselect_all">Deselectează tot</string>
     <string name="selection_count">%1$d selectate</string>

@@ -432,6 +432,13 @@
     <string name="sort_name_az">Nome (A-Z)</string>
     <string name="sort_name_za">Nome (Z-A)</string>
     <string name="sort_file_size">Dimensione file</string>
+    <string name="sort_default">Predefinito</string>
+    <string name="sort_item_count">Numero elementi</string>
+    <string name="action_new">Nuovo</string>
+    <string name="action_pin">Fissa</string>
+    <string name="action_unpin">Rimuovi</string>
+    <string name="toast_pin_limit">Puoi fissare fino a 4 album</string>
+    <string name="toast_added_to_favorites">Aggiunto ai preferiti</string>
     <string name="action_select_all">Seleziona tutto</string>
     <string name="action_deselect_all">Deseleziona tutto</string>
     <string name="selection_count">%1$d selezionati</string>

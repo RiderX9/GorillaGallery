@@ -228,6 +228,16 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         viewModelScope.launch { favoritesRepo.toggle(item) }
     }
 
+    fun favoriteSelection(items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            items.forEach { favoritesRepo.toggle(it) }
+            if (!settings.value.skipConfirmationsAndToasts) {
+                showSnackbar.tryEmit(container.context.getString(com.gorilla.gallery.R.string.toast_added_to_favorites))
+            }
+        }
+    }
+
     // ---- Trash / Delete / Secure (consent-driven) -----------------------------
 
     private var pendingTrashCallback: ((Boolean) -> Unit)? = null

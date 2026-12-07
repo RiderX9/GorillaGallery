@@ -211,7 +211,7 @@ fun MediaTypeScreen(
                         selected = filteredItems.map { it.id }.toSet()
                     }
                 },
-                onFavorite = { selectedItems.forEach { app.toggleFavorite(it) }; clear() },
+                onFavorite = { app.favoriteSelection(selectedItems); clear() },
                 onShare = { shareItems(context, selectedItems) },
                 onSecure = { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } },
                 onDelete = { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } },

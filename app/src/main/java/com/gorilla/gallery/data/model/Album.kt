@@ -12,6 +12,7 @@ data class Album(
     val previewItems: List<MediaItem>,
     val relativePath: String,
     val kind: AlbumKind,
+    val latestDateModifiedSec: Long = 0L,
 )
 
 /** Recognised special folders get custom icons/ordering; everything else is GENERIC. */

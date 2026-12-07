@@ -46,6 +46,9 @@ class SettingsRepository(private val context: Context) {
         val showScrollbar = booleanPreferencesKey("show_scrollbar")
         val autoHideBottomBar = booleanPreferencesKey("auto_hide_bottom_bar")
         val showAlbumFilterRow = booleanPreferencesKey("show_album_filter_row")
+        val albumSortMode = stringPreferencesKey("album_sort_mode")
+        val albumSortAscending = booleanPreferencesKey("album_sort_ascending")
+        val pinnedAlbumIds = androidx.datastore.preferences.core.stringSetPreferencesKey("pinned_album_ids")
         val secureEnabled = booleanPreferencesKey("secure_enabled")
         val biometricUnlock = booleanPreferencesKey("biometric_unlock")
         val showSecureInAlbums = booleanPreferencesKey("show_secure_in_albums")
@@ -74,6 +77,9 @@ class SettingsRepository(private val context: Context) {
             showScrollbar = p[Keys.showScrollbar] ?: false,
             autoHideBottomBar = p[Keys.autoHideBottomBar] ?: false,
             showAlbumFilterRow = p[Keys.showAlbumFilterRow] ?: true,
+            albumSortMode = p[Keys.albumSortMode]?.let { runCatching { AlbumSortMode.valueOf(it) }.getOrNull() } ?: AlbumSortMode.DEFAULT,
+            albumSortAscending = p[Keys.albumSortAscending] ?: false,
+            pinnedAlbumIds = p[Keys.pinnedAlbumIds] ?: emptySet(),
             secureFolderEnabled = p[Keys.secureEnabled] ?: false,
             biometricUnlock = p[Keys.biometricUnlock] ?: true,
             showSecureInAlbums = p[Keys.showSecureInAlbums] ?: true,
@@ -103,6 +109,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setShowScrollbar(v: Boolean) = edit { it[Keys.showScrollbar] = v }
     suspend fun setAutoHideBottomBar(v: Boolean) = edit { it[Keys.autoHideBottomBar] = v }
     suspend fun setShowAlbumFilterRow(v: Boolean) = edit { it[Keys.showAlbumFilterRow] = v }
+    suspend fun setAlbumSortMode(v: AlbumSortMode) = edit { it[Keys.albumSortMode] = v.name }
+    suspend fun setAlbumSortAscending(v: Boolean) = edit { it[Keys.albumSortAscending] = v }
+    suspend fun setPinnedAlbumIds(v: Set<String>) = edit { it[Keys.pinnedAlbumIds] = v }
 
     suspend fun setSecureFolderEnabled(v: Boolean) = edit { it[Keys.secureEnabled] = v }
     suspend fun setBiometricUnlock(v: Boolean) = edit { it[Keys.biometricUnlock] = v }

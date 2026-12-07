@@ -197,6 +197,22 @@ fun EditorScreen(
     onClose: () -> Unit,
     vm: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
 ) {
+    val editorContext = androidx.compose.ui.platform.LocalContext.current
+    val restoreLightBars = !LocalAppColors.current.isDark
+    androidx.compose.runtime.DisposableEffect(editorContext, restoreLightBars) {
+        var ctx: android.content.Context = editorContext
+        while (ctx is android.content.ContextWrapper && ctx !is androidx.activity.ComponentActivity) {
+            ctx = ctx.baseContext
+        }
+        val window = (ctx as? androidx.activity.ComponentActivity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            controller?.isAppearanceLightStatusBars = restoreLightBars
+            controller?.isAppearanceLightNavigationBars = restoreLightBars
+        }
+    }
     var edit by remember { mutableStateOf(EditState()) }
     var tool by remember { mutableStateOf<Tool?>(null) }
     var mode by remember { mutableStateOf(PhotoEditorMode.EDIT) }
@@ -449,7 +465,7 @@ fun EditorScreen(
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.dialog_cancel),
-                            tint = DesignTokens.TextPrimary,
+                            tint = if (LocalAppColors.current.isDark) DesignTokens.TextPrimary else Color.White,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -473,7 +489,7 @@ fun EditorScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.editor_load_error),
-                            color = DesignTokens.TextPrimary,
+                            color = if (LocalAppColors.current.isDark) DesignTokens.TextPrimary else Color.White,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -2139,7 +2155,7 @@ private fun ToolChip(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             label,
-            color = if (selected) accent else DesignTokens.TextSecondary,
+            color = if (selected) accent else if (LocalAppColors.current.isDark) DesignTokens.TextSecondary else Color.White.copy(alpha = 0.6f),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -2211,7 +2227,7 @@ private fun FilterChip(
             }
             Text(
                 text = stringResource(preset.labelRes),
-                color = if (selected) accent else com.gorilla.gallery.ui.theme.DesignTokens.TextSecondary,
+                color = if (selected) accent else if (LocalAppColors.current.isDark) com.gorilla.gallery.ui.theme.DesignTokens.TextSecondary else Color.White.copy(alpha = 0.6f),
                 fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 letterSpacing = (-0.01).sp,
@@ -2730,7 +2746,7 @@ private fun DoodleControls(
             ) {
                 Text(stringResource(R.string.text_settings_title), style = MaterialTheme.typography.titleMedium, color = Color.White)
                 
-                Text(stringResource(R.string.font_style), style = MaterialTheme.typography.labelMedium, color = DesignTokens.TextSecondary)
+                Text(stringResource(R.string.font_style), style = MaterialTheme.typography.labelMedium, color = if (LocalAppColors.current.isDark) DesignTokens.TextSecondary else Color.White.copy(alpha = 0.6f))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -3133,15 +3149,27 @@ private fun FeaturePill(
     val secondaryText = appColors.textSecondary
     
     val bgColor by androidx.compose.animation.animateColorAsState(
-        if (selected) accent.copy(alpha = 0.20f) else appColors.bgGlass,
+        if (!appColors.isDark) {
+            if (selected) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f)
+        } else {
+            if (selected) accent.copy(alpha = 0.20f) else appColors.bgGlass
+        },
         label = "pillBgColor"
     )
     val borderColor by androidx.compose.animation.animateColorAsState(
-        if (selected) accent.copy(alpha = 0.42f) else appColors.borderGlass,
+        if (!appColors.isDark) {
+            if (selected) accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f)
+        } else {
+            if (selected) accent.copy(alpha = 0.42f) else appColors.borderGlass
+        },
         label = "pillBorderColor"
     )
     val contentColor by androidx.compose.animation.animateColorAsState(
-        if (selected) primaryText else secondaryText,
+        if (!appColors.isDark) {
+            if (selected) accent else Color.White.copy(alpha = 0.6f)
+        } else {
+            if (selected) primaryText else secondaryText
+        },
         label = "pillContentColor"
     )
 

@@ -14,6 +14,14 @@ enum class DateGranularity(val label: String, @StringRes val labelRes: Int) {
     YEAR("Year", R.string.group_year)
 }
 
+/** Sort modes for the main 2x2 My Albums grid. */
+enum class AlbumSortMode {
+    DEFAULT,
+    NAME,
+    DATE_MODIFIED,
+    ITEM_COUNT,
+}
+
 /** Bottom navigation bar layout style in portrait mode. */
 enum class BottomBarStyle(val label: String, @StringRes val labelRes: Int) {
     SPLIT("Split", R.string.bar_split),
@@ -98,6 +106,9 @@ data class AppSettings(
     val showScrollbar: Boolean = false,
     val autoHideBottomBar: Boolean = false,
     val showAlbumFilterRow: Boolean = true,
+    val albumSortMode: AlbumSortMode = AlbumSortMode.DEFAULT,
+    val albumSortAscending: Boolean = false,
+    val pinnedAlbumIds: Set<String> = emptySet(),
 
     // Privacy / Secure Folder
     val secureFolderEnabled: Boolean = false,

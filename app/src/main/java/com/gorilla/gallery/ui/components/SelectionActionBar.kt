@@ -56,6 +56,7 @@ fun SelectionActionBar(
     backdrop: Backdrop? = null,
 ) {
     val surfaceOpacity = com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassSurfaceOpacity.current
+    val deleteTint = if (LocalAppColors.current.isDark) Color(0xFFFF3B30) else Color(0xFFE50012)
     androidx.compose.foundation.layout.Box(
         modifier = modifier
             .wrapContentWidth()
@@ -69,7 +70,7 @@ fun SelectionActionBar(
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
@@ -98,15 +99,15 @@ fun SelectionActionBar(
                         .padding(top = 2.dp)
                 )
             }
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(14.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ActionIcon(Icons.Rounded.Share, stringResource(R.string.action_share), onShare)
                 ActionIcon(Icons.Rounded.Favorite, stringResource(R.string.action_favorite), onFavorite)
                 ActionIcon(Icons.Rounded.Lock, stringResource(R.string.action_lock), onSecure)
-                ActionIcon(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete)
+                ActionIcon(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete, tint = deleteTint)
             }
         }
     }
@@ -129,7 +130,7 @@ private fun ActionIcon(
         modifier = Modifier
             .pressScale(scale = 0.92f)
             .clickable(interaction, indication = null) { haptic(); onClick() }
-            .size(26.dp),
+            .size(25.dp),
     )
 }
 
@@ -146,6 +147,7 @@ fun InternalSelectionActionBar(
     backdrop: Backdrop? = null,
 ) {
     val surfaceOpacity = com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassSurfaceOpacity.current
+    val deleteTint = if (LocalAppColors.current.isDark) Color(0xFFFF3B30) else Color(0xFFE50012)
     androidx.compose.foundation.layout.Box(
         modifier = modifier
             .wrapContentWidth()
@@ -159,7 +161,7 @@ fun InternalSelectionActionBar(
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
@@ -188,14 +190,14 @@ fun InternalSelectionActionBar(
                         .padding(top = 2.dp)
                 )
             }
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(14.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ActionIcon(Icons.Rounded.Share, stringResource(R.string.action_share), onShare)
                 ActionIcon(Icons.Rounded.RestoreFromTrash, restoreLabel, onRestore)
-                ActionIcon(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete)
+                ActionIcon(Icons.Rounded.Delete, stringResource(R.string.action_delete), onDelete, tint = deleteTint)
             }
         }
     }

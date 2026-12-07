@@ -432,6 +432,13 @@
     <string name="sort_name_az">الاسم (أ-ي)</string>
     <string name="sort_name_za">الاسم (ي-أ)</string>
     <string name="sort_file_size">حجم الملف</string>
+    <string name="sort_default">الافتراضي</string>
+    <string name="sort_item_count">عدد العناصر</string>
+    <string name="action_new">جديد</string>
+    <string name="action_pin">تثبيت</string>
+    <string name="action_unpin">إلغاء التثبيت</string>
+    <string name="toast_pin_limit">يمكنك تثبيت ما يصل إلى 4 ألبومات</string>
+    <string name="toast_added_to_favorites">تمت الإضافة إلى المفضلة</string>
     <string name="action_select_all">تحديد الكل</string>
     <string name="action_deselect_all">إلغاء تحديد الكل</string>
     <string name="selection_count">تم تحديد %1$d</string>

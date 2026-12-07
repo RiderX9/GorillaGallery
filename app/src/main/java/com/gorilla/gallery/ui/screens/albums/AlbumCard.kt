@@ -27,7 +27,9 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Screenshot
+import com.gorilla.gallery.ui.theme.LocalDynamicColors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +65,7 @@ fun AlbumCard(
     album: Album,
     thumbnailSizePx: Int,
     highQualityThumbnails: Boolean = false,
+    pinned: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -92,15 +95,29 @@ fun AlbumCard(
             placeholderIcon = { Icon(album.kind.icon(), contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
         )
-        Text(
-            album.name,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Normal,
-            color = LocalAppColors.current.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(top = 6.dp),
-        )
+        ) {
+            Text(
+                album.name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal,
+                color = LocalAppColors.current.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (pinned) {
+                Icon(
+                    imageVector = Icons.Rounded.PushPin,
+                    contentDescription = null,
+                    tint = LocalDynamicColors.current.accent,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+        }
         Text(
             "${album.itemCount}",
             fontSize = 13.sp,

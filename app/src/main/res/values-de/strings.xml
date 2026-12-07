@@ -432,6 +432,13 @@
     <string name="sort_name_az">Name (A-Z)</string>
     <string name="sort_name_za">Name (Z-A)</string>
     <string name="sort_file_size">Dateigröße</string>
+    <string name="sort_default">Standard</string>
+    <string name="sort_item_count">Elementanzahl</string>
+    <string name="action_new">Neu</string>
+    <string name="action_pin">Anheften</string>
+    <string name="action_unpin">Lösen</string>
+    <string name="toast_pin_limit">Du kannst bis zu 4 Alben anheften</string>
+    <string name="toast_added_to_favorites">Zu Favoriten hinzugefügt</string>
     <string name="action_select_all">Alle auswählen</string>
     <string name="action_deselect_all">Auswahl aufheben</string>
     <string name="selection_count">%1$d ausgewählt</string>

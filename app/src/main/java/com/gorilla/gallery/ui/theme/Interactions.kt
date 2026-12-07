@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -111,3 +112,58 @@ fun rememberHaptic(): () -> Unit {
  * to the GPU, caching the drawing commands.
  */
 fun Modifier.renderToHardwareTextureAndroid(): Modifier = this.graphicsLayer()
+
+/** Clears focus from any active text field whenever the soft keyboard transitions from open to closed. */
+@Composable
+fun ClearFocusOnImeCloseEffect(focusManager: androidx.compose.ui.focus.FocusManager) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density) > 0
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    androidx.activity.compose.BackHandler(enabled = imeVisible) {
+        keyboardController?.hide()
+    }
+    val wasImeVisible = remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(imeVisible) {
+        if (wasImeVisible.value && !imeVisible) {
+            focusManager.clearFocus(force = true)
+        }
+        wasImeVisible.value = imeVisible
+    }
+}
+
+/** Clears focus and hides the keyboard when the user taps outside [searchBarBounds] without consuming the event. */
+@Composable
+fun Modifier.clearFocusOnOutsideTap(
+    searchBarBounds: () -> androidx.compose.ui.geometry.Rect?,
+    rootCoords: () -> androidx.compose.ui.layout.LayoutCoordinates?,
+    focusManager: androidx.compose.ui.focus.FocusManager,
+    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
+): Modifier {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val ime = androidx.compose.foundation.layout.WindowInsets.ime
+    return this.pointerInput(focusManager, keyboardController, density, ime) {
+        awaitEachGesture {
+            val down = awaitFirstDown(
+                requireUnconsumed = false,
+                pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial,
+            )
+            val root = rootCoords()
+            val bounds = searchBarBounds()
+            if (root != null && bounds != null) {
+                val windowPos = root.localToWindow(down.position)
+                if (!bounds.contains(windowPos)) {
+                    val up = waitForUpOrCancellation(
+                        pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial,
+                    )
+                    if (up != null) {
+                        if (ime.getBottom(density) > 0) {
+                            keyboardController?.hide()
+                        } else {
+                            focusManager.clearFocus(force = true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

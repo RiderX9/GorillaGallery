@@ -214,12 +214,73 @@ fun VideoSurface(
         }
     }
 
+    DisposableEffect(isActive, exo, context) {
+        if (!isActive) return@DisposableEffect onDispose {}
+        val actionRewind = "com.gorilla.gallery.PIP_REWIND_5"
+        val actionToggle = "com.gorilla.gallery.PIP_TOGGLE_PLAY"
+        val actionForward = "com.gorilla.gallery.PIP_FORWARD_5"
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
+                when (intent?.action) {
+                    actionRewind -> exo.seekTo((exo.currentPosition - 5_000L).coerceAtLeast(0L))
+                    actionToggle -> if (exo.isPlaying) exo.pause() else exo.play()
+                    actionForward -> {
+                        val dur = exo.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                        exo.seekTo((exo.currentPosition + 5_000L).coerceAtMost(dur))
+                    }
+                }
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(actionRewind)
+            addAction(actionToggle)
+            addAction(actionForward)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
     LaunchedEffect(enablePipMode, isPlaying, isActive, videoWidth, videoHeight, activity) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && activity != null) {
             if (isActive) {
                 try {
+                    val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                    fun pipPendingIntent(action: String, reqCode: Int): android.app.PendingIntent {
+                        val intent = android.content.Intent(action).setPackage(context.packageName)
+                        return android.app.PendingIntent.getBroadcast(context, reqCode, intent, flags)
+                    }
+                    val rewindAction = android.app.RemoteAction(
+                        android.graphics.drawable.Icon.createWithResource(context, com.gorilla.gallery.R.drawable.ic_pip_rewind_5),
+                        "Rewind 5s",
+                        "Rewind 5 seconds",
+                        pipPendingIntent("com.gorilla.gallery.PIP_REWIND_5", 101),
+                    )
+                    val playPauseAction = android.app.RemoteAction(
+                        android.graphics.drawable.Icon.createWithResource(
+                            context,
+                            if (isPlaying) com.gorilla.gallery.R.drawable.ic_pip_pause else com.gorilla.gallery.R.drawable.ic_pip_play,
+                        ),
+                        if (isPlaying) "Pause" else "Play",
+                        if (isPlaying) "Pause" else "Play",
+                        pipPendingIntent("com.gorilla.gallery.PIP_TOGGLE_PLAY", 102),
+                    )
+                    val forwardAction = android.app.RemoteAction(
+                        android.graphics.drawable.Icon.createWithResource(context, com.gorilla.gallery.R.drawable.ic_pip_forward_5),
+                        "Forward 5s",
+                        "Forward 5 seconds",
+                        pipPendingIntent("com.gorilla.gallery.PIP_FORWARD_5", 103),
+                    )
+
                     val builder = android.app.PictureInPictureParams.Builder()
                         .setAutoEnterEnabled(enablePipMode && isPlaying)
+                        .setActions(listOf(rewindAction, playPauseAction, forwardAction))
                     
                     if (videoWidth > 0 && videoHeight > 0) {
                         val ratio = videoWidth.toFloat() / videoHeight.toFloat()
