@@ -67,6 +67,7 @@
     <string name="toast_album_created">Альбом «%1$s» создан</string>
     <string name="toast_album_deleted">Альбом «%1$s» удален</string>
     <string name="toast_album_moved">Перемещено файлов: %1$d в %2$s</string>
+    <string name="toast_album_reordered">Альбом перемещён</string>
     <string name="toast_album_renamed">Переименовано в %1$s</string>
     <string name="album_empty_title">Пустой альбом</string>
     <string name="album_empty_subtitle">В этой папке пока нет медиафайлов.</string>

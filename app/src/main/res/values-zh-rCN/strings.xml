@@ -67,6 +67,7 @@
     <string name="toast_album_created">已创建“%1$s”</string>
     <string name="toast_album_deleted">已删除“%1$s”</string>
     <string name="toast_album_moved">已将 %1$d 项移至 %2$s</string>
+    <string name="toast_album_reordered">相册已移动</string>
     <string name="toast_album_renamed">已重命名为 %1$s</string>
     <string name="album_empty_title">空相册</string>
     <string name="album_empty_subtitle">此文件夹中暂无媒体文件。</string>

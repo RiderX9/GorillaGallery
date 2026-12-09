@@ -67,6 +67,7 @@
     <string name="toast_album_created">"%1$s" बनाया गया</string>
     <string name="toast_album_deleted">"%1$s" हटाया गया</string>
     <string name="toast_album_moved">%1$d आइटम %2$s में ले जाए गए</string>
+    <string name="toast_album_reordered">एल्बम ले जाया गया</string>
     <string name="toast_album_renamed">नाम बदलकर %1$s किया गया</string>
     <string name="album_empty_title">खाली एल्बम</string>
     <string name="album_empty_subtitle">इस फ़ोल्डर में अभी कोई मीडिया नहीं है।</string>

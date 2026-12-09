@@ -118,11 +118,17 @@ fun AlbumCard(
                 )
             }
         }
+        val countLabel = if (album.itemCount == 1) {
+            androidx.compose.ui.res.stringResource(com.gorilla.gallery.R.string.album_item_count, 1)
+        } else {
+            androidx.compose.ui.res.stringResource(com.gorilla.gallery.R.string.album_items_count, album.itemCount)
+        }
         Text(
-            "${album.itemCount}",
+            "$countLabel · ${com.gorilla.gallery.ui.components.formatFileSize(album.totalSizeBytes)}",
             fontSize = 13.sp,
             color = LocalAppColors.current.textSecondary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

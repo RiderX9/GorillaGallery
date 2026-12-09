@@ -29,6 +29,13 @@ import com.gorilla.gallery.ui.theme.LocalAppColors
 import com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop
 import com.gorilla.gallery.ui.theme.SheetShape
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.launch
+
+val LocalModalSheetDismiss = staticCompositionLocalOf<(() -> Unit)?>(defaultFactory = { null })
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModalSheetScaffold(
@@ -44,6 +51,12 @@ fun ModalSheetScaffold(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = skipPartiallyExpanded,
     )
+    val scope = rememberCoroutineScope()
+    val animateDismiss: () -> Unit = {
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) onDismiss()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -58,6 +71,7 @@ fun ModalSheetScaffold(
         sheetMaxWidth = Dp.Unspecified,
         modifier = Modifier.fillMaxWidth()
     ) {
+        CompositionLocalProvider(LocalModalSheetDismiss provides animateDismiss) {
         val extraBottomPadding = 6.dp
         LiquidGlassSurface(
             depth = GlassDepth.MID,
@@ -109,6 +123,7 @@ fun ModalSheetScaffold(
                     content()
                 }
             }
+        }
         }
     }
 }

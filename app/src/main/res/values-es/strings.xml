@@ -67,6 +67,7 @@
     <string name="toast_album_created">Se creó "%1$s"</string>
     <string name="toast_album_deleted">Se eliminó "%1$s"</string>
     <string name="toast_album_moved">Se movieron %1$d elemento(s) a %2$s</string>
+    <string name="toast_album_reordered">Álbum movido</string>
     <string name="toast_album_renamed">Renombrado a %1$s</string>
     <string name="album_empty_title">Álbum vacío</string>
     <string name="album_empty_subtitle">Aún no hay archivos en esta carpeta.</string>

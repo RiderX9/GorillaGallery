@@ -67,6 +67,7 @@
     <string name="toast_album_created">「%1$s」を作成しました</string>
     <string name="toast_album_deleted">「%1$s」を削除しました</string>
     <string name="toast_album_moved">%1$d 件を %2$s に移動しました</string>
+    <string name="toast_album_reordered">アルバムを移動しました</string>
     <string name="toast_album_renamed">%1$s に名前を変更しました</string>
     <string name="album_empty_title">空のアルバム</string>
     <string name="album_empty_subtitle">このフォルダにはまだメディアがありません。</string>

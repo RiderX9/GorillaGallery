@@ -706,6 +706,8 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateVersion by remember { mutableStateOf("") }
     var updateUrl by remember { mutableStateOf("") }
+    var updateNotes by remember { mutableStateOf("") }
+    var updateSizeBytes by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     val appName = stringResource(R.string.app_name)
@@ -766,88 +768,23 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                     icon = Icons.Rounded.SystemUpdate,
                     onClick = {
                         if (isChecking) return@GlassSettingsItem
-                        scope.launch(Dispatchers.IO) {
+                        scope.launch {
                             isChecking = true
                             try {
-                                val url = java.net.URL("https://api.github.com/repos/RiderX9/GorillaGallery/releases/latest")
-                                val connection = url.openConnection() as java.net.HttpURLConnection
-                                connection.requestMethod = "GET"
-                                connection.setRequestProperty("Accept", "application/vnd.github.v3+json")
-                                if (connection.responseCode == 200) {
-                                    val json = connection.inputStream.bufferedReader().readText()
-                                    val obj = JSONObject(json)
-                                    val tag = obj.getString("tag_name").removePrefix("v").removePrefix("V")
-                                    val htmlUrl = obj.getString("html_url")
-                                    val current = BuildConfig.VERSION_NAME.removePrefix("v").removePrefix("V")
-                                    
-                                    val supportedAbis = android.os.Build.SUPPORTED_ABIS
-                                    var bestApkUrl = ""
-                                    var fallbackApkUrl = ""
-                                    
-                                    val assets = obj.optJSONArray("assets")
-                                    if (assets != null) {
-                                        val apkAssets = mutableListOf<org.json.JSONObject>()
-                                        for (i in 0 until assets.length()) {
-                                            val asset = assets.getJSONObject(i)
-                                            if (asset.getString("name").lowercase().endsWith(".apk")) {
-                                                apkAssets.add(asset)
-                                            }
-                                        }
-                                        
-                                        if (apkAssets.isNotEmpty()) {
-                                            fallbackApkUrl = apkAssets.first().getString("browser_download_url")
-                                            for (asset in apkAssets) {
-                                                if (asset.getString("name").lowercase().contains("universal")) {
-                                                    fallbackApkUrl = asset.getString("browser_download_url")
-                                                    break
-                                                }
-                                            }
-                                            
-                                            abiLoop@ for (abi in supportedAbis) {
-                                                val abiLower = abi.lowercase()
-                                                for (asset in apkAssets) {
-                                                    val name = asset.getString("name").lowercase()
-                                                    if (abiLower.contains("arm64") && name.contains("arm64")) {
-                                                        bestApkUrl = asset.getString("browser_download_url")
-                                                        break@abiLoop
-                                                    }
-                                                    if (abiLower.contains("v7a") && (name.contains("arm7") || name.contains("v7a") || name.contains("armeabi"))) {
-                                                        bestApkUrl = asset.getString("browser_download_url")
-                                                        break@abiLoop
-                                                    }
-                                                    if (abiLower.contains("x86_64") && (name.contains("x86_64") || name.contains("x86-64"))) {
-                                                        bestApkUrl = asset.getString("browser_download_url")
-                                                        break@abiLoop
-                                                    }
-                                                    if (abiLower == "x86" && name.contains("x86") && !name.contains("64")) {
-                                                        bestApkUrl = asset.getString("browser_download_url")
-                                                        break@abiLoop
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    
-                                    val finalUrl = if (bestApkUrl.isNotEmpty()) bestApkUrl else if (fallbackApkUrl.isNotEmpty()) fallbackApkUrl else htmlUrl
-
-                                    if (com.gorilla.gallery.utils.VersionUtils.isNewerVersion(current, tag)) {
-                                        updateVersion = tag
-                                        updateUrl = finalUrl
+                                when (val res = com.gorilla.gallery.utils.checkLatestGithubUpdate()) {
+                                    is com.gorilla.gallery.utils.UpdateCheckResult.UpdateAvailable -> {
+                                        updateVersion = res.release.version
+                                        updateUrl = res.release.downloadUrl
+                                        updateNotes = res.release.releaseNotes
+                                        updateSizeBytes = res.release.sizeBytes
                                         showUpdateDialog = true
-                                    } else {
-                                        withContext(Dispatchers.Main) {
-                                            android.widget.Toast.makeText(context, context.getString(R.string.update_status_latest), android.widget.Toast.LENGTH_SHORT).show()
-                                        }
                                     }
-                                } else {
-                                    withContext(Dispatchers.Main) {
+                                    com.gorilla.gallery.utils.UpdateCheckResult.UpToDate -> {
+                                        android.widget.Toast.makeText(context, context.getString(R.string.update_status_latest), android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                    com.gorilla.gallery.utils.UpdateCheckResult.Failed -> {
                                         android.widget.Toast.makeText(context, context.getString(R.string.update_status_failed), android.widget.Toast.LENGTH_SHORT).show()
                                     }
-                                }
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                                withContext(Dispatchers.Main) {
-                                    android.widget.Toast.makeText(context, context.getString(R.string.update_status_failed), android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             } finally {
                                 isChecking = false
@@ -868,32 +805,6 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
         }
     }
 
-    val performDownload = {
-        if (updateUrl.endsWith(".apk")) {
-            try {
-                val request = android.app.DownloadManager.Request(android.net.Uri.parse(updateUrl))
-                    .setTitle(context.getString(R.string.dialog_update_title))
-                    .setDescription(context.getString(R.string.dialog_update_message, updateVersion))
-                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "GorillaGallery-$updateVersion.apk")
-                    .setMimeType("application/vnd.android.package-archive")
-                val downloadManager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                downloadManager.enqueue(request)
-                android.widget.Toast.makeText(context, context.getString(R.string.action_download), android.widget.Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                open(updateUrl)
-            }
-        } else {
-            open(updateUrl)
-        }
-    }
-
-    val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) {
-        performDownload()
-    }
-
     if (showLicenses) {
         GlassAlertDialog(
             onDismissRequest = { showLicenses = false },
@@ -908,23 +819,13 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     }
 
     if (showUpdateDialog) {
-        GlassAlertDialog(
-            onDismissRequest = { showUpdateDialog = false },
-            title = stringResource(R.string.dialog_update_title),
-            text = stringResource(R.string.dialog_update_message, updateVersion),
-            confirmLabel = stringResource(R.string.action_download),
-            onConfirm = {
-                showUpdateDialog = false
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    performDownload()
-                }
-            },
-            dismissLabel = stringResource(R.string.action_later),
+        UpdateBottomSheet(
+            version = updateVersion,
+            downloadUrl = updateUrl,
+            releaseNotes = updateNotes,
+            expectedSizeBytes = updateSizeBytes,
+            onOpenFallbackUrl = ::open,
             onDismiss = { showUpdateDialog = false },
-            icon = Icons.Rounded.SystemUpdate
         )
     }
 }

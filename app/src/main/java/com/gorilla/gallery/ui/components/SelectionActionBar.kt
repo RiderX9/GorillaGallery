@@ -70,7 +70,7 @@ fun SelectionActionBar(
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
@@ -99,9 +99,9 @@ fun SelectionActionBar(
                         .padding(top = 2.dp)
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(19.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ActionIcon(Icons.Rounded.Share, stringResource(R.string.action_share), onShare)
@@ -130,7 +130,7 @@ private fun ActionIcon(
         modifier = Modifier
             .pressScale(scale = 0.92f)
             .clickable(interaction, indication = null) { haptic(); onClick() }
-            .size(25.dp),
+            .size(26.dp),
     )
 }
 
@@ -161,7 +161,7 @@ fun InternalSelectionActionBar(
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
@@ -190,9 +190,9 @@ fun InternalSelectionActionBar(
                         .padding(top = 2.dp)
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(19.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ActionIcon(Icons.Rounded.Share, stringResource(R.string.action_share), onShare)

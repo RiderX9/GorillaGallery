@@ -17,6 +17,7 @@ class AlbumRepository(
     private val prefs = context.getSharedPreferences("custom_albums", Context.MODE_PRIVATE)
     private val customAlbumPaths = MutableStateFlow(loadCustomAlbumPaths())
     private val albumOrder = MutableStateFlow(loadAlbumOrder())
+    val hasCustomOrder: Flow<Boolean> = albumOrder.map { it.isNotEmpty() }
     private val hiddenAlbums = MutableStateFlow(loadHiddenAlbums())
     private val renamedAlbums = MutableStateFlow(loadRenamedAlbums())
 
@@ -96,6 +97,8 @@ class AlbumRepository(
         saveAlbumOrder(current)
         return true
     }
+
+    fun clearAlbumOrder() = saveAlbumOrder(emptyList())
 
     fun deleteAlbumEntry(album: Album) {
         val normalizedPath = album.relativePath.normalizedAlbumPath()

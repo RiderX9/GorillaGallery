@@ -336,6 +336,7 @@ class MediaStoreRepository(
                     relativePath = newest.relativePath,
                     kind = classifyAlbum(newest.relativePath, newest.bucketName),
                     latestDateModifiedSec = group.maxOfOrNull { it.dateModifiedSec } ?: 0L,
+                    totalSizeBytes = group.sumOf { it.sizeBytes },
                 )
             }
             .sortedWith(compareBy({ it.kind.ordinal }, { -it.itemCount }))

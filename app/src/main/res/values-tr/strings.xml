@@ -67,6 +67,7 @@
     <string name="toast_album_created">"%1$s" oluşturuldu</string>
     <string name="toast_album_deleted">"%1$s" silindi</string>
     <string name="toast_album_moved">%1$d öğe %2$s albümüne taşındı</string>
+    <string name="toast_album_reordered">Albüm taşındı</string>
     <string name="toast_album_renamed">%1$s olarak yeniden adlandırıldı</string>
     <string name="album_empty_title">Boş albüm</string>
     <string name="album_empty_subtitle">Bu klasörde henüz medya yok.</string>

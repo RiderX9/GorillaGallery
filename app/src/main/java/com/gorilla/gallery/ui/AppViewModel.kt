@@ -540,7 +540,11 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     fun moveToAlbum(item: MediaItem, targetRelativePath: String) {
         viewModelScope.launch(Dispatchers.IO) {
             performWrite(
-                okMsg = container.context.getString(R.string.toast_album_moved), 
+                okMsg = container.context.getString(
+                    com.gorilla.gallery.R.string.toast_album_moved,
+                    1,
+                    targetRelativePath.trimEnd('/').substringAfterLast('/'),
+                ),
                 failMsg = container.context.getString(R.string.toast_rename_unsupported), 
                 op = { mediaRepo.tryMove(item.uri, targetRelativePath) },
                 onSuccess = { mediaRepo.refreshItem(item.id) }

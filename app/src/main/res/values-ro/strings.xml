@@ -67,6 +67,7 @@
     <string name="toast_album_created">S-a creat „%1$s”</string>
     <string name="toast_album_deleted">S-a șters „%1$s”</string>
     <string name="toast_album_moved">S-au mutat %1$d elemente în %2$s</string>
+    <string name="toast_album_reordered">Album mutat</string>
     <string name="toast_album_renamed">Redenumit în %1$s</string>
     <string name="album_empty_title">Album gol</string>
     <string name="album_empty_subtitle">Nu există încă fișiere media în acest dosar.</string>

@@ -271,55 +271,5 @@ class MainActivity : FragmentActivity(), BiometricGateway {
                 }
             }
         }
-        checkForUpdates()
-    }
-
-    private fun checkForUpdates() {
-        val prefs = getSharedPreferences("gorilla_updates", android.content.Context.MODE_PRIVATE)
-        val lastCheck = prefs.getLong("last_check_time", 0L)
-        val now = System.currentTimeMillis()
-        if (now - lastCheck < 24 * 60 * 60 * 1000L) {
-            return
-        }
-        prefs.edit().putLong("last_check_time", now).apply()
-
-        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                val url = java.net.URL("https://api.github.com/repos/RiderX9/GorillaGallery/releases/latest")
-                val connection = url.openConnection() as java.net.HttpURLConnection
-                connection.requestMethod = "GET"
-                connection.setRequestProperty("Accept", "application/vnd.github.v3+json")
-                if (connection.responseCode == 200) {
-                    val json = connection.inputStream.bufferedReader().readText()
-                    val obj = org.json.JSONObject(json)
-                    val tag = obj.getString("tag_name").removePrefix("v").removePrefix("V")
-                    val htmlUrl = obj.getString("html_url")
-                    val current = BuildConfig.VERSION_NAME.removePrefix("v").removePrefix("V")
-                    if (com.gorilla.gallery.utils.VersionUtils.isNewerVersion(current, tag)) {
-                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(htmlUrl))
-                        val pendingIntent = android.app.PendingIntent.getActivity(this@MainActivity, 0, intent, android.app.PendingIntent.FLAG_IMMUTABLE)
-                        
-                        val channelId = "updates"
-                        val manager = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            val channel = android.app.NotificationChannel(channelId, "Updates", android.app.NotificationManager.IMPORTANCE_DEFAULT)
-                            manager.createNotificationChannel(channel)
-                        }
-                        
-                        val notification = androidx.core.app.NotificationCompat.Builder(this@MainActivity, channelId)
-                            .setSmallIcon(R.mipmap.ic_launcher)
-                            .setContentTitle("Gorilla Gallery Update")
-                            .setContentText("Version $tag is available. Tap to download.")
-                            .setContentIntent(pendingIntent)
-                            .setAutoCancel(true)
-                            .build()
-                            
-                        manager.notify(1001, notification)
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
     }
 }

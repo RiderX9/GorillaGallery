@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -137,12 +138,24 @@ fun AlbumsScreen(
 
     var headerHeight by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val headerHeightDp = with(LocalDensity.current) { headerHeight.toDp() }
+    val sortAnimProgress = remember { androidx.compose.animation.core.Animatable(1f) }
+    var lastSortKey by remember { mutableStateOf(settings.albumSortMode to settings.albumSortAscending) }
+    val currentSortKey = settings.albumSortMode to settings.albumSortAscending
+    androidx.compose.runtime.LaunchedEffect(currentSortKey) {
+        if (currentSortKey != lastSortKey) {
+            lastSortKey = currentSortKey
+            sortAnimProgress.snapTo(0f)
+            sortAnimProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.72f,
+                    stiffness = 360f,
+                ),
+            )
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(appColors.bgBase)) {
-        com.gorilla.gallery.ui.components.SortTransition(
-            sortState = Triple(settings.albumSortMode, settings.albumSortAscending, visibleAlbums),
-            contentKey = { it.first to it.second },
-        ) { state ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
@@ -169,7 +182,7 @@ fun AlbumsScreen(
             }
 
             if (!isLoading) {
-                items(state.third, key = { it.bucketId }, contentType = { "album" }) { album ->
+                items(visibleAlbums, key = { it.bucketId }, contentType = { "album" }) { album ->
                     AlbumCard(
                         album = album,
                         thumbnailSizePx = albumPreviewSizePx,
@@ -177,7 +190,20 @@ fun AlbumsScreen(
                         pinned = album.bucketId.toString() in settings.pinnedAlbumIds,
                         onClick = { onOpenAlbum(album.bucketId) },
                         onLongClick = { actionAlbum = album },
-                        modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring),
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = androidx.compose.animation.core.tween(220),
+                                placementSpec = SpringSpecs.OffsetSpring,
+                                fadeOutSpec = androidx.compose.animation.core.tween(180),
+                            )
+                            .graphicsLayer {
+                                val p = sortAnimProgress.value
+                                val offsetPx = (1f - p) * 24.dp.toPx()
+                                val s = 0.94f + 0.06f * p
+                                translationY = offsetPx
+                                scaleX = s
+                                scaleY = s
+                            },
                     )
                 }
             }
@@ -275,7 +301,6 @@ fun AlbumsScreen(
                 }
             }
         }
-        }
 
 
 
@@ -315,13 +340,22 @@ fun AlbumsScreen(
         }
 
         moveAlbum?.let { album ->
+            val idx = albums.indexOfFirst { it.bucketId == album.bucketId }
+            val isPinned = album.bucketId.toString() in settings.pinnedAlbumIds
+            val pinnedCount = albums.count { it.bucketId.toString() in settings.pinnedAlbumIds }
+            val canMoveUp = if (isPinned) idx > 0 else idx > (if (pinnedCount >= 4) 4 else 0)
+            val canMoveDown = if (isPinned) {
+                idx in 0 until albums.lastIndex.coerceAtMost(3)
+            } else {
+                idx in 0 until albums.lastIndex
+            }
             AlbumMoveDialog(
                 album = album,
-                canMoveUp = albums.indexOfFirst { it.bucketId == album.bucketId } > 0,
-                canMoveDown = albums.indexOfFirst { it.bucketId == album.bucketId } in 0 until albums.lastIndex,
+                canMoveUp = canMoveUp,
+                canMoveDown = canMoveDown,
                 onMove = { direction ->
                     if (vm.moveAlbum(album, albums, direction)) {
-                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_moved))
+                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_reordered))
                     }
                     moveAlbum = null
                 },

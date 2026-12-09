@@ -67,6 +67,7 @@
     <string name="toast_album_created">تم إنشاء "%1$s"</string>
     <string name="toast_album_deleted">تم حذف "%1$s"</string>
     <string name="toast_album_moved">تم نقل %1$d عنصر إلى %2$s</string>
+    <string name="toast_album_reordered">تم نقل الألبوم</string>
     <string name="toast_album_renamed">تمت إعادة التسمية إلى %1$s</string>
     <string name="album_empty_title">ألبوم فارغ</string>
     <string name="album_empty_subtitle">لا توجد وسائط داخل هذا المجلد بعد.</string>

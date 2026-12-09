@@ -19,7 +19,7 @@ enum class AlbumSortMode {
     DEFAULT,
     NAME,
     DATE_MODIFIED,
-    ITEM_COUNT,
+    FILE_SIZE,
 }
 
 /** Bottom navigation bar layout style in portrait mode. */

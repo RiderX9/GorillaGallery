@@ -106,7 +106,7 @@ fun AlbumSortAndOrderDialog(
             stringResource(R.string.sort_default) to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.DEFAULT),
             stringResource(R.string.sort_date_modified) to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.DATE_MODIFIED),
             nameLabel to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.NAME),
-            stringResource(R.string.sort_item_count) to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.ITEM_COUNT),
+            stringResource(R.string.sort_file_size) to (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.FILE_SIZE),
         ),
         sortAscending = sortAscending,
         onSelectOption = { index ->
@@ -114,7 +114,7 @@ fun AlbumSortAndOrderDialog(
                 0 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.DEFAULT); onSortAscendingChange(false) }
                 1 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.DATE_MODIFIED); onSortAscendingChange(false) }
                 2 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.NAME); onSortAscendingChange(true) }
-                3 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.ITEM_COUNT); onSortAscendingChange(false) }
+                3 -> { onSortModeChange(com.gorilla.gallery.data.settings.AlbumSortMode.FILE_SIZE); onSortAscendingChange(false) }
             }
         },
         onSortAscendingChange = onSortAscendingChange,

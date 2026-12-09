@@ -67,6 +67,7 @@
     <string name="toast_album_created">Criado "%1$s"</string>
     <string name="toast_album_deleted">Excluído "%1$s"</string>
     <string name="toast_album_moved">%1$d item(ns) movido(s) para %2$s</string>
+    <string name="toast_album_reordered">Álbum movido</string>
     <string name="toast_album_renamed">Renomeado para %1$s</string>
     <string name="album_empty_title">Álbum vazio</string>
     <string name="album_empty_subtitle">Nenhuma mídia dentro desta pasta ainda.</string>

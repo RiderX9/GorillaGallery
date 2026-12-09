@@ -67,6 +67,7 @@
     <string name="toast_album_created">Utworzono „%1$s”</string>
     <string name="toast_album_deleted">Usunięto „%1$s”</string>
     <string name="toast_album_moved">Przeniesiono %1$d elementów do %2$s</string>
+    <string name="toast_album_reordered">Przeniesiono album</string>
     <string name="toast_album_renamed">Zmieniono nazwę na %1$s</string>
     <string name="album_empty_title">Pusty album</string>
     <string name="album_empty_subtitle">Brak multimediów w tym folderze.</string>

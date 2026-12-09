@@ -67,6 +67,7 @@
     <string name="toast_album_created">«%1$s» ایجاد شد</string>
     <string name="toast_album_deleted">«%1$s» حذف شد</string>
     <string name="toast_album_moved">%1$d مورد به %2$s منتقل شد</string>
+    <string name="toast_album_reordered">آلبوم جابه‌جا شد</string>
     <string name="toast_album_renamed">به %1$s تغییر نام یافت</string>
     <string name="album_empty_title">آلبوم خالی</string>
     <string name="album_empty_subtitle">هنوز رسانه‌ای در این پوشه وجود ندارد.</string>

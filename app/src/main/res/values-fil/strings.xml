@@ -67,6 +67,7 @@
     <string name="toast_album_created">Nagawa na ang "%1$s"</string>
     <string name="toast_album_deleted">Nabura na ang "%1$s"</string>
     <string name="toast_album_moved">Nailipat ang %1$d na item sa %2$s</string>
+    <string name="toast_album_reordered">Nailipat ang album</string>
     <string name="toast_album_renamed">Pinalitan ang pangalan sa %1$s</string>
     <string name="album_empty_title">Walang lamang album</string>
     <string name="album_empty_subtitle">Wala pang media sa loob ng folder na ito.</string>

@@ -20,28 +20,60 @@ class AlbumsViewModel(private val container: AppContainer) : ViewModel() {
         combine(
             container.albumRepository.albums,
             container.settingsRepository.settings,
-        ) { rawAlbums, settings ->
+            container.albumRepository.hasCustomOrder,
+        ) { rawAlbums, settings, hasCustomOrder ->
             val pinnedIds = settings.pinnedAlbumIds
-            val pinned = rawAlbums.filter { it.bucketId.toString() in pinnedIds }
             val unpinned = rawAlbums.filterNot { it.bucketId.toString() in pinnedIds }
-            val sortedUnpinned = when (settings.albumSortMode) {
-                AlbumSortMode.DEFAULT -> {
-                    if (settings.albumSortAscending) unpinned.reversed() else unpinned
-                }
-                AlbumSortMode.NAME -> {
-                    val base = unpinned.sortedBy { it.name.lowercase() }
-                    if (settings.albumSortAscending) base else base.reversed()
-                }
-                AlbumSortMode.DATE_MODIFIED -> {
-                    val base = unpinned.sortedBy { it.latestDateModifiedSec }
-                    if (settings.albumSortAscending) base else base.reversed()
-                }
-                AlbumSortMode.ITEM_COUNT -> {
-                    val base = unpinned.sortedBy { it.itemCount }
-                    if (settings.albumSortAscending) base else base.reversed()
+            val sortedUnpinned = if (hasCustomOrder) {
+                unpinned
+            } else {
+                when (settings.albumSortMode) {
+                    AlbumSortMode.DEFAULT -> {
+                        if (settings.albumSortAscending) unpinned.reversed() else unpinned
+                    }
+                    AlbumSortMode.NAME -> {
+                        val base = unpinned.sortedBy { it.name.lowercase() }
+                        if (settings.albumSortAscending) base else base.reversed()
+                    }
+                    AlbumSortMode.DATE_MODIFIED -> {
+                        val base = unpinned.sortedBy { it.latestDateModifiedSec }
+                        if (settings.albumSortAscending) base else base.reversed()
+                    }
+                    AlbumSortMode.FILE_SIZE -> {
+                        val base = unpinned.sortedBy { it.totalSizeBytes }
+                        if (settings.albumSortAscending) base else base.reversed()
+                    }
                 }
             }
-            pinned + sortedUnpinned
+            if (pinnedIds.isEmpty()) {
+                sortedUnpinned
+            } else {
+                val totalCount = rawAlbums.size
+                val topLimit = totalCount.coerceAtMost(4)
+                val result = arrayOfNulls<Album>(totalCount)
+                val overflowPinned = mutableListOf<Album>()
+                rawAlbums.forEachIndexed { rawIdx, album ->
+                    if (album.bucketId.toString() in pinnedIds) {
+                        if (rawIdx < topLimit && result[rawIdx] == null) {
+                            result[rawIdx] = album
+                        } else {
+                            overflowPinned += album
+                        }
+                    }
+                }
+                for (album in overflowPinned) {
+                    val freeIdx = (0 until topLimit).firstOrNull { result[it] == null }
+                        ?: result.indexOfFirst { it == null }
+                    if (freeIdx != -1) result[freeIdx] = album
+                }
+                val unpinnedIter = sortedUnpinned.iterator()
+                for (i in result.indices) {
+                    if (result[i] == null && unpinnedIter.hasNext()) {
+                        result[i] = unpinnedIter.next()
+                    }
+                }
+                result.filterNotNull()
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Same Loading contract as the Timeline: stay in Loading until the library has items or the
@@ -92,10 +124,12 @@ class AlbumsViewModel(private val container: AppContainer) : ViewModel() {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun setAlbumSortMode(mode: AlbumSortMode) {
+        container.albumRepository.clearAlbumOrder()
         viewModelScope.launch { container.settingsRepository.setAlbumSortMode(mode) }
     }
 
     fun setAlbumSortAscending(asc: Boolean) {
+        container.albumRepository.clearAlbumOrder()
         viewModelScope.launch { container.settingsRepository.setAlbumSortAscending(asc) }
     }
 

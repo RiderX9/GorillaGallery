@@ -150,6 +150,8 @@ fun AlbumHeader(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
                             lineHeight = 11.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             color = appColors.textSecondary
                         )
                     }

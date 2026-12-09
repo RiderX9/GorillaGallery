@@ -15,8 +15,8 @@ android {
         applicationId = "com.gorilla.gallery"
         minSdk = 31
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.26"
+        versionCode = 27
+        versionName = "1.27"
 
         vectorDrawables { useSupportLibrary = true }
     }

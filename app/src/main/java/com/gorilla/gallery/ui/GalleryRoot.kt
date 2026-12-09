@@ -489,6 +489,17 @@ private fun MainShell(
     val autoHide = appSettings.autoHideBottomBar
     var isBottomBarAutoHidden by remember { mutableStateOf(false) }
 
+    var pendingUpdate by remember { mutableStateOf<com.gorilla.gallery.utils.GithubReleaseUpdate?>(null) }
+    var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val result = com.gorilla.gallery.utils.checkLatestGithubUpdate()
+        if (result is com.gorilla.gallery.utils.UpdateCheckResult.UpdateAvailable &&
+            result.release.version != dismissedUpdateVersion
+        ) {
+            pendingUpdate = result.release
+        }
+    }
+
     CompositionLocalProvider(
         LocalLiquidGlassContentBackdrop provides contentBackdrop,
         LocalBottomBarScrollListener provides { isBottomBarAutoHidden = it }
@@ -719,6 +730,25 @@ private fun MainShell(
                     }
                 }
             } // AnimatedVisibility
+
+            pendingUpdate?.let { release ->
+                val context = androidx.compose.ui.platform.LocalContext.current
+                com.gorilla.gallery.ui.screens.settings.UpdateBottomSheet(
+                    version = release.version,
+                    downloadUrl = release.downloadUrl,
+                    releaseNotes = release.releaseNotes,
+                    expectedSizeBytes = release.sizeBytes,
+                    onOpenFallbackUrl = { url ->
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        )
+                    },
+                    onDismiss = {
+                        dismissedUpdateVersion = release.version
+                        pendingUpdate = null
+                    },
+                )
+            }
         } // Box
     } // CompositionLocalProvider
 } // MainShell

@@ -67,6 +67,7 @@
     <string name="toast_album_created">Created "%1$s"</string>
     <string name="toast_album_deleted">Deleted "%1$s"</string>
     <string name="toast_album_moved">Moved %1$d item(s) to %2$s</string>
+    <string name="toast_album_reordered">Album moved</string>
     <string name="toast_album_renamed">Renamed to %1$s</string>
     <string name="album_empty_title">Empty album</string>
     <string name="album_empty_subtitle">No media inside this folder yet.</string>
