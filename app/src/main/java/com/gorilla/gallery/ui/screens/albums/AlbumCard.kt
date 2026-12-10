@@ -222,25 +222,48 @@ private fun PreviewTile(item: MediaItem, thumbnailSizePx: Int, highQualityThumbn
     val app = context.applicationContext as GalleryApp
     var thumbnail by remember(item.id, item.uri) {
         mutableStateOf<Bitmap?>(
-            app.container.thumbnailRepository.getCached(item.id, thumbnailSizePx, item.dateModifiedSec, false)
-                ?: app.container.thumbnailRepository.getAnyCached(item.id, item.dateModifiedSec)
+            app.container.thumbnailRepository.getCached(
+                mediaId = item.id,
+                sizePx = thumbnailSizePx,
+                cacheVersion = item.dateModifiedSec,
+                highQuality = if (item.isSvg) highQualityThumbnails else false,
+                allowHighQualityDisk = item.isSvg,
+            ) ?: app.container.thumbnailRepository.getAnyCached(
+                mediaId = item.id,
+                cacheVersion = item.dateModifiedSec,
+                highQuality = if (item.isSvg) highQualityThumbnails else false,
+                allowHighQualityDisk = item.isSvg,
+            )
         )
     }
 
-    LaunchedEffect(item.id, item.uri, thumbnailSizePx, highQualityThumbnails) {
-        if (!highQualityThumbnails) {
-            thumbnail = app.container.thumbnailRepository.load(
+    LaunchedEffect(item.id, item.uri, item.dateModifiedSec, thumbnailSizePx, highQualityThumbnails) {
+        if (!highQualityThumbnails || item.isSvg) {
+            val loaded = app.container.thumbnailRepository.load(
                 uri = item.uri,
                 mediaId = item.id,
                 sizePx = thumbnailSizePx,
                 cacheVersion = item.dateModifiedSec,
                 highQuality = highQualityThumbnails,
+                path = item.absolutePath,
             )
+            if (loaded != null) {
+                thumbnail = loaded
+            }
         }
     }
 
     Box(modifier.background(Color.White.copy(alpha = 0.06f))) {
-        if (thumbnail != null && !highQualityThumbnails) {
+        if (item.isSvg) {
+            thumbnail?.let { bmp ->
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = item.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        } else if (thumbnail != null && !highQualityThumbnails) {
             Image(
                 bitmap = thumbnail!!.asImageBitmap(),
                 contentDescription = item.displayName,

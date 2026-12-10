@@ -273,6 +273,8 @@
     <string name="action_rotate_text">テキストを回転</string>
     <string name="editor_load_error">写真を読み込めませんでした</string>
     <string name="action_retry">再試行</string>
+    <string name="action_install">インストール</string>
+    <string name="update_download_failed">ダウンロードに失敗しました</string>
     <string name="toast_photo_saved">ギャラリーに保存しました</string>
     <string name="toast_photo_overwritten">元の写真を上書きしました</string>
     <string name="toast_save_failed">保存に失敗しました: %1$s</string>

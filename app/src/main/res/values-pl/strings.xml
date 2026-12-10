@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Obróć tekst</string>
     <string name="editor_load_error">Nie udało się wczytać zdjęcia</string>
     <string name="action_retry">Ponów</string>
+    <string name="action_install">Zainstaluj</string>
+    <string name="update_download_failed">Pobieranie nie powiodło się</string>
     <string name="toast_photo_saved">Zapisano w galerii</string>
     <string name="toast_photo_overwritten">Nadpisano oryginał</string>
     <string name="toast_save_failed">Zapisywanie nie powiodło się: %1$s</string>

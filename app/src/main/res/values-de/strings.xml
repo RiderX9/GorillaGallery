@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Text drehen</string>
     <string name="editor_load_error">Foto konnte nicht geladen werden</string>
     <string name="action_retry">Wiederholen</string>
+    <string name="action_install">Installieren</string>
+    <string name="update_download_failed">Download fehlgeschlagen</string>
     <string name="toast_photo_saved">In Galerie gespeichert</string>
     <string name="toast_photo_overwritten">Original überschrieben</string>
     <string name="toast_save_failed">Speichern fehlgeschlagen: %1$s</string>

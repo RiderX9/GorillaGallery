@@ -273,6 +273,8 @@
     <string name="action_rotate_text">旋转文字</string>
     <string name="editor_load_error">无法加载照片</string>
     <string name="action_retry">重试</string>
+    <string name="action_install">安装</string>
+    <string name="update_download_failed">下载失败</string>
     <string name="toast_photo_saved">已保存到图库</string>
     <string name="toast_photo_overwritten">已覆盖原图</string>
     <string name="toast_save_failed">保存失败：%1$s</string>

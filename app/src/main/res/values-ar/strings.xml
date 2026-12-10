@@ -273,6 +273,8 @@
     <string name="action_rotate_text">تدوير النص</string>
     <string name="editor_load_error">تعذر تحميل الصورة</string>
     <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_install">تثبيت</string>
+    <string name="update_download_failed">فشل التنزيل</string>
     <string name="toast_photo_saved">تم الحفظ في المعرض</string>
     <string name="toast_photo_overwritten">تم استبدال الصورة الأصلية</string>
     <string name="toast_save_failed">فشل الحفظ: %1$s</string>

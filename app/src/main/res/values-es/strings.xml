@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Girar texto</string>
     <string name="editor_load_error">No se pudo cargar la foto</string>
     <string name="action_retry">Reintentar</string>
+    <string name="action_install">Instalar</string>
+    <string name="update_download_failed">Error al descargar</string>
     <string name="toast_photo_saved">Guardado en la galería</string>
     <string name="toast_photo_overwritten">Original sobrescrito</string>
     <string name="toast_save_failed">Error al guardar: %1$s</string>

@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Pivoter le texte</string>
     <string name="editor_load_error">Impossible de charger la photo</string>
     <string name="action_retry">Réessayer</string>
+    <string name="action_install">Installer</string>
+    <string name="update_download_failed">Échec du téléchargement</string>
     <string name="toast_photo_saved">Enregistré dans la galerie</string>
     <string name="toast_photo_overwritten">Original écrasé</string>
     <string name="toast_save_failed">Échec de l\'enregistrement : %1$s</string>

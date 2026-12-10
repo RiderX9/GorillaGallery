@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Ruota testo</string>
     <string name="editor_load_error">Impossibile caricare la foto</string>
     <string name="action_retry">Riprova</string>
+    <string name="action_install">Installa</string>
+    <string name="update_download_failed">Download non riuscito</string>
     <string name="toast_photo_saved">Salvato nella galleria</string>
     <string name="toast_photo_overwritten">Originale sovrascritto</string>
     <string name="toast_save_failed">Salvataggio non riuscito: %1$s</string>

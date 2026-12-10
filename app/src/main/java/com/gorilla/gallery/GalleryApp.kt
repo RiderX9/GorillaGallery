@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.decode.ImageDecoderDecoder
 import coil.decode.VideoFrameDecoder
 import coil.memory.MemoryCache
 import com.gorilla.gallery.data.db.AppDatabase
@@ -61,6 +62,7 @@ class AppContainer(app: GalleryApp) {
     /** Single Coil loader that also renders video first-frames as thumbnails and decodes SVGs. */
     val imageLoader: ImageLoader = ImageLoader.Builder(context)
         .components {
+            add(ImageDecoderDecoder.Factory())
             add(VideoFrameDecoder.Factory())
             add(WhiteBgSvgDecoderFactory())
         }

@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Повернуть текст</string>
     <string name="editor_load_error">Не удалось загрузить фото</string>
     <string name="action_retry">Повторить</string>
+    <string name="action_install">Установить</string>
+    <string name="update_download_failed">Ошибка загрузки</string>
     <string name="toast_photo_saved">Сохранено в галерее</string>
     <string name="toast_photo_overwritten">Оригинал перезаписан</string>
     <string name="toast_save_failed">Ошибка сохранения: %1$s</string>

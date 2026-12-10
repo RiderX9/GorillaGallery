@@ -180,7 +180,7 @@ fun UpdateBottomSheet(
             }.onFailure { err ->
                 targetFile.delete()
                 if (err !is kotlinx.coroutines.CancellationException) {
-                    stage = UpdateSheetStage.Failed(err.message ?: "Download failed")
+                    stage = UpdateSheetStage.Failed(err.message ?: context.getString(R.string.update_download_failed))
                 }
             }
         }
@@ -398,8 +398,8 @@ fun UpdateBottomSheet(
                 if (stage !is UpdateSheetStage.Downloading) {
                     val primaryInteraction = remember { MutableInteractionSource() }
                     val primaryLabel = when (stage) {
-                        is UpdateSheetStage.ReadyToInstall -> "Install"
-                        is UpdateSheetStage.Failed -> "Retry"
+                        is UpdateSheetStage.ReadyToInstall -> stringResource(R.string.action_install)
+                        is UpdateSheetStage.Failed -> stringResource(R.string.action_retry)
                         else -> stringResource(R.string.action_download)
                     }
                     Row(

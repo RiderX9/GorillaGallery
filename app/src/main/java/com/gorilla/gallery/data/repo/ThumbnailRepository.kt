@@ -54,16 +54,61 @@ class ThumbnailRepository(private val context: Context) {
 
     private val diskCacheDir = java.io.File(context.noBackupFilesDir, "thumbnails").apply { mkdirs() }
 
-    fun getCached(mediaId: Long, sizePx: Int, cacheVersion: Long = 0L, highQuality: Boolean = false): Bitmap? {
+    private fun decodeDiskCacheFile(diskFile: java.io.File, allowRawF16: Boolean = true): Bitmap? {
+        if (!diskFile.exists() || diskFile.length() <= 0L) return null
+        return runCatching {
+            val firstByte = java.io.FileInputStream(diskFile).use { it.read() }
+            if (firstByte == 1 && diskFile.length() > 13L) {
+                if (!allowRawF16) return@runCatching null
+                java.io.FileInputStream(diskFile).channel.use { channel ->
+                    val header = java.nio.ByteBuffer.allocate(13)
+                    channel.read(header)
+                    header.rewind()
+                    val type = header.get().toInt()
+                    if (type == 1) {
+                        val w = header.int
+                        val h = header.int
+                        val csId = header.int
+                        if (w > 0 && h > 0 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            val cs = if (csId >= 0 && csId < android.graphics.ColorSpace.Named.values().size) {
+                                android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.values()[csId])
+                            } else {
+                                val bt2020 = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.BT2020) as android.graphics.ColorSpace.Rgb
+                                android.graphics.ColorSpace.Rgb("BT2020_Gamma29", bt2020.primaries, bt2020.whitePoint, 2.9)
+                            }
+                            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGBA_F16, true, cs)
+                            val expectedBytes = bmp.allocationByteCount.toLong()
+                            if (channel.size() - 13L >= expectedBytes) {
+                                val mappedBuffer = channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 13, expectedBytes)
+                                bmp.copyPixelsFromBuffer(mappedBuffer)
+                                bmp
+                            } else {
+                                bmp.recycle()
+                                null
+                            }
+                        } else null
+                    } else null
+                }
+            } else {
+                android.graphics.BitmapFactory.decodeFile(diskFile.absolutePath)
+            }
+        }.getOrNull()
+    }
+
+    fun getCached(
+        mediaId: Long,
+        sizePx: Int,
+        cacheVersion: Long = 0L,
+        highQuality: Boolean = false,
+        allowHighQualityDisk: Boolean = false,
+    ): Bitmap? {
         val key = cacheKey(mediaId, sizePx, cacheVersion, highQuality)
         val mem = cache.get(key)
         if (mem != null) return mem
 
-        val diskFile = java.io.File(diskCacheDir, key)
-        if (diskFile.exists() && diskFile.length() > 0L) {
-            val fromDisk = runCatching {
-                if (highQuality) null else android.graphics.BitmapFactory.decodeFile(diskFile.absolutePath)
-            }.getOrNull()
+        if (!highQuality || allowHighQualityDisk) {
+            val diskFile = java.io.File(diskCacheDir, key)
+            val fromDisk = decodeDiskCacheFile(diskFile, allowRawF16 = allowHighQualityDisk)
             if (fromDisk != null) {
                 cache.put(key, fromDisk)
                 return fromDisk
@@ -72,7 +117,12 @@ class ThumbnailRepository(private val context: Context) {
         return null
     }
 
-    fun getAnyCached(mediaId: Long, cacheVersion: Long = 0L, highQuality: Boolean = false): Bitmap? {
+    fun getAnyCached(
+        mediaId: Long,
+        cacheVersion: Long = 0L,
+        highQuality: Boolean = false,
+        allowHighQualityDisk: Boolean = false,
+    ): Bitmap? {
         val prefix = "thumb_${mediaId}_"
         val suffixMatch = "_${cacheVersion}_"
         
@@ -94,12 +144,17 @@ class ThumbnailRepository(private val context: Context) {
         
         if (memMatch?.value != null) return memMatch.value
 
-        if (!highQuality) {
-            val matchingDisk = diskCacheDir.listFiles { file -> 
-                file.name.startsWith(prefix) && file.name.contains(suffixMatch) && file.length() > 0L
-            }?.firstOrNull()
-            if (matchingDisk != null) {
-                val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(matchingDisk.absolutePath) }.getOrNull()
+        if (!highQuality || allowHighQualityDisk) {
+            val preferredSuffix = "_$highQuality"
+            val matchingDiskFiles = diskCacheDir.listFiles { file ->
+                file.name.startsWith(prefix) &&
+                    file.name.contains(suffixMatch) &&
+                    !file.name.endsWith(".tmp") &&
+                    file.length() > 0L
+            }?.sortedByDescending { it.name.endsWith(preferredSuffix) }.orEmpty()
+
+            for (matchingDisk in matchingDiskFiles) {
+                val bmp = decodeDiskCacheFile(matchingDisk, allowRawF16 = allowHighQualityDisk)
                 if (bmp != null) {
                     cache.put(matchingDisk.name, bmp)
                     return bmp
@@ -128,37 +183,7 @@ class ThumbnailRepository(private val context: Context) {
             // Check disk cache
             val diskFile = java.io.File(diskCacheDir, key)
             val bitmapFromDisk = withContext(Dispatchers.IO) {
-                if (diskFile.exists()) {
-                    runCatching {
-                        if (highQuality) {
-                            java.io.FileInputStream(diskFile).channel.use { channel ->
-                                val header = java.nio.ByteBuffer.allocate(13)
-                                channel.read(header)
-                                header.rewind()
-                                val type = header.get().toInt()
-                                if (type == 1) {
-                                    val w = header.int
-                                    val h = header.int
-                                    val csId = header.int
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                        val cs = if (csId >= 0 && csId < android.graphics.ColorSpace.Named.values().size) {
-                                            android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.values()[csId])
-                                        } else {
-                                            val bt2020 = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.BT2020) as android.graphics.ColorSpace.Rgb
-                                            android.graphics.ColorSpace.Rgb("BT2020_Gamma29", bt2020.primaries, bt2020.whitePoint, 2.9)
-                                        }
-                                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGBA_F16, true, cs)
-                                        val mappedBuffer = channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 13, channel.size() - 13)
-                                        bmp.copyPixelsFromBuffer(mappedBuffer)
-                                        bmp
-                                    } else null
-                                } else null
-                            }
-                        } else {
-                            android.graphics.BitmapFactory.decodeFile(diskFile.absolutePath)
-                        }
-                    }.getOrNull()
-                } else null
+                decodeDiskCacheFile(diskFile, allowRawF16 = true)
             }
             if (bitmapFromDisk != null) {
                 cache.put(key, bitmapFromDisk)
@@ -166,6 +191,7 @@ class ThumbnailRepository(private val context: Context) {
             }
 
             // Generate thumbnail
+            var isSvgItem = false
             val bitmap = withContext(Dispatchers.IO) {
                 val mimeType = runCatching { resolver.getType(uri) }.getOrNull()
                 val isSvg = mimeType == "image/svg+xml" ||
@@ -173,6 +199,7 @@ class ThumbnailRepository(private val context: Context) {
                     path?.endsWith(".svg+xml", ignoreCase = true) == true ||
                     uri.toString().endsWith(".svg", ignoreCase = true) ||
                     uri.toString().endsWith(".svg+xml", ignoreCase = true)
+                isSvgItem = isSvg
                 if (isSvg) {
                     decodeSvgThumbnail(uri, path ?: "", if (highQuality) sizePx * 2 else sizePx, mediaId)
                 } else if (highQuality) {
@@ -215,11 +242,12 @@ class ThumbnailRepository(private val context: Context) {
             }
             if (bitmap != null) {
                 cache.put(key, bitmap)
-                // Save to disk cache asynchronously so the decoded bitmap returns immediately to UI
+                // Save to disk cache asynchronously via atomic temp-file rename so cold starts never read partial files
                 ioScope.launch {
+                    val tmpFile = java.io.File(diskCacheDir, "$key.tmp")
                     runCatching {
-                        if (highQuality && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                            java.io.FileOutputStream(diskFile).channel.use { channel ->
+                        if (highQuality && !isSvgItem && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            java.io.FileOutputStream(tmpFile).channel.use { channel ->
                                 val sw = if (bitmap.config != Bitmap.Config.RGBA_F16) {
                                     bitmap.copy(Bitmap.Config.RGBA_F16, false)
                                 } else bitmap
@@ -241,13 +269,24 @@ class ThumbnailRepository(private val context: Context) {
                                     if (sw !== bitmap) sw.recycle()
                                 }
                             }
-                        } else {
-                            if (!highQuality) {
-                                java.io.FileOutputStream(diskFile).use { out ->
-                                    bitmap.compress(Bitmap.CompressFormat.WEBP, 80, out)
-                                }
+                            if (tmpFile.exists() && tmpFile.length() > 13L) {
+                                tmpFile.renameTo(diskFile)
+                            } else {
+                                tmpFile.delete()
+                            }
+                        } else if (!highQuality || isSvgItem) {
+                            java.io.FileOutputStream(tmpFile).use { out ->
+                                val quality = if (isSvgItem && highQuality) 90 else 80
+                                bitmap.compress(Bitmap.CompressFormat.WEBP, quality, out)
+                            }
+                            if (tmpFile.exists() && tmpFile.length() > 0L) {
+                                tmpFile.renameTo(diskFile)
+                            } else {
+                                tmpFile.delete()
                             }
                         }
+                    }.onFailure {
+                        tmpFile.delete()
                     }
                 }
             }

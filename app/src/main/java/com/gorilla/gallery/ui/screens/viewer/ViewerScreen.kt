@@ -1,7 +1,6 @@
 package com.gorilla.gallery.ui.screens.viewer
 
 import androidx.compose.runtime.setValue
-
 import androidx.compose.runtime.getValue
 
 import androidx.activity.compose.BackHandler
@@ -70,10 +69,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -449,7 +450,20 @@ fun ViewerScreen(
     } else {
         Color.Black.copy(alpha = 0.10f)
     }
-    val viewerContentBackdrop = rememberLayerBackdrop()
+    val isCurrentGif = current.mimeType.equals("image/gif", ignoreCase = true) ||
+        current.displayName.endsWith(".gif", ignoreCase = true)
+    var activeGifBackdrop by remember { mutableStateOf<com.kyant.backdrop.Backdrop?>(null) }
+    val activeGifFrameTick = remember { mutableIntStateOf(0) }
+    LaunchedEffect(isCurrentGif) {
+        if (!isCurrentGif) activeGifBackdrop = null
+    }
+    val viewerContentBackdrop = rememberLayerBackdrop {
+        if (isCurrentGif) {
+            @Suppress("UNUSED_VARIABLE")
+            val tick = activeGifFrameTick.intValue
+        }
+        drawContent()
+    }
 
     CompositionLocalProvider(LocalLiquidGlassContentBackdrop provides viewerContentBackdrop) {
     Box(Modifier.fillMaxSize()) {
@@ -563,7 +577,13 @@ fun ViewerScreen(
         Box(
             Modifier
                 .fillMaxSize()
-                .then(if (dismissProgress < 0.02f) Modifier.layerBackdrop(viewerContentBackdrop) else Modifier)
+                .then(
+                    if (dismissProgress < 0.02f) {
+                        Modifier.layerBackdrop(viewerContentBackdrop)
+                    } else {
+                        Modifier
+                    }
+                )
                 .pointerInput(pageScale <= 1.01f && !isEditorOpen) {
                     if (pageScale <= 1.01f && !isEditorOpen) {
                         awaitPointerEventScope {
@@ -728,6 +748,12 @@ fun ViewerScreen(
                     zoomDurationMs = zoomDurationMs,
                     skipEnterAnimation = skipEnterAnimation,
                     onProvideBackdrop = { activeVideoBackdrop = it },
+                    onProvideGifBackdrop = { backdrop ->
+                        if (page == pagerState.currentPage) activeGifBackdrop = backdrop
+                    },
+                    onGifFramePublished = {
+                        if (page == pagerState.currentPage) activeGifFrameTick.intValue++
+                    },
                     onVideoTextureUpdate = { view -> 
                         if (view != null) app.videoTextureViews[item.id] = view 
                         else app.videoTextureViews.remove(item.id) 
@@ -824,7 +850,11 @@ fun ViewerScreen(
         }
     }
 
-    val dialogBackdrop = if (current.isVideo) activeVideoBackdrop else null
+    val dialogBackdrop = when {
+        current.isVideo -> activeVideoBackdrop
+        isCurrentGif -> activeGifBackdrop
+        else -> null
+    }
     CompositionLocalProvider(LocalLiquidGlassContentBackdrop provides (dialogBackdrop ?: LocalLiquidGlassContentBackdrop.current)) {
     if (showInfo) {
         PhotoInfoSheet(
@@ -1138,6 +1168,8 @@ private fun ZoomablePage(
     zoomDurationMs: Int = 350,
     skipEnterAnimation: Boolean = false,
     onProvideBackdrop: (com.kyant.backdrop.Backdrop) -> Unit = {},
+    onProvideGifBackdrop: (com.kyant.backdrop.Backdrop?) -> Unit = {},
+    onGifFramePublished: () -> Unit = {},
     onVideoSize: (Int, Int) -> Unit = { _, _ -> },
     onVideoTextureUpdate: (android.view.TextureView?) -> Unit = {},
     onVideoFirstFrameRendered: () -> Unit = {},
@@ -1196,8 +1228,9 @@ private fun ZoomablePage(
         }
     }
     var videoSize by remember(item.id) { mutableStateOf<IntSize?>(null) }
-    val effectiveWidth = (svgSize?.width ?: item.displayWidth).takeIf { it > 0 } ?: (videoSize?.width ?: 0)
-    val effectiveHeight = (svgSize?.height ?: item.displayHeight).takeIf { it > 0 } ?: (videoSize?.height ?: 0)
+    var gifSize by remember(item.id) { mutableStateOf<IntSize?>(null) }
+    val effectiveWidth = (svgSize?.width ?: item.displayWidth).takeIf { it > 0 } ?: (videoSize?.width ?: gifSize?.width ?: 0)
+    val effectiveHeight = (svgSize?.height ?: item.displayHeight).takeIf { it > 0 } ?: (videoSize?.height ?: gifSize?.height ?: 0)
 
     LaunchedEffect(effectiveWidth, effectiveHeight) {
         if (effectiveWidth > 0 && effectiveHeight > 0) {
@@ -1315,7 +1348,16 @@ private fun ZoomablePage(
                 onFirstFrameRendered = onVideoFirstFrameRendered
             )
         } else {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val isGif = item.mimeType.equals("image/gif", ignoreCase = true) ||
+                item.displayName.endsWith(".gif", ignoreCase = true)
+            var gifHasFrame by remember(item.id, item.uri, refreshTrigger) { mutableStateOf(false) }
+            var gifContainerCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { gifContainerCoords = it },
+                contentAlignment = Alignment.Center,
+            ) {
                 val zoomableImageState = me.saket.telephoto.zoomable.rememberZoomableImageState(zoomableState)
                 
                 // Manually animate the background fade out when high-res loads to prevent opening flicker
@@ -1334,7 +1376,7 @@ private fun ZoomablePage(
                 }
                 
                 // Instantly snap to 1f during dismiss to prevent dismiss flicker (no black frames)
-                val bgAlpha = if (dismissingMedia) 1f else loadedBgAlpha
+                val bgAlpha = if (dismissingMedia) 1f else if (isGif && gifHasFrame) 0f else loadedBgAlpha
                 val bgModifier = mediaLayerModifier.graphicsLayer { alpha = bgAlpha }
 
                 // Reuse the grid thumbnail underneath so huge photos never open on a black frame.
@@ -1359,7 +1401,7 @@ private fun ZoomablePage(
 
                 // Screen-sized smooth preview (always visible during dismiss, hidden during zoom)
                 // Shares Coil memory cache with ZoomableAsyncImage so it decodes instantly with 0 lag.
-                if (!item.isSvg) {
+                if (!item.isSvg && !isGif) {
                     coil.compose.AsyncImage(
                         model = coilRequest,
                         contentDescription = null,
@@ -1368,7 +1410,84 @@ private fun ZoomablePage(
                     )
                 }
 
+                if (isGif) {
+                    val shouldPlayGif = isCurrent && !dismissingMedia
+                    val gifPlayer = rememberGifFramePlayer(
+                        context = context,
+                        uri = item.uri,
+                        refreshTrigger = refreshTrigger,
+                        isPlaying = shouldPlayGif,
+                        onFramePublished = onGifFramePublished,
+                    )
+                    val previewImageBitmap = remember(previewBitmap) { previewBitmap?.asImageBitmap() }
+                    val latestPreviewImageBitmap by androidx.compose.runtime.rememberUpdatedState(previewImageBitmap)
+                    LaunchedEffect(gifPlayer.decodedSize) {
+                        gifPlayer.decodedSize?.let { gifSize = it }
+                    }
+                    LaunchedEffect(gifPlayer.frame) {
+                        if (gifPlayer.frame != null) {
+                            gifHasFrame = true
+                        }
+                    }
+                    val directGifBackdrop = remember(gifPlayer, zoomableState) {
+                        createDirectGifBackdrop(
+                            frameState = gifPlayer.frameState,
+                            fallbackPreviewProvider = { latestPreviewImageBitmap },
+                            containerCoordsProvider = { gifContainerCoords },
+                            zoomableState = zoomableState,
+                        )
+                    }
+                    LaunchedEffect(isCurrent, gifPlayer.fallbackToCoil, directGifBackdrop) {
+                        if (isCurrent) {
+                            onProvideGifBackdrop(if (gifPlayer.fallbackToCoil) null else directGifBackdrop)
+                        }
+                    }
 
+                    val gifZoomModifier = if (!isEditorOpen && !dismissingMedia) zoomModifier else Modifier
+                    if (!gifPlayer.fallbackToCoil) {
+                        val frame = gifPlayer.frame
+                        if (frame != null) {
+                            Image(
+                                bitmap = frame,
+                                contentDescription = item.displayName,
+                                contentScale = if (dismissTransform.crop) ContentScale.Crop else ContentScale.Fit,
+                                modifier = (if (dismissingMedia) bgModifier else Modifier.fillMaxSize().then(gifZoomModifier))
+                                    .graphicsLayer {
+                                        alpha = if (dismissingMedia && previewBitmap != null) 0f else 1f
+                                    },
+                            )
+                        }
+                    } else {
+                        var gifAnimatable by androidx.compose.runtime.remember(item.uri, refreshTrigger) {
+                            androidx.compose.runtime.mutableStateOf<android.graphics.drawable.Animatable?>(null)
+                        }
+                        androidx.compose.runtime.LaunchedEffect(gifAnimatable, shouldPlayGif) {
+                            val anim = gifAnimatable
+                            if (shouldPlayGif) {
+                                anim?.start()
+                            } else {
+                                anim?.stop()
+                            }
+                        }
+                        coil.compose.AsyncImage(
+                            model = coilRequest,
+                            contentDescription = item.displayName,
+                            contentScale = if (dismissTransform.crop) ContentScale.Crop else ContentScale.Fit,
+                            onSuccess = { state ->
+                                gifHasFrame = true
+                                val d = state.result.drawable
+                                val anim = (d as? android.graphics.drawable.Animatable)
+                                    ?: ((d as? coil.drawable.ScaleDrawable)?.child as? android.graphics.drawable.Animatable)
+                                gifAnimatable = anim
+                                if (shouldPlayGif) anim?.start() else anim?.stop()
+                            },
+                            modifier = (if (dismissingMedia) bgModifier else Modifier.fillMaxSize().then(gifZoomModifier))
+                                .graphicsLayer {
+                                    alpha = if (dismissingMedia && previewBitmap != null) 0f else 1f
+                                },
+                        )
+                    }
+                } else {
                     val doubleClickListener = androidx.compose.runtime.remember(containerSize, effectiveWidth, effectiveHeight, zoomAnimSpec) {
                         object : me.saket.telephoto.zoomable.DoubleClickToZoomListener {
                             override suspend fun onDoubleClick(state: me.saket.telephoto.zoomable.ZoomableState, centroid: androidx.compose.ui.geometry.Offset) {
@@ -1404,6 +1523,7 @@ private fun ZoomablePage(
                         onClick = { onTap() },
                         onDoubleClick = doubleClickListener
                     )
+                }
             }
         }
     }

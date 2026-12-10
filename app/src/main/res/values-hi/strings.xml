@@ -273,6 +273,8 @@
     <string name="action_rotate_text">टेक्स्ट घुमाएं</string>
     <string name="editor_load_error">फ़ोटो लोड नहीं हो सकी</string>
     <string name="action_retry">पुनः प्रयास करें</string>
+    <string name="action_install">इंस्टॉल करें</string>
+    <string name="update_download_failed">डाउनलोड विफल रहा</string>
     <string name="toast_photo_saved">गैलरी में सेव किया गया</string>
     <string name="toast_photo_overwritten">मूल फ़ोटो ओवरराइट की गई</string>
     <string name="toast_save_failed">सेव करने में विफल: %1$s</string>

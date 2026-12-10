@@ -273,6 +273,8 @@
     <string name="action_rotate_text">I-rotate ang Teksto</string>
     <string name="editor_load_error">Hindi ma-load ang larawan</string>
     <string name="action_retry">Subukang Muli</string>
+    <string name="action_install">I-install</string>
+    <string name="update_download_failed">Nabigo ang pag-download</string>
     <string name="toast_photo_saved">Na-save sa gallery</string>
     <string name="toast_photo_overwritten">Napatungan ang orihinal</string>
     <string name="toast_save_failed">Nabigong i-save: %1$s</string>

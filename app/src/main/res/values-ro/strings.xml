@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Rotește text</string>
     <string name="editor_load_error">Fotografia nu a putut fi încărcată</string>
     <string name="action_retry">Reîncearcă</string>
+    <string name="action_install">Instalează</string>
+    <string name="update_download_failed">Descărcarea a eșuat</string>
     <string name="toast_photo_saved">Salvat în galerie</string>
     <string name="toast_photo_overwritten">Originalul a fost suprascris</string>
     <string name="toast_save_failed">Salvarea a eșuat: %1$s</string>

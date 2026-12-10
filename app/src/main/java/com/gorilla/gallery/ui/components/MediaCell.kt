@@ -81,10 +81,20 @@ fun MediaCell(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 380f),
         label = "cellScale",
     )
-    var thumbnail by remember(item.id, item.uri, thumbnailSizePx) { 
+    var thumbnail by remember(item.id, item.uri) { 
         mutableStateOf<Bitmap?>(
-            app.container.thumbnailRepository.getCached(item.id, thumbnailSizePx, item.dateModifiedSec, highQualityThumbnails)
-                ?: app.container.thumbnailRepository.getAnyCached(item.id, item.dateModifiedSec, highQualityThumbnails)
+            app.container.thumbnailRepository.getCached(
+                mediaId = item.id,
+                sizePx = thumbnailSizePx,
+                cacheVersion = item.dateModifiedSec,
+                highQuality = highQualityThumbnails,
+                allowHighQualityDisk = item.isSvg,
+            ) ?: app.container.thumbnailRepository.getAnyCached(
+                mediaId = item.id,
+                cacheVersion = item.dateModifiedSec,
+                highQuality = highQualityThumbnails,
+                allowHighQualityDisk = item.isSvg,
+            )
         ) 
     }
     val hadThumbOnInit = remember(item.id) { thumbnail != null }
@@ -102,9 +112,9 @@ fun MediaCell(
         }
     }
 
-    LaunchedEffect(item.id, item.uri, thumbnailSizePx, highQualityThumbnails) {
+    LaunchedEffect(item.id, item.uri, item.dateModifiedSec, thumbnailSizePx, highQualityThumbnails) {
         if (!highQualityThumbnails || item.isSvg) {
-            thumbnail = app.container.thumbnailRepository.load(
+            val loaded = app.container.thumbnailRepository.load(
                 uri = item.uri,
                 mediaId = item.id,
                 sizePx = thumbnailSizePx,
@@ -112,9 +122,12 @@ fun MediaCell(
                 highQuality = highQualityThumbnails,
                 path = item.absolutePath,
             )
+            if (loaded != null) {
+                thumbnail = loaded
+            }
             app.container.thumbnailRepository.evictions.collect { evictedId ->
                 if (evictedId == item.id) {
-                    thumbnail = app.container.thumbnailRepository.load(
+                    val reloaded = app.container.thumbnailRepository.load(
                         uri = item.uri,
                         mediaId = item.id,
                         sizePx = thumbnailSizePx,
@@ -122,6 +135,9 @@ fun MediaCell(
                         highQuality = highQualityThumbnails,
                         path = item.absolutePath,
                     )
+                    if (reloaded != null) {
+                        thumbnail = reloaded
+                    }
                 }
             }
         }

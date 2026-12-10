@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Rotate Text</string>
     <string name="editor_load_error">Could not load photo</string>
     <string name="action_retry">Retry</string>
+    <string name="action_install">Install</string>
+    <string name="update_download_failed">Download failed</string>
     <string name="toast_photo_saved">Saved to gallery</string>
     <string name="toast_photo_overwritten">Overwrote original</string>
     <string name="toast_save_failed">Save failed: %1$s</string>

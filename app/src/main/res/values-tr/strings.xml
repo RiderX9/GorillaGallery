@@ -273,6 +273,8 @@
     <string name="action_rotate_text">Metni Döndür</string>
     <string name="editor_load_error">Fotoğraf yüklenemedi</string>
     <string name="action_retry">Tekrar Dene</string>
+    <string name="action_install">Yükle</string>
+    <string name="update_download_failed">İndirme başarısız</string>
     <string name="toast_photo_saved">Galeriye kaydedildi</string>
     <string name="toast_photo_overwritten">Orijinalin üzerine yazıldı</string>
     <string name="toast_save_failed">Kaydetme başarısız: %1$s</string>
