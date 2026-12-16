@@ -239,9 +239,9 @@ fun FloatingSideBar(
                     effects = {
                         if (isBlurEnabled) {
                             val scale = when (intensity) {
-                                BlurIntensity.LOW -> 0.5f // 4dp
+                                BlurIntensity.LOW -> 0.25f // 2dp
                                 BlurIntensity.MEDIUM -> 0.625f // 5dp
-                                BlurIntensity.HIGH -> 0.75f // 6dp
+                                BlurIntensity.HIGH -> 1f // 8dp
                             }
                             vibrancy()
                             blur(8f.dp.toPx() * scale)

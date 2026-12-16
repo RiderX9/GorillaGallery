@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">اسم الألبوم</string>
     <string name="action_create">إنشاء</string>
     <string name="dialog_delete_album_title">حذف الألبوم</string>
-    <string name="dialog_delete_album_message">هل أنت متأكد أنك تريد حذف "%1$s"؟ سيؤدي هذا إلى حذف المجلد ومحتوياته نهائيًا.</string>
+    <string name="dialog_delete_album_message">هل أنت متأكد من إزالة \"%1$s\" من الألبومات؟ لن يتم حذف صورك ومقاطع الفيديو الخاصة بك.</string>
     <string name="action_move_album">نقل إلى ألبوم</string>
     <string name="action_move_up">تحريك لأعلى</string>
     <string name="action_move_down">تحريك لأسفل</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">إظهار شريط تمرير قابل للسحب مع فقاعة التاريخ في شبكات الوسائط</string>
     <string name="setting_autohide_bar">إخفاء الشريط السفلي تلقائيًا</string>
     <string name="setting_autohide_bar_desc">إخفاء الشريط السفلي عند التمرير لأسفل في شبكات الصور</string>
+    <string name="setting_album_filter_row">إظهار صف تصفية الألبوم</string>
+    <string name="setting_album_filter_row_desc">إظهار صف تصفية كل الوسائط والصور والفيديوهات داخل الألبومات</string>
     <string name="setting_secure_folder">المجلد الآمن</string>
     <string name="setting_secure_folder_desc">إخفاء الصور خلف البصمة أو رمز PIN</string>
     <string name="setting_change_pin">تغيير رمز PIN للمجلد الآمن</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">تصدير كملف Zip/PDF</string>
     <string name="share_zipping_status">جارٍ ضغط %1$d عناصر…</string>
     <string name="share_export_title">تصدير الألبوم</string>
+    <string name="dialog_hide_album_title">إخفاء المجلد</string>
+    <string name="dialog_hide_album_message">هل تريد إخفاء "%1$s" ومحتوياته من المعرض؟ لن يتم حذف أي ملفات. يمكنك إظهاره في أي وقت من الإعدادات ← المجلدات المخفية.</string>
+    <string name="toast_album_hidden">تم إخفاء "%1$s"</string>
+    <string name="setting_hidden_folders">المجلدات المخفية</string>
+    <string name="setting_hidden_folders_desc">إخفاء المجلدات ومحتوياتها من المعرض</string>
+    <string name="setting_hidden_folders_count_one">مجلد واحد مخفي</string>
+    <string name="setting_hidden_folders_count_other">%1$d مجلدات مخفية</string>
+    <string name="hidden_folders_empty">لم يتم العثور على مجلدات على هذا الجهاز</string>
 </resources>

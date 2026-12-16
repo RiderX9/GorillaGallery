@@ -189,9 +189,9 @@ fun liquidSurfaceColor(depth: GlassDepth, isDark: Boolean, intensity: BlurIntens
 }
 
 private fun trueLiquidBlur(depth: GlassDepth, intensity: BlurIntensity): Dp = when (intensity) {
-    BlurIntensity.LOW -> 4.dp
+    BlurIntensity.LOW -> 2.dp
     BlurIntensity.MEDIUM -> 5.dp
-    BlurIntensity.HIGH -> 6.dp
+    BlurIntensity.HIGH -> 8.dp
 }
 
 private fun liquidRefractionHeight(depth: GlassDepth): Dp = 24.dp
@@ -278,9 +278,9 @@ fun Modifier.kernelSuGlassBackdrop(
             effects = {
                 if (isBlurEnabled) {
                     val scale = when (intensity) {
-                        BlurIntensity.LOW -> 0.5f // 4dp
+                        BlurIntensity.LOW -> 0.25f // 2dp
                         BlurIntensity.MEDIUM -> 0.625f // 5dp
-                        BlurIntensity.HIGH -> 0.75f // 6dp
+                        BlurIntensity.HIGH -> 1f // 8dp
                     }
                     vibrancy()
                     blur(8f.dp.toPx() * scale)

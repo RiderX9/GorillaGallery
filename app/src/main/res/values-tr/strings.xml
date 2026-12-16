@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Albüm adı</string>
     <string name="action_create">Oluştur</string>
     <string name="dialog_delete_album_title">Albümü Sil</string>
-    <string name="dialog_delete_album_message">"%1$s" albümünü silmek istediğinizden emin misiniz? Bu işlem klasörü ve içeriğini kalıcı olarak silecektir.</string>
+    <string name="dialog_delete_album_message">\"%1$s\" albümlerden kaldırılsın mı? Fotoğraflarınız ve videolarınız silinmeyecek.</string>
     <string name="action_move_album">Albüme Taşı</string>
     <string name="action_move_up">Yukarı Taşı</string>
     <string name="action_move_down">Aşağı Taşı</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Medya ızgaralarında tarih balonlu sürüklenebilir kaydırma çubuğu gösterin</string>
     <string name="setting_autohide_bar">Alt Çubuğu Otomatik Gizle</string>
     <string name="setting_autohide_bar_desc">Fotoğraf ızgaralarında aşağı kaydırırken alt çubuğu gizleyin</string>
+    <string name="setting_album_filter_row">Albüm Filtre Satırını Göster</string>
+    <string name="setting_album_filter_row_desc">Albümlerin içinde Tüm Medya, Fotoğraflar ve Videolar filtre satırını göster</string>
     <string name="setting_secure_folder">Güvenli Klasör</string>
     <string name="setting_secure_folder_desc">Fotoğrafları biyometri veya PIN arkasına gizleyin</string>
     <string name="setting_change_pin">Güvenli Klasör PIN\'ini Değiştir</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Zip/PDF Olarak Dışa Aktar</string>
     <string name="share_zipping_status">%1$d öğe sıkıştırılıyor…</string>
     <string name="share_export_title">Albümü Dışa Aktar</string>
+    <string name="dialog_hide_album_title">Klasörü Gizle</string>
+    <string name="dialog_hide_album_message">"%1$s" ve içeriği galeriden gizlensin mi? Hiçbir dosya silinmez. İstediğiniz zaman Ayarlar → Gizli Klasörler bölümünden tekrar gösterebilirsiniz.</string>
+    <string name="toast_album_hidden">"%1$s" gizlendi</string>
+    <string name="setting_hidden_folders">Gizli Klasörler</string>
+    <string name="setting_hidden_folders_desc">Klasörleri ve içeriklerini galeriden gizle</string>
+    <string name="setting_hidden_folders_count_one">1 klasör gizli</string>
+    <string name="setting_hidden_folders_count_other">%1$d klasör gizli</string>
+    <string name="hidden_folders_empty">Bu cihazda klasör bulunamadı</string>
 </resources>

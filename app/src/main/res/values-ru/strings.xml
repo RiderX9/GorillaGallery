@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Название альбома</string>
     <string name="action_create">Создать</string>
     <string name="dialog_delete_album_title">Удалить альбом</string>
-    <string name="dialog_delete_album_message">Вы уверены, что хотите удалить «%1$s»? Папка и все её содержимое будут удалены навсегда.</string>
+    <string name="dialog_delete_album_message">Вы уверены, что хотите убрать «%1$s» из альбомов? Ваши фото и видео не будут удалены.</string>
     <string name="action_move_album">Переместить в альбом</string>
     <string name="action_move_up">Переместить выше</string>
     <string name="action_move_down">Переместить ниже</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Показывать ползунок прокрутки с датой в сетках медиафайлов</string>
     <string name="setting_autohide_bar">Автоскрытие нижней панели</string>
     <string name="setting_autohide_bar_desc">Скрывать нижнюю панель при прокрутке сетки вниз</string>
+    <string name="setting_album_filter_row">Показывать фильтры в альбомах</string>
+    <string name="setting_album_filter_row_desc">Показывать строку фильтров «Все медиа», «Фото» и «Видео» внутри альбомов</string>
     <string name="setting_secure_folder">Защищенная папка</string>
     <string name="setting_secure_folder_desc">Скрывайте фото под защитой биометрии или PIN-кода</string>
     <string name="setting_change_pin">Изменить PIN-код Защищенной папки</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Экспорт в Zip/PDF</string>
     <string name="share_zipping_status">Архивация файлов (%1$d)…</string>
     <string name="share_export_title">Экспорт альбома</string>
+    <string name="dialog_hide_album_title">Скрыть папку</string>
+    <string name="dialog_hide_album_message">Скрыть «%1$s» и её содержимое из галереи? Файлы не будут удалены. Вернуть её можно в Настройках → Скрытые папки.</string>
+    <string name="toast_album_hidden">«%1$s» скрыта</string>
+    <string name="setting_hidden_folders">Скрытые папки</string>
+    <string name="setting_hidden_folders_desc">Скрывать папки и их содержимое из галереи</string>
+    <string name="setting_hidden_folders_count_one">Скрыта 1 папка</string>
+    <string name="setting_hidden_folders_count_other">Скрыто папок: %1$d</string>
+    <string name="hidden_folders_empty">На устройстве не найдено папок</string>
 </resources>

@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Nombre del álbum</string>
     <string name="action_create">Crear</string>
     <string name="dialog_delete_album_title">Eliminar álbum</string>
-    <string name="dialog_delete_album_message">¿Seguro que quieres eliminar "%1$s"? Esto borrará permanentemente la carpeta y su contenido.</string>
+    <string name="dialog_delete_album_message">¿Seguro que quieres quitar \"%1$s\" de Álbumes? Tus fotos y videos no se eliminarán.</string>
     <string name="action_move_album">Mover al álbum</string>
     <string name="action_move_up">Subir</string>
     <string name="action_move_down">Bajar</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Mostrar una barra deslizante con burbuja de fecha en las cuadrículas</string>
     <string name="setting_autohide_bar">Ocultar barra inferior automáticamente</string>
     <string name="setting_autohide_bar_desc">Ocultar la barra inferior al desplazarse hacia abajo</string>
+    <string name="setting_album_filter_row">Mostrar fila de filtros en álbumes</string>
+    <string name="setting_album_filter_row_desc">Mostrar la fila de filtros Todos los medios, Fotos y Videos dentro de los álbumes</string>
     <string name="setting_secure_folder">Carpeta Segura</string>
     <string name="setting_secure_folder_desc">Ocultar fotos con biometría o PIN</string>
     <string name="setting_change_pin">Cambiar PIN de Carpeta Segura</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Exportar como Zip/PDF</string>
     <string name="share_zipping_status">Comprimiendo %1$d elementos…</string>
     <string name="share_export_title">Exportar álbum</string>
+    <string name="dialog_hide_album_title">Ocultar carpeta</string>
+    <string name="dialog_hide_album_message">¿Ocultar "%1$s" y su contenido de la galería? No se eliminará ningún archivo. Puedes volver a mostrarla en Ajustes → Carpetas ocultas.</string>
+    <string name="toast_album_hidden">Se ocultó "%1$s"</string>
+    <string name="setting_hidden_folders">Carpetas ocultas</string>
+    <string name="setting_hidden_folders_desc">Oculta carpetas y su contenido de la galería</string>
+    <string name="setting_hidden_folders_count_one">1 carpeta oculta</string>
+    <string name="setting_hidden_folders_count_other">%1$d carpetas ocultas</string>
+    <string name="hidden_folders_empty">No se encontraron carpetas en este dispositivo</string>
 </resources>

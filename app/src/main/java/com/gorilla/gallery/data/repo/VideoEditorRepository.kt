@@ -17,7 +17,10 @@ import kotlin.coroutines.resumeWithException
 import java.io.File
 import java.nio.ByteBuffer
 
-class VideoEditorRepository(private val context: Context) {
+class VideoEditorRepository(
+    private val context: Context,
+    private val mediaRepo: MediaStoreRepository? = null,
+) {
     suspend fun saveEditedCopy(
         item: MediaItem,
         startMs: Long,
@@ -104,7 +107,7 @@ class VideoEditorRepository(private val context: Context) {
                         } else {
                             val base = item.displayName.substringBeforeLast('.').ifBlank { "video" }
                             val name = "${base}_edited_${System.currentTimeMillis()}.mp4"
-                            MediaIo.insertFromFile(
+                            val inserted = MediaIo.insertFromFile(
                                 context = context,
                                 source = tmp,
                                 displayName = name,
@@ -113,6 +116,8 @@ class VideoEditorRepository(private val context: Context) {
                                 relativePath = "Movies/GorillaGallery/",
                                 dateTakenMs = item.dateTakenMs,
                             )
+                            mediaRepo?.setFolderHidden("Movies/GorillaGallery/", false)
+                            inserted
                         }
                         tmp.delete()
                         cont.resume(uri)

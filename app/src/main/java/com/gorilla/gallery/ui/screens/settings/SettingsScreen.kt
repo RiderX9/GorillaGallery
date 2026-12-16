@@ -106,10 +106,10 @@ fun SettingsScreen(
         ) {
             // --- Appearance Settings ---
             val appearanceItems = buildList {
-                if ("theme appearance".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "theme appearance", themeItem.title, themeItem.subtitle, catAppearanceTitle)) {
                     add(themeItem)
                 }
-                if ("player slider style seekbar".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "player slider style seekbar", playerSliderTitle)) {
                     add(
                         GlassSettingsItem(
                             title = playerSliderTitle,
@@ -126,7 +126,7 @@ fun SettingsScreen(
                         )
                     )
                 }
-                if ("liquid glass intensity".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "liquid glass intensity", glassIntensityTitle)) {
                     add(
                         GlassSettingsItem(
                             title = glassIntensityTitle,
@@ -143,7 +143,7 @@ fun SettingsScreen(
                         )
                     )
                 }
-                if ("surface opacity".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "surface opacity", surfaceOpacityTitle, surfaceOpacityDesc)) {
                     add(
                         GlassSettingsItem(
                             title = surfaceOpacityTitle,
@@ -153,7 +153,7 @@ fun SettingsScreen(
                         )
                     )
                 }
-                if ("grid columns".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "grid columns", gridColumnsTitle)) {
                     add(
                         GlassSettingsItem(
                             title = gridColumnsTitle,
@@ -170,7 +170,7 @@ fun SettingsScreen(
                         )
                     )
                 }
-                if ("group photos by date granularity".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "group photos by date granularity", groupByTitle)) {
                     add(
                         GlassSettingsItem(
                             title = groupByTitle,
@@ -187,7 +187,7 @@ fun SettingsScreen(
                         )
                     )
                 }
-                if ("bottom bar style navigation split full".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "bottom bar style navigation split full", bottomBarTitle)) {
                     add(
                         GlassSettingsItem(
                             title = bottomBarTitle,
@@ -204,7 +204,7 @@ fun SettingsScreen(
                         )
                     )
                 }
-                if ("animation speed transitions photo viewer opening closing".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "animation speed transitions photo viewer opening closing", animSpeedTitle, animSpeedDesc)) {
                     add(
                         GlassSettingsItem(
                             title = animSpeedTitle,
@@ -222,7 +222,7 @@ fun SettingsScreen(
                         )
                     )
                 }
-                if ("high quality thumbnails".contains(searchLower)) {
+                if (matchesSettingsQuery(searchLower, "high quality thumbnails", hqThumbnailsTitle, hqThumbnailsDesc)) {
                     add(
                         GlassSettingsItem(
                             title = hqThumbnailsTitle,
@@ -251,7 +251,7 @@ fun SettingsScreen(
 
             // --- General Settings ---
             item {
-                GeneralSection(settings, vm, searchLower, Modifier.padding(horizontal = 16.dp))
+                GeneralSection(app, settings, vm, searchLower, Modifier.padding(horizontal = 16.dp))
             }
 
             // --- Privacy Settings ---
@@ -365,9 +365,11 @@ fun SettingsScreen(
     }
 }
 @Composable
-private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchLower: String, modifier: Modifier = Modifier) {
+private fun GeneralSection(app: AppViewModel, settings: AppSettings, vm: SettingsViewModel, searchLower: String, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showHiddenFoldersSheet by remember { mutableStateOf(false) }
+    val excludedFolders by app.excludedFolders.collectAsStateWithLifecycle()
     val appLanguageTitle = stringResource(R.string.setting_app_language_title)
     val appLanguageDesc = stringResource(R.string.setting_app_language_desc)
     val loopVideosTitle = stringResource(R.string.setting_loop_videos)
@@ -384,9 +386,15 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
     val autohideDesc = stringResource(R.string.setting_autohide_bar_desc)
     val albumFilterRowTitle = stringResource(R.string.setting_album_filter_row)
     val albumFilterRowDesc = stringResource(R.string.setting_album_filter_row_desc)
+    val hiddenFoldersTitle = stringResource(R.string.setting_hidden_folders)
+    val hiddenFoldersDesc = when (excludedFolders.size) {
+        0 -> stringResource(R.string.setting_hidden_folders_desc)
+        1 -> stringResource(R.string.setting_hidden_folders_count_one)
+        else -> stringResource(R.string.setting_hidden_folders_count_other, excludedFolders.size)
+    }
 
     val items = buildList {
-        if ("app language locale translation".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "app language locale translation", appLanguageTitle, appLanguageDesc)) {
             add(
                 GlassSettingsItem(
                     title = appLanguageTitle,
@@ -405,7 +413,7 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
                 )
             )
         }
-        if ("loop videos".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "loop videos", loopVideosTitle, loopVideosDesc)) {
             add(
                 GlassSettingsItem(
                     title = loopVideosTitle,
@@ -420,7 +428,7 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
                 )
             )
         }
-        if ("hide warnings skip confirmation toast messages".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "hide warnings skip confirmation toast messages", hideWarningsTitle, hideWarningsDesc)) {
             add(
                 GlassSettingsItem(
                     title = hideWarningsTitle,
@@ -442,7 +450,7 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
                 )
             )
         }
-        if ("move to recycle bin default trash delete".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "move to recycle bin default trash delete", recycleBinTitle, recycleBinDesc)) {
             add(
                 GlassSettingsItem(
                     title = recycleBinTitle,
@@ -458,7 +466,7 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
             )
         }
 
-        if ("background mode picture in picture pip".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "background mode picture in picture pip", pipTitle, pipDesc)) {
             add(
                 GlassSettingsItem(
                     title = pipTitle,
@@ -474,7 +482,7 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
             )
         }
 
-        if ("scroll bar fast scrollbar draggable aves".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "scroll bar fast scrollbar draggable aves", scrollbarTitle, scrollbarDesc)) {
             add(
                 GlassSettingsItem(
                     title = scrollbarTitle,
@@ -490,7 +498,7 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
             )
         }
 
-        if ("auto hide bottom bar scroll".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "auto hide bottom bar scroll", autohideTitle, autohideDesc)) {
             add(
                 GlassSettingsItem(
                     title = autohideTitle,
@@ -506,7 +514,7 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
             )
         }
 
-        if ("album filter row photos videos all media hide show".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "album filter row photos videos all media hide show", albumFilterRowTitle, albumFilterRowDesc)) {
             add(
                 GlassSettingsItem(
                     title = albumFilterRowTitle,
@@ -521,6 +529,24 @@ private fun GeneralSection(settings: AppSettings, vm: SettingsViewModel, searchL
                 )
             )
         }
+
+        if (matchesSettingsQuery(searchLower, "hidden folders blacklist exclude hide unhide albums", hiddenFoldersTitle, hiddenFoldersDesc)) {
+            add(
+                GlassSettingsItem(
+                    title = hiddenFoldersTitle,
+                    subtitle = hiddenFoldersDesc,
+                    icon = androidx.compose.material.icons.Icons.Rounded.VisibilityOff,
+                    onClick = { showHiddenFoldersSheet = true }
+                )
+            )
+        }
+    }
+
+    if (showHiddenFoldersSheet) {
+        HiddenFoldersSheet(
+            app = app,
+            onDismiss = { showHiddenFoldersSheet = false },
+        )
     }
 
     if (items.isNotEmpty()) {
@@ -616,7 +642,7 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
     val showInAlbumsDesc = stringResource(R.string.setting_show_in_albums_desc)
 
     val privacyItems = buildList {
-        if ("secure folder".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "secure folder", secureFolderTitle, secureFolderDesc)) {
             add(
                 GlassSettingsItem(
                     title = secureFolderTitle,
@@ -635,7 +661,7 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
             )
         }
         if (settings.secureFolderEnabled) {
-            if ("change secure folder pin password".contains(searchLower)) {
+            if (matchesSettingsQuery(searchLower, "change secure folder pin password", changePinTitle)) {
                 add(
                     GlassSettingsItem(
                         title = changePinTitle,
@@ -644,7 +670,7 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
                     )
                 )
             }
-            if ("biometric unlock fingerprint face".contains(searchLower)) {
+            if (matchesSettingsQuery(searchLower, "biometric unlock fingerprint face", biometricTitle, biometricDesc)) {
                 add(
                     GlassSettingsItem(
                         title = biometricTitle,
@@ -659,7 +685,7 @@ private fun PrivacySection(settings: AppSettings, vm: SettingsViewModel, searchL
                     )
                 )
             }
-            if ("show in albums secure folder".contains(searchLower)) {
+            if (matchesSettingsQuery(searchLower, "show in albums secure folder", showInAlbumsTitle, showInAlbumsDesc)) {
                 add(
                     GlassSettingsItem(
                         title = showInAlbumsTitle,
@@ -719,7 +745,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     val updatesDesc = stringResource(R.string.about_updates_desc)
 
     val aboutItems = buildList {
-        if ("gorilla gallery version".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "gorilla gallery version", appName, aboutTagline)) {
             add(
                 GlassSettingsItem(
                     customContent = {
@@ -733,7 +759,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                 )
             )
         }
-        if ("github repository".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "github repository", githubTitle)) {
             add(
                 GlassSettingsItem(
                     title = githubTitle,
@@ -742,7 +768,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                 )
             )
         }
-        if ("developer".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "developer", devTitle)) {
             add(
                 GlassSettingsItem(
                     title = devTitle,
@@ -751,7 +777,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                 )
             )
         }
-        if ("open source licenses".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "open source licenses", licensesTitle)) {
             add(
                 GlassSettingsItem(
                     title = licensesTitle,
@@ -760,7 +786,7 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                 )
             )
         }
-        if ("check for updates version".contains(searchLower)) {
+        if (matchesSettingsQuery(searchLower, "check for updates version", updatesTitle, updatesDesc)) {
             add(
                 GlassSettingsItem(
                     title = updatesTitle,
@@ -828,4 +854,15 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
             onDismiss = { showUpdateDialog = false },
         )
     }
+}
+
+private fun matchesSettingsQuery(
+    queryLower: String,
+    keywords: String,
+    vararg localizedTexts: String?,
+): Boolean {
+    val q = queryLower.trim()
+    if (q.isEmpty()) return true
+    if (keywords.lowercase().contains(q)) return true
+    return localizedTexts.any { it?.lowercase()?.contains(q) == true }
 }

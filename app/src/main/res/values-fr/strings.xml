@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Nom de l\'album</string>
     <string name="action_create">Créer</string>
     <string name="dialog_delete_album_title">Supprimer l\'album</string>
-    <string name="dialog_delete_album_message">Voulez-vous vraiment supprimer « %1$s » ? Cela supprimera définitivement le dossier et son contenu.</string>
+    <string name="dialog_delete_album_message">Voulez-vous vraiment retirer \"%1$s\" des albums ? Vos photos et vidéos ne seront pas supprimées.</string>
     <string name="action_move_album">Déplacer vers l\'album</string>
     <string name="action_move_up">Monter</string>
     <string name="action_move_down">Descendre</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Afficher une barre de défilement avec bulle de date dans les grilles</string>
     <string name="setting_autohide_bar">Masquer automatiquement la barre inférieure</string>
     <string name="setting_autohide_bar_desc">Faire glisser la barre inférieure hors de la vue lors du défilement vers le bas</string>
+    <string name="setting_album_filter_row">Afficher la barre de filtres d\'album</string>
+    <string name="setting_album_filter_row_desc">Afficher les filtres Tous les médias, Photos et Vidéos dans les albums</string>
     <string name="setting_secure_folder">Dossier Sécurisé</string>
     <string name="setting_secure_folder_desc">Protéger les photos avec la biométrie ou un code PIN</string>
     <string name="setting_change_pin">Modifier le code PIN du Dossier Sécurisé</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Exporter en Zip/PDF</string>
     <string name="share_zipping_status">Compression de %1$d éléments…</string>
     <string name="share_export_title">Exporter l\'album</string>
+    <string name="dialog_hide_album_title">Masquer le dossier</string>
+    <string name="dialog_hide_album_message">Masquer « %1$s » et son contenu de la galerie ? Aucun fichier ne sera supprimé. Vous pouvez le réafficher dans Paramètres → Dossiers masqués.</string>
+    <string name="toast_album_hidden">« %1$s » masqué</string>
+    <string name="setting_hidden_folders">Dossiers masqués</string>
+    <string name="setting_hidden_folders_desc">Masquer des dossiers et leur contenu de la galerie</string>
+    <string name="setting_hidden_folders_count_one">1 dossier masqué</string>
+    <string name="setting_hidden_folders_count_other">%1$d dossiers masqués</string>
+    <string name="hidden_folders_empty">Aucun dossier trouvé sur cet appareil</string>
 </resources>

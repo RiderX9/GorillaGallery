@@ -13,6 +13,7 @@ data class PhotoExif(
     val longitude: Double? = null,
     val locationName: String? = null,    // "Kyoto, Japan"
     val profileBadge: String? = null,
+    val fps: String? = null,             // "30 FPS", "60 FPS", "29.97 FPS"
 ) {
     val hasCamera: Boolean get() = cameraModel != null || aperture != null || iso != null
     val hasLocation: Boolean get() = latitude != null && longitude != null

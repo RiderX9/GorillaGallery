@@ -148,8 +148,17 @@ class AlbumsViewModel(private val container: AppContainer) : ViewModel() {
     fun moveAlbum(album: Album, visibleAlbums: List<Album>, direction: Int): Boolean =
         container.albumRepository.moveAlbum(album.bucketId, visibleAlbums, direction)
 
+    fun hideAlbumEntry(album: Album) {
+        container.albumRepository.hideAlbumEntry(album)
+        unpinAlbum(album)
+    }
+
     fun deleteAlbumEntry(album: Album) {
         container.albumRepository.deleteAlbumEntry(album)
+        unpinAlbum(album)
+    }
+
+    private fun unpinAlbum(album: Album) {
         val key = album.bucketId.toString()
         viewModelScope.launch {
             val currentPinned = container.settingsRepository.settings.first().pinnedAlbumIds

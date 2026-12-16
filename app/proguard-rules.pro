@@ -11,4 +11,4 @@
 -dontwarn com.google.mlkit.**
 
 # Keep model classes used for serialization in metadata cache
--keep class com.gorilla.music.data.model.** { *; }
+-keep class com.gorilla.gallery.data.model.** { *; }

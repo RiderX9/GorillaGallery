@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">نام آلبوم</string>
     <string name="action_create">ایجاد</string>
     <string name="dialog_delete_album_title">حذف آلبوم</string>
-    <string name="dialog_delete_album_message">آیا مطمئن هستید که می‌خواهید «%1$s» را حذف کنید؟ این کار پوشه و محتویات آن را برای همیشه حذف می‌کند.</string>
+    <string name="dialog_delete_album_message">آیا مطمئن هستید که می‌خواهید \"%1$s\" را از آلبوم‌ها حذف کنید؟ عکس‌ها و ویدیوهای شما پاک نمی‌شوند.</string>
     <string name="action_move_album">انتقال به آلبوم</string>
     <string name="action_move_up">انتقال به بالا</string>
     <string name="action_move_down">انتقال به پایین</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">نمایش نوار پیمایش قابل کشیدن همراه با تاریخ در شبکه‌های رسانه</string>
     <string name="setting_autohide_bar">پنهان شدن خودکار نوار پایین</string>
     <string name="setting_autohide_bar_desc">پنهان کردن نوار پایین هنگام اسکرول به پایین در شبکه‌های عکس</string>
+    <string name="setting_album_filter_row">نمایش ردیف فیلتر آلبوم</string>
+    <string name="setting_album_filter_row_desc">نمایش ردیف فیلتر همه رسانه‌ها، عکس‌ها و ویدیوها در داخل آلبوم‌ها</string>
     <string name="setting_secure_folder">پوشه امن</string>
     <string name="setting_secure_folder_desc">پنهان کردن عکس‌ها با بیومتریک یا پین</string>
     <string name="setting_change_pin">تغییر پین پوشه امن</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">خروجی به‌صورت Zip/PDF</string>
     <string name="share_zipping_status">در حال فشرده‌سازی %1$d مورد…</string>
     <string name="share_export_title">خروجی گرفتن از آلبوم</string>
+    <string name="dialog_hide_album_title">پنهان کردن پوشه</string>
+    <string name="dialog_hide_album_message">«%1$s» و محتوای آن از گالری پنهان شود؟ هیچ فایلی حذف نمی‌شود. هر زمان می‌توانید آن را در تنظیمات ← پوشه‌های پنهان نمایش دهید.</string>
+    <string name="toast_album_hidden">«%1$s» پنهان شد</string>
+    <string name="setting_hidden_folders">پوشه‌های پنهان</string>
+    <string name="setting_hidden_folders_desc">پنهان کردن پوشه‌ها و محتوای آن‌ها از گالری</string>
+    <string name="setting_hidden_folders_count_one">۱ پوشه پنهان</string>
+    <string name="setting_hidden_folders_count_other">%1$d پوشه پنهان</string>
+    <string name="hidden_folders_empty">هیچ پوشه‌ای در این دستگاه یافت نشد</string>
 </resources>

@@ -100,17 +100,31 @@ class AlbumRepository(
 
     fun clearAlbumOrder() = saveAlbumOrder(emptyList())
 
+    fun hideAlbumEntry(album: Album) {
+        val normalizedPath = album.relativePath.normalizedAlbumPath()
+        val customNext = customAlbumPaths.value.filterNot { it.normalizedAlbumPath() == normalizedPath }
+        val wasCustom = customNext.size != customAlbumPaths.value.size
+        if (wasCustom) {
+            prefs.edit().putStringSet(KEY_PATHS, customNext.toSet()).apply()
+            customAlbumPaths.value = customNext
+        }
+        if (album.itemCount > 0 && normalizedPath.isNotEmpty()) {
+            mediaRepo.setFolderHidden(album.relativePath, true)
+        } else if (!wasCustom) {
+            val hiddenNext = hiddenAlbums.value + album.albumKey()
+            prefs.edit().putStringSet(KEY_HIDDEN, hiddenNext).apply()
+            hiddenAlbums.value = hiddenNext
+        }
+        val orderedNext = albumOrder.value.filterNot { it == album.albumKey() }
+        saveAlbumOrder(orderedNext)
+    }
+
     fun deleteAlbumEntry(album: Album) {
         val normalizedPath = album.relativePath.normalizedAlbumPath()
         val customNext = customAlbumPaths.value.filterNot { it.normalizedAlbumPath() == normalizedPath }
         if (customNext.size != customAlbumPaths.value.size) {
             prefs.edit().putStringSet(KEY_PATHS, customNext.toSet()).apply()
             customAlbumPaths.value = customNext
-            if (album.itemCount > 0) {
-                val hiddenNext = hiddenAlbums.value + album.albumKey()
-                prefs.edit().putStringSet(KEY_HIDDEN, hiddenNext).apply()
-                hiddenAlbums.value = hiddenNext
-            }
         } else {
             val hiddenNext = hiddenAlbums.value + album.albumKey()
             prefs.edit().putStringSet(KEY_HIDDEN, hiddenNext).apply()

@@ -320,7 +320,7 @@ fun EditMetadataDialog(
         mutableStateOf(if (currentDateMs != null) android.text.format.DateFormat.format("HH:mm:ss", cal).toString() else "") 
     }
     
-    GlassDialog(onDismiss = onDismiss, surfaceAlpha = if (isVideo) 0.78f else 0.92f) {
+    GlassDialog(onDismiss = onDismiss, surfaceAlpha = 0.92f) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
             val contentColor = LocalAppColors.current.textPrimary
         Text(
@@ -483,7 +483,7 @@ fun EditMetadataDialog(
 /** Confirmation before overwriting the home-screen wallpaper. */
 @Composable
 fun WallpaperConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit, isVideo: Boolean = false) {
-    GlassDialog(onDismiss = onDismiss, surfaceAlpha = if (isVideo) 0.78f else 0.92f) {
+    GlassDialog(onDismiss = onDismiss, surfaceAlpha = 0.92f) {
         val contentColor = LocalAppColors.current.textPrimary
         Text(
             stringResource(R.string.dialog_wallpaper_title),
@@ -513,7 +513,7 @@ fun FolderPickerDialog(
     onDismiss: () -> Unit,
     isVideo: Boolean = false,
 ) {
-    GlassDialog(onDismiss = onDismiss, surfaceAlpha = if (isVideo) 0.78f else 0.92f) {
+    GlassDialog(onDismiss = onDismiss, surfaceAlpha = 0.92f) {
         val contentColor = LocalAppColors.current.textPrimary
         Text(
             stringResource(R.string.opt_move_title),
@@ -563,6 +563,7 @@ private fun GlassDialog(onDismiss: () -> Unit, surfaceAlpha: Float = 0.92f, cont
             surfaceColor = DesignTokens.BgSurface.copy(alpha = surfaceAlpha),
             saturationOverride = 1.55f,
             tintAlphaOverride = 0.07f,
+            enableLens = false,
             modifier = Modifier
                 .widthIn(max = 380.dp)
                 .fillMaxWidth()

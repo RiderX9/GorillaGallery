@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Nome album</string>
     <string name="action_create">Crea</string>
     <string name="dialog_delete_album_title">Elimina album</string>
-    <string name="dialog_delete_album_message">Sei sicuro di voler eliminare "%1$s"? Questa azione eliminerà definitivamente la cartella e il suo contenuto.</string>
+    <string name="dialog_delete_album_message">Sei sicuro di voler rimuovere \"%1$s\" dagli album? Le tue foto e i tuoi video non verranno eliminati.</string>
     <string name="action_move_album">Sposta nell\'album</string>
     <string name="action_move_up">Sposta su</string>
     <string name="action_move_down">Sposta giù</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Mostra una barra di scorrimento trascinabile con data nelle griglie</string>
     <string name="setting_autohide_bar">Nascondi automaticamente barra inferiore</string>
     <string name="setting_autohide_bar_desc">Fai scorrere via la barra inferiore quando scorri verso il basso</string>
+    <string name="setting_album_filter_row">Mostra riga filtri album</string>
+    <string name="setting_album_filter_row_desc">Mostra la riga dei filtri Tutti i media, Foto e Video all\'interno degli album</string>
     <string name="setting_secure_folder">Cartella Sicura</string>
     <string name="setting_secure_folder_desc">Nascondi le foto dietro biometria o PIN</string>
     <string name="setting_change_pin">Cambia PIN Cartella Sicura</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Esporta come Zip/PDF</string>
     <string name="share_zipping_status">Compressione di %1$d elementi…</string>
     <string name="share_export_title">Esporta album</string>
+    <string name="dialog_hide_album_title">Nascondi cartella</string>
+    <string name="dialog_hide_album_message">Nascondere "%1$s" e il suo contenuto dalla galleria? Nessun file verrà eliminato. Puoi mostrarla di nuovo in Impostazioni → Cartelle nascoste.</string>
+    <string name="toast_album_hidden">"%1$s" nascosta</string>
+    <string name="setting_hidden_folders">Cartelle nascoste</string>
+    <string name="setting_hidden_folders_desc">Nascondi le cartelle e il loro contenuto dalla galleria</string>
+    <string name="setting_hidden_folders_count_one">1 cartella nascosta</string>
+    <string name="setting_hidden_folders_count_other">%1$d cartelle nascoste</string>
+    <string name="hidden_folders_empty">Nessuna cartella trovata su questo dispositivo</string>
 </resources>

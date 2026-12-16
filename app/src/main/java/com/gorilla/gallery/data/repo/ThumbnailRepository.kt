@@ -52,7 +52,54 @@ class ThumbnailRepository(private val context: Context) {
         _evictions.tryEmit(mediaId)
     }
 
-    private val diskCacheDir = java.io.File(context.noBackupFilesDir, "thumbnails").apply { mkdirs() }
+    private val diskCacheDir: java.io.File = java.io.File(context.cacheDir, "thumbnails").apply {
+        val legacyDir = java.io.File(context.noBackupFilesDir, "thumbnails")
+        if (legacyDir.exists() && !exists()) {
+            legacyDir.renameTo(this)
+        }
+        mkdirs()
+    }
+    private val diskWriteCounter = java.util.concurrent.atomic.AtomicInteger(0)
+
+    init {
+        ioScope.launch {
+            runCatching {
+                val legacyDir = java.io.File(context.noBackupFilesDir, "thumbnails")
+                if (legacyDir.exists()) {
+                    legacyDir.deleteRecursively()
+                }
+                pruneDiskCacheIfNeeded()
+            }
+        }
+    }
+
+    private fun pruneDiskCacheIfNeeded() {
+        val maxBytes = 250L * 1024L * 1024L
+        val targetBytes = 200L * 1024L * 1024L
+        val files = diskCacheDir.listFiles() ?: return
+        var totalBytes = 0L
+        val validFiles = ArrayList<java.io.File>(files.size)
+        val now = System.currentTimeMillis()
+        for (f in files) {
+            if (f.name.endsWith(".tmp")) {
+                if (now - f.lastModified() > 60_000L) f.delete()
+                continue
+            }
+            if (f.isFile) {
+                totalBytes += f.length()
+                validFiles.add(f)
+            }
+        }
+        if (totalBytes <= maxBytes) return
+        validFiles.sortBy { it.lastModified() }
+        for (f in validFiles) {
+            if (totalBytes <= targetBytes) break
+            val len = f.length()
+            if (f.delete()) {
+                totalBytes -= len
+            }
+        }
+    }
 
     private fun decodeDiskCacheFile(diskFile: java.io.File, allowRawF16: Boolean = true): Bitmap? {
         if (!diskFile.exists() || diskFile.length() <= 0L) return null
@@ -287,6 +334,9 @@ class ThumbnailRepository(private val context: Context) {
                         }
                     }.onFailure {
                         tmpFile.delete()
+                    }
+                    if (diskWriteCounter.incrementAndGet() % 50 == 0) {
+                        runCatching { pruneDiskCacheIfNeeded() }
                     }
                 }
             }

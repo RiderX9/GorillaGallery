@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Albumname</string>
     <string name="action_create">Erstellen</string>
     <string name="dialog_delete_album_title">Album löschen</string>
-    <string name="dialog_delete_album_message">Möchtest du „%1$s“ wirklich löschen? Dadurch werden der Ordner und sein Inhalt dauerhaft gelöscht.</string>
+    <string name="dialog_delete_album_message">Möchten Sie \"%1$s\" wirklich aus den Alben entfernen? Ihre Fotos und Videos werden nicht gelöscht.</string>
     <string name="action_move_album">In Album verschieben</string>
     <string name="action_move_up">Nach oben</string>
     <string name="action_move_down">Nach unten</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Ziehbare Bildlaufleiste mit Datumsblase in Medienrastern anzeigen</string>
     <string name="setting_autohide_bar">Untere Leiste automatisch ausblenden</string>
     <string name="setting_autohide_bar_desc">Untere Leiste beim Herunterscrollen in Fotorastern ausblenden</string>
+    <string name="setting_album_filter_row">Album-Filterleiste anzeigen</string>
+    <string name="setting_album_filter_row_desc">Die Filterleiste für Alle Medien, Fotos und Videos in Alben anzeigen</string>
     <string name="setting_secure_folder">Sicherer Ordner</string>
     <string name="setting_secure_folder_desc">Fotos hinter Biometrie oder einer PIN verbergen</string>
     <string name="setting_change_pin">PIN für Sicheren Ordner ändern</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Als Zip/PDF exportieren</string>
     <string name="share_zipping_status">%1$d Elemente werden komprimiert…</string>
     <string name="share_export_title">Album exportieren</string>
+    <string name="dialog_hide_album_title">Ordner ausblenden</string>
+    <string name="dialog_hide_album_message">„%1$s“ und dessen Inhalt aus der Galerie ausblenden? Es werden keine Dateien gelöscht. Du kannst den Ordner jederzeit unter Einstellungen → Ausgeblendete Ordner wieder einblenden.</string>
+    <string name="toast_album_hidden">„%1$s“ ausgeblendet</string>
+    <string name="setting_hidden_folders">Ausgeblendete Ordner</string>
+    <string name="setting_hidden_folders_desc">Ordner und deren Inhalt aus der Galerie ausblenden</string>
+    <string name="setting_hidden_folders_count_one">1 Ordner ausgeblendet</string>
+    <string name="setting_hidden_folders_count_other">%1$d Ordner ausgeblendet</string>
+    <string name="hidden_folders_empty">Keine Ordner auf diesem Gerät gefunden</string>
 </resources>

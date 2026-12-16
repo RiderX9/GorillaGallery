@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Album name</string>
     <string name="action_create">Create</string>
     <string name="dialog_delete_album_title">Delete Album</string>
-    <string name="dialog_delete_album_message">Are you sure you want to delete "%1$s"? This will permanently delete the folder and its contents.</string>
+    <string name="dialog_delete_album_message">Are you sure you want to remove \"%1$s\" from Albums? Your photos and videos will not be deleted.</string>
     <string name="action_move_album">Move to Album</string>
     <string name="action_move_up">Move Up</string>
     <string name="action_move_down">Move Down</string>
@@ -456,4 +456,12 @@
     <string name="header_export_zip">Export as Zip/PDF</string>
     <string name="share_zipping_status">Zipping %1$d items…</string>
     <string name="share_export_title">Export Album</string>
+    <string name="dialog_hide_album_title">Hide Folder</string>
+    <string name="dialog_hide_album_message">Hide "%1$s" and its contents from the gallery? No files will be deleted. You can unhide it anytime in Settings → Hidden Folders.</string>
+    <string name="toast_album_hidden">Hidden "%1$s"</string>
+    <string name="setting_hidden_folders">Hidden Folders</string>
+    <string name="setting_hidden_folders_desc">Hide folders and their contents from the gallery</string>
+    <string name="setting_hidden_folders_count_one">1 folder hidden</string>
+    <string name="setting_hidden_folders_count_other">%1$d folders hidden</string>
+    <string name="hidden_folders_empty">No folders found on this device</string>
 </resources>

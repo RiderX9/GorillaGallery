@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Nazwa albumu</string>
     <string name="action_create">Utwórz</string>
     <string name="dialog_delete_album_title">Usuń album</string>
-    <string name="dialog_delete_album_message">Czy na pewno chcesz usunąć „%1$s”? Spowoduje to trwałe usunięcie folderu i jego zawartości.</string>
+    <string name="dialog_delete_album_message">Czy na pewno chcesz usunąć \"%1$s\" z albumów? Twoje zdjęcia i filmy nie zostaną usunięte.</string>
     <string name="action_move_album">Przenieś do albumu</string>
     <string name="action_move_up">Przesuń w górę</string>
     <string name="action_move_down">Przesuń w dół</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Pokazuj przeciągany pasek przewijania z dymkiem daty w siatkach</string>
     <string name="setting_autohide_bar">Automatycznie ukrywaj dolny pasek</string>
     <string name="setting_autohide_bar_desc">Ukrywaj dolny pasek podczas przewijania siatki zdjęć w dół</string>
+    <string name="setting_album_filter_row">Pokaż pasek filtrów albumu</string>
+    <string name="setting_album_filter_row_desc">Pokazuj pasek filtrów Wszystkie media, Zdjęcia i Filmy wewnątrz albumów</string>
     <string name="setting_secure_folder">Bezpieczny Folder</string>
     <string name="setting_secure_folder_desc">Ukryj zdjęcia za pomocą biometrii lub kodu PIN</string>
     <string name="setting_change_pin">Zmień PIN Bezpiecznego Folderu</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Eksportuj jako Zip/PDF</string>
     <string name="share_zipping_status">Pakowanie %1$d elementów…</string>
     <string name="share_export_title">Eksportuj album</string>
+    <string name="dialog_hide_album_title">Ukryj folder</string>
+    <string name="dialog_hide_album_message">Ukryć „%1$s” i jego zawartość w galerii? Żadne pliki nie zostaną usunięte. Możesz go przywrócić w Ustawieniach → Ukryte foldery.</string>
+    <string name="toast_album_hidden">Ukryto „%1$s”</string>
+    <string name="setting_hidden_folders">Ukryte foldery</string>
+    <string name="setting_hidden_folders_desc">Ukryj foldery i ich zawartość w galerii</string>
+    <string name="setting_hidden_folders_count_one">1 ukryty folder</string>
+    <string name="setting_hidden_folders_count_other">Ukrytych folderów: %1$d</string>
+    <string name="hidden_folders_empty">Nie znaleziono folderów na tym urządzeniu</string>
 </resources>

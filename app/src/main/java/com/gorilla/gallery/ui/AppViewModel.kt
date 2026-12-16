@@ -77,6 +77,13 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val settings: StateFlow<AppSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    val excludedFolders: StateFlow<Set<String>> = mediaRepo.excludedFolders
+    val allMediaItems: StateFlow<List<MediaItem>> = mediaRepo.allItems
+
+    fun setFolderHidden(relativePath: String, hidden: Boolean) {
+        mediaRepo.setFolderHidden(relativePath, hidden)
+    }
+
     fun setGridColumns(count: Int) {
         viewModelScope.launch {
             settingsRepo.setGridColumns(count)

@@ -58,7 +58,8 @@ fun SortAndOrderDialog(
     onDismissRequest: () -> Unit,
     onSortModeChange: (SortMode) -> Unit,
     onSortAscendingChange: (Boolean) -> Unit,
-    backdrop: com.kyant.backdrop.Backdrop? = null
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    anchorCenter: Offset? = null,
 ) {
     val nameLabel = if (sortMode == SortMode.NAME && !sortAscending) {
         stringResource(R.string.sort_name_za)
@@ -84,6 +85,7 @@ fun SortAndOrderDialog(
         onSortAscendingChange = onSortAscendingChange,
         onDismissRequest = onDismissRequest,
         backdrop = backdrop,
+        anchorCenter = anchorCenter,
     )
 }
 
@@ -94,7 +96,8 @@ fun AlbumSortAndOrderDialog(
     onDismissRequest: () -> Unit,
     onSortModeChange: (com.gorilla.gallery.data.settings.AlbumSortMode) -> Unit,
     onSortAscendingChange: (Boolean) -> Unit,
-    backdrop: com.kyant.backdrop.Backdrop? = null
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    anchorCenter: Offset? = null,
 ) {
     val nameLabel = if (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.NAME && !sortAscending) {
         stringResource(R.string.sort_name_za)
@@ -120,6 +123,7 @@ fun AlbumSortAndOrderDialog(
         onSortAscendingChange = onSortAscendingChange,
         onDismissRequest = onDismissRequest,
         backdrop = backdrop,
+        anchorCenter = anchorCenter,
     )
 }
 
@@ -130,9 +134,10 @@ private fun SortAndOrderDialogBase(
     onSelectOption: (Int) -> Unit,
     onSortAscendingChange: (Boolean) -> Unit,
     onDismissRequest: () -> Unit,
-    backdrop: com.kyant.backdrop.Backdrop? = null
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    anchorCenter: Offset? = null,
 ) {
-    AnimatedGlassDialog(onDismissRequest = onDismissRequest) { scale ->
+    val dialogContent: @Composable (Modifier, () -> Unit) -> Unit = { dialogTransformModifier, dismiss ->
         val configuration = LocalConfiguration.current
         val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val appColors = LocalAppColors.current
@@ -153,7 +158,7 @@ private fun SortAndOrderDialogBase(
                 5 -> onSortAscendingChange(false)
             }
             if (index in 0..5) {
-                onDismissRequest()
+                dismiss()
             }
         }
 
@@ -166,7 +171,7 @@ private fun SortAndOrderDialogBase(
             tintAlphaOverride = 0.07f,
             modifier = Modifier
                 .widthIn(min = 300.dp, max = if (isLandscape) 560.dp else 300.dp)
-                .scale(scale)
+                .then(dialogTransformModifier)
                 .onGloballyPositioned { surfaceCoords = it }
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -280,7 +285,7 @@ private fun SortAndOrderDialogBase(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 DialogPillButton(
                                     text = stringResource(R.string.action_close),
-                                    onClick = onDismissRequest
+                                    onClick = dismiss
                                 )
                             }
                         }
@@ -300,11 +305,23 @@ private fun SortAndOrderDialogBase(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         DialogPillButton(
                             text = stringResource(R.string.action_close),
-                            onClick = onDismissRequest
+                            onClick = dismiss
                         )
                     }
                 }
             }
+        }
+    }
+
+    if (anchorCenter != null) {
+        GenieGlassDialog(
+            anchorCenter = anchorCenter,
+            onDismissRequest = onDismissRequest,
+            content = dialogContent,
+        )
+    } else {
+        AnimatedGlassDialog(onDismissRequest = onDismissRequest) { scale ->
+            dialogContent(Modifier.scale(scale), onDismissRequest)
         }
     }
 }

@@ -457,6 +457,9 @@ fun ViewerScreen(
     LaunchedEffect(isCurrentGif) {
         if (!isCurrentGif) activeGifBackdrop = null
     }
+    LaunchedEffect(current.isVideo) {
+        if (!current.isVideo) activeVideoBackdrop = null
+    }
     val viewerContentBackdrop = rememberLayerBackdrop {
         if (isCurrentGif) {
             @Suppress("UNUSED_VARIABLE")
@@ -747,7 +750,9 @@ fun ViewerScreen(
                     animationDurationMs = animationDurationMs,
                     zoomDurationMs = zoomDurationMs,
                     skipEnterAnimation = skipEnterAnimation,
-                    onProvideBackdrop = { activeVideoBackdrop = it },
+                    onProvideBackdrop = { backdrop ->
+                        if (page == pagerState.currentPage) activeVideoBackdrop = backdrop
+                    },
                     onProvideGifBackdrop = { backdrop ->
                         if (page == pagerState.currentPage) activeGifBackdrop = backdrop
                     },
@@ -972,7 +977,8 @@ fun ViewerScreen(
 
     if (showSecureConfirm) {
         GlassAlertDialog(
-            surfaceAlpha = if (current.isVideo) 0.78f else 0.92f,
+            surfaceAlpha = 0.92f,
+            enableLens = false,
             onDismissRequest = { showSecureConfirm = false },
             title = stringResource(R.string.dialog_secure_title),
             text = stringResource(R.string.dialog_secure_prompt_single),

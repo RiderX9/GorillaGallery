@@ -141,14 +141,40 @@ fun VideoSurface(
     val chromeIconTint = viewerChromeContentColor()
     val chromeSecondaryTint = viewerChromeSecondaryColor()
     val haptic = rememberHaptic()
-    val videoFrameBackdrop = rememberLayerBackdrop()
+    var isPlaying by remember { mutableStateOf(true) }
+    val frameTriggerState = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val videoFrameBackdrop = rememberLayerBackdrop {
+        if (isPlaying && isActive) {
+            @Suppress("UNUSED_VARIABLE")
+            val trigger = frameTriggerState.intValue
+        }
+        drawContent()
+    }
+    val videoDialogBackdrop = remember(videoFrameBackdrop, frameTriggerState) {
+        object : com.kyant.backdrop.Backdrop {
+            override val isCoordinatesDependent: Boolean = videoFrameBackdrop.isCoordinatesDependent
+            override fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackdrop(
+                density: androidx.compose.ui.unit.Density,
+                coordinates: androidx.compose.ui.layout.LayoutCoordinates?,
+                layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)?,
+            ) {
+                @Suppress("UNUSED_VARIABLE")
+                val trigger = frameTriggerState.intValue
+                with(videoFrameBackdrop) {
+                    drawBackdrop(density, coordinates, layerBlock)
+                }
+            }
+        }
+    }
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
     val loopVideos = com.gorilla.gallery.ui.theme.LocalAppSettings.current.loopVideos
 
-    LaunchedEffect(videoFrameBackdrop) {
-        onProvideBackdrop(videoFrameBackdrop)
+    LaunchedEffect(isActive, videoDialogBackdrop) {
+        if (isActive) {
+            onProvideBackdrop(videoDialogBackdrop)
+        }
     }
 
     val exo = remember(item.uri, refreshTrigger) {
@@ -171,7 +197,6 @@ fun VideoSurface(
         exo.repeatMode = if (loopVideos) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
     }
 
-    var isPlaying by remember { mutableStateOf(true) }
     var inPip by remember { mutableStateOf(false) }
     var videoWidth by remember { mutableStateOf(0) }
     var videoHeight by remember { mutableStateOf(0) }
@@ -385,13 +410,16 @@ fun VideoSurface(
         }
     }
 
-    // Keep the main composition invalidating while playing so layerBackdrop updates
-    // when the bottom sheets (in separate Dialog windows) are open and controls are hidden.
-    var frameTrigger by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Keep videoFrameBackdrop and Dialog sheets redrawing live while playing (~60fps cap so 120Hz
+    // displays don't waste double blur passes).
     androidx.compose.runtime.LaunchedEffect(isPlaying, isActive) {
+        var lastTickNanos = 0L
         while (isPlaying && isActive) {
-            androidx.compose.runtime.withFrameNanos { }
-            frameTrigger++
+            val frameNanos = androidx.compose.runtime.withFrameNanos { it }
+            if (frameNanos - lastTickNanos >= 15_000_000L) {
+                lastTickNanos = frameNanos
+                frameTriggerState.intValue++
+            }
         }
     }
 
@@ -403,12 +431,7 @@ fun VideoSurface(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .graphicsLayer {
-                    // Read state to invalidate the graphics layer every frame
-                    val trigger = frameTrigger
-                    alpha = 1f
-                }
-                .layerBackdrop(videoFrameBackdrop), 
+                .layerBackdrop(videoFrameBackdrop),
             contentAlignment = Alignment.Center
         ) {
             Box(modifier = Modifier.fillMaxSize().then(zoomModifier), contentAlignment = Alignment.Center) {

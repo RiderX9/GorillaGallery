@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Numele albumului</string>
     <string name="action_create">Creează</string>
     <string name="dialog_delete_album_title">Șterge albumul</string>
-    <string name="dialog_delete_album_message">Sigur dorești să ștergi „%1$s”? Aceasta va șterge definitiv dosarul și conținutul său.</string>
+    <string name="dialog_delete_album_message">Sigur doriți să eliminați \"%1$s\" din Albume? Fotografiile și videoclipurile dvs. nu vor fi șterse.</string>
     <string name="action_move_album">Mută în album</string>
     <string name="action_move_up">Mută mai sus</string>
     <string name="action_move_down">Mută mai jos</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Afișează o bară de derulare cu balon de dată în grilele media</string>
     <string name="setting_autohide_bar">Ascunde automat bara inferioară</string>
     <string name="setting_autohide_bar_desc">Glisează bara inferioară în afara ecranului la derularea în jos</string>
+    <string name="setting_album_filter_row">Afișează rândul de filtrare în albume</string>
+    <string name="setting_album_filter_row_desc">Afișează rândul de filtre Toate mediile, Fotografii și Videoclipuri în albume</string>
     <string name="setting_secure_folder">Dosar Securizat</string>
     <string name="setting_secure_folder_desc">Ascunde fotografiile folosind biometria sau un PIN</string>
     <string name="setting_change_pin">Schimbă PIN-ul Dosarului Securizat</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">Exportă ca Zip/PDF</string>
     <string name="share_zipping_status">Se arhivează %1$d elemente…</string>
     <string name="share_export_title">Exportă albumul</string>
+    <string name="dialog_hide_album_title">Ascunde folderul</string>
+    <string name="dialog_hide_album_message">Ascunzi „%1$s” și conținutul său din galerie? Niciun fișier nu va fi șters. Îl poți afișa din nou în Setări → Foldere ascunse.</string>
+    <string name="toast_album_hidden">„%1$s” a fost ascuns</string>
+    <string name="setting_hidden_folders">Foldere ascunse</string>
+    <string name="setting_hidden_folders_desc">Ascunde folderele și conținutul lor din galerie</string>
+    <string name="setting_hidden_folders_count_one">1 folder ascuns</string>
+    <string name="setting_hidden_folders_count_other">%1$d foldere ascunse</string>
+    <string name="hidden_folders_empty">Nu s-au găsit foldere pe acest dispozitiv</string>
 </resources>

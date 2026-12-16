@@ -72,6 +72,7 @@ class TrashRepository(
     /** User approved deletion: drop the now-gone originals from the media cache. */
     suspend fun directTrash(items: List<MediaItem>) = withContext(Dispatchers.IO) {
         dir.mkdirs()
+        val trashedIds = ArrayList<Long>()
         for (item in items) {
             val id = UUID.randomUUID().toString()
             val ext = MediaIo.extOf(item.mimeType, if (item.isVideo) "mp4" else "jpg")
@@ -101,16 +102,18 @@ class TrashRepository(
                         deletedAtMs = System.currentTimeMillis(),
                     ),
                 )
-            }
-            try {
-                java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName).delete()
-                context.contentResolver.delete(item.uri, null, null)
-                
-            } catch (e: Exception) {
-                e.printStackTrace()
+                try {
+                    java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName).delete()
+                    context.contentResolver.delete(item.uri, null, null)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+                trashedIds += item.id
             }
         }
-        mediaRepo.dropCached(items.map { it.id })
+        if (trashedIds.isNotEmpty()) {
+            mediaRepo.dropCached(trashedIds)
+        }
     }
 
     suspend fun prepareDeleteForeverOriginals(items: List<MediaItem>): TrashPrep = withContext(Dispatchers.IO) {
@@ -148,7 +151,7 @@ class TrashRepository(
     suspend fun restore(trashId: String) = withContext(Dispatchers.IO) {
         val row = dao.getById(trashId) ?: return@withContext
         val file = File(row.internalPath)
-        if (file.exists()) {
+        val restored = if (file.exists()) {
             try {
                 MediaIo.insertFromFile(
                     context = context,
@@ -160,11 +163,17 @@ class TrashRepository(
                     dateTakenMs = row.dateTakenMs,
                 )
                 file.delete()
+                true
             } catch (e: Exception) {
                 e.printStackTrace()
+                false
             }
+        } else {
+            true
         }
-        dao.deleteById(trashId)
+        if (restored) {
+            dao.deleteById(trashId)
+        }
     }
 
     /** Permanently remove a single trash item. */

@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">Pangalan ng album</string>
     <string name="action_create">Gumawa</string>
     <string name="dialog_delete_album_title">Burahin ang Album</string>
-    <string name="dialog_delete_album_message">Sigurado ka bang gusto mong burahin ang "%1$s"? Permanente nitong buburahin ang folder at ang mga laman nito.</string>
+    <string name="dialog_delete_album_message">Sigurado ka bang gusto mong alisin ang \"%1$s\" sa Mga Album? Hindi mabubura ang iyong mga larawan at video.</string>
     <string name="action_move_album">Ilipat sa Album</string>
     <string name="action_move_up">Ilipat Pataas</string>
     <string name="action_move_down">Ilipat Pababa</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">Magpakita ng nahihilang scroll bar na may petsa sa mga media grid</string>
     <string name="setting_autohide_bar">Awtomatikong Itago ang Bar sa Ibaba</string>
     <string name="setting_autohide_bar_desc">Itago ang bar sa ibaba kapag nag-i-scroll pababa sa mga photo grid</string>
+    <string name="setting_album_filter_row">Ipakita ang Row ng Filter ng Album</string>
+    <string name="setting_album_filter_row_desc">Ipakita ang row ng filter para sa Lahat ng Media, Mga Larawan, at Mga Video sa loob ng mga album</string>
     <string name="setting_secure_folder">Secure Folder</string>
     <string name="setting_secure_folder_desc">Itago ang mga larawan gamit ang biometrics o PIN</string>
     <string name="setting_change_pin">Palitan ang PIN ng Secure Folder</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">I-export bilang Zip/PDF</string>
     <string name="share_zipping_status">Sini-zip ang %1$d na item…</string>
     <string name="share_export_title">I-export ang Album</string>
+    <string name="dialog_hide_album_title">Itago ang Folder</string>
+    <string name="dialog_hide_album_message">Itago ang "%1$s" at ang laman nito mula sa gallery? Walang file na mabubura. Maaari mo itong ipakita ulit sa Mga Setting → Mga Nakatagong Folder.</string>
+    <string name="toast_album_hidden">Naitago ang "%1$s"</string>
+    <string name="setting_hidden_folders">Mga Nakatagong Folder</string>
+    <string name="setting_hidden_folders_desc">Itago ang mga folder at ang laman nito mula sa gallery</string>
+    <string name="setting_hidden_folders_count_one">1 folder ang nakatago</string>
+    <string name="setting_hidden_folders_count_other">%1$d folder ang nakatago</string>
+    <string name="hidden_folders_empty">Walang nahanap na folder sa device na ito</string>
 </resources>

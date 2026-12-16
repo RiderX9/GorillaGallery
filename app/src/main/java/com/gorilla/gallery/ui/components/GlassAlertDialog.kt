@@ -1,11 +1,30 @@
 package com.gorilla.gallery.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.window.DialogWindowProvider
+import android.view.WindowManager
+import androidx.compose.runtime.SideEffect
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +37,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -70,8 +91,16 @@ fun AnimatedGlassDialog(
             onDismissRequest = handleDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            var hasOpened by remember { mutableStateOf(false) }
+
             LaunchedEffect(isVisible) {
-                if (!isVisible) {
+                if (isVisible) {
+                    hasOpened = true
+                } else if (hasOpened) {
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
                     delay(200)
                     showDialog = false
                     onDismissRequest()
@@ -109,6 +138,140 @@ fun AnimatedGlassDialog(
     }
 }
 
+/**
+ * Glass dialog that expands smoothly out of [anchorCenter] (in window coordinates) like an
+ * iOS genie/menu pop-out and shrinks back into it on dismiss.
+ */
+@Composable
+fun GenieGlassDialog(
+    anchorCenter: Offset,
+    onDismissRequest: () -> Unit,
+    anchorBounds: Rect? = null,
+    scrimAlpha: Float = 0.6f,
+    content: @Composable (genieModifier: Modifier, dismiss: () -> Unit) -> Unit,
+) {
+    var isClosing by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(true) }
+    val progress = remember { Animatable(0f) }
+
+    val handleDismiss: () -> Unit = {
+        isClosing = true
+    }
+
+    if (showDialog) {
+        Dialog(
+            onDismissRequest = handleDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            val dismissWithKeyboardHide: () -> Unit = {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
+                handleDismiss()
+            }
+            if (scrimAlpha == 0f) {
+                val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+                SideEffect {
+                    dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    dialogWindow?.setDimAmount(0f)
+                }
+            }
+            LaunchedEffect(Unit) {
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 320,
+                        easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                    ),
+                )
+            }
+            LaunchedEffect(isClosing) {
+                if (isClosing) {
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
+                    progress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                    )
+                    showDialog = false
+                    onDismissRequest()
+                }
+            }
+
+            var containerCenter by remember { mutableStateOf<Offset?>(null) }
+            var containerOrigin by remember { mutableStateOf(Offset.Zero) }
+            var containerSize by remember { mutableStateOf(IntSize.Zero) }
+            var menuSize by remember { mutableStateOf(IntSize.Zero) }
+            val density = LocalDensity.current
+            val gapPx = with(density) { 8.dp.roundToPx() }
+            val edgeMarginPx = with(density) { 12.dp.roundToPx() }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { coords ->
+                        val bounds = coords.boundsInWindow()
+                        containerCenter = bounds.center
+                        containerOrigin = bounds.topLeft
+                        containerSize = coords.size
+                    },
+                contentAlignment = if (anchorBounds != null) Alignment.TopStart else Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = progress.value.coerceIn(0f, 1f)
+                        }
+                        .background(Color.Black.copy(alpha = scrimAlpha))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = dismissWithKeyboardHide,
+                        ),
+                )
+                val genieModifier = if (anchorBounds != null) {
+                    val maxX = (containerSize.width - menuSize.width - edgeMarginPx).coerceAtLeast(edgeMarginPx)
+                    val targetX = if (menuSize.width > 0 && containerSize.width > 0) {
+                        ((anchorBounds.right - containerOrigin.x).roundToInt() - menuSize.width)
+                            .coerceIn(edgeMarginPx, maxX)
+                    } else {
+                        0
+                    }
+                    val targetY = ((anchorBounds.bottom - containerOrigin.y).roundToInt() + gapPx)
+                        .coerceAtLeast(edgeMarginPx)
+                    Modifier
+                        .onSizeChanged { menuSize = it }
+                        .offset { IntOffset(targetX, targetY) }
+                        .graphicsLayer {
+                            val p = progress.value
+                            val clampedP = p.coerceIn(0f, 1f)
+                            transformOrigin = TransformOrigin(0.9f, 0f)
+                            scaleX = lerp(0.12f, 1f, p)
+                            scaleY = lerp(0.10f, 1f, p)
+                            alpha = (clampedP * 1.8f).coerceIn(0f, 1f)
+                        }
+                } else {
+                    Modifier.graphicsLayer {
+                        val p = progress.value
+                        val clampedP = p.coerceIn(0f, 1f)
+                        val restCenter = containerCenter
+                        val dx = if (restCenter != null) anchorCenter.x - restCenter.x else 0f
+                        val dy = if (restCenter != null) anchorCenter.y - restCenter.y else 0f
+                        scaleX = lerp(0.12f, 1f, p)
+                        scaleY = lerp(0.10f, 1f, p)
+                        translationX = dx * (1f - clampedP)
+                        translationY = dy * (1f - clampedP)
+                        alpha = (clampedP * 1.8f).coerceIn(0f, 1f)
+                    }
+                }
+                content(genieModifier, dismissWithKeyboardHide)
+            }
+        }
+    }
+}
+
 @Composable
 fun GlassAlertDialog(
     onDismissRequest: () -> Unit,
@@ -120,6 +283,7 @@ fun GlassAlertDialog(
     onDismiss: (() -> Unit)? = null,
     icon: ImageVector? = null,
     surfaceAlpha: Float = 0.92f,
+    enableLens: Boolean = true,
 ) {
     val accent = LocalDynamicColors.current.accent
     val currentBackdrop = com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop.current ?: com.gorilla.gallery.ui.theme.LocalLiquidGlassBackdrop.current
@@ -132,6 +296,7 @@ fun GlassAlertDialog(
             surfaceColor = DesignTokens.BgSurface.copy(alpha = surfaceAlpha),
             saturationOverride = 1.55f,
             tintAlphaOverride = 0.07f,
+            enableLens = enableLens,
             modifier = Modifier
                 .width(300.dp)
                 .scale(scale)

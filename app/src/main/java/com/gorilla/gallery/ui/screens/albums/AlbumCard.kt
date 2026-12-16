@@ -102,8 +102,8 @@ fun AlbumCard(
         ) {
             Text(
                 album.name,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = LocalAppColors.current.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -125,7 +125,7 @@ fun AlbumCard(
         }
         Text(
             "$countLabel · ${com.gorilla.gallery.ui.components.formatFileSize(album.totalSizeBytes)}",
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             color = LocalAppColors.current.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

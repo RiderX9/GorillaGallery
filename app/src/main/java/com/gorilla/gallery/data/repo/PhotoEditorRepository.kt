@@ -30,6 +30,7 @@ import kotlin.math.roundToInt
  */
 class PhotoEditorRepository(
     private val context: Context,
+    private val mediaRepo: MediaStoreRepository? = null,
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences("metadata_overrides", Context.MODE_PRIVATE)
 
@@ -108,6 +109,7 @@ class PhotoEditorRepository(
             type = MediaType.IMAGE,
             relativePath = "Pictures/GorillaGallery/",
         )
+        mediaRepo?.setFolderHidden("Pictures/GorillaGallery/", false)
         tmp.delete()
         uri
     }
@@ -131,14 +133,50 @@ class PhotoEditorRepository(
                 extractor.setDataSource(context, item.uri, null)
                 var transfer = -1
                 var standard = -1
+                var frameRate = 0f
                 for (i in 0 until extractor.trackCount) {
                     val format = extractor.getTrackFormat(i)
                     val mime = format.getString(android.media.MediaFormat.KEY_MIME)
                     if (mime?.startsWith("video/") == true) {
                         transfer = if (format.containsKey(android.media.MediaFormat.KEY_COLOR_TRANSFER)) format.getInteger(android.media.MediaFormat.KEY_COLOR_TRANSFER) else -1
                         standard = if (format.containsKey(android.media.MediaFormat.KEY_COLOR_STANDARD)) format.getInteger(android.media.MediaFormat.KEY_COLOR_STANDARD) else -1
+                        if (format.containsKey(android.media.MediaFormat.KEY_FRAME_RATE)) {
+                            frameRate = runCatching { format.getFloat(android.media.MediaFormat.KEY_FRAME_RATE) }
+                                .getOrElse {
+                                    runCatching { format.getInteger(android.media.MediaFormat.KEY_FRAME_RATE).toFloat() }
+                                        .getOrDefault(0f)
+                                }
+                        }
                         break
                     }
+                }
+                extractor.release()
+
+                if (frameRate <= 0f) {
+                    frameRate = runCatching {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(context, item.uri)
+                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
+                                ?.toFloatOrNull() ?: 0f
+                        } finally {
+                            retriever.release()
+                        }
+                    }.getOrDefault(0f)
+                }
+
+                val fpsLabel = if (frameRate in 1f..1000f) {
+                    val rounded = frameRate.roundToInt()
+                    if (kotlin.math.abs(frameRate - rounded) < 0.05f) {
+                        "$rounded FPS"
+                    } else {
+                        val formatted = String.format(java.util.Locale.US, "%.2f", frameRate)
+                            .trimEnd('0')
+                            .trimEnd('.')
+                        "$formatted FPS"
+                    }
+                } else {
+                    null
                 }
                 
                 // Color transfer: 6 = ST2084 (HDR10), 7 = HLG
@@ -150,8 +188,7 @@ class PhotoEditorRepository(
                     else -> "SDR"
                 }
                 
-                extractor.release()
-                PhotoExif(profileBadge = badge)
+                PhotoExif(profileBadge = badge, fps = fpsLabel)
             }.getOrDefault(PhotoExif(profileBadge = "SDR"))
         }
         runCatching {

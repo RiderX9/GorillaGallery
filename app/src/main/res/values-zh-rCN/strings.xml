@@ -56,7 +56,7 @@
     <string name="dialog_album_name_hint">相册名称</string>
     <string name="action_create">创建</string>
     <string name="dialog_delete_album_title">删除相册</string>
-    <string name="dialog_delete_album_message">确定要删除“%1$s”吗？这将永久删除该文件夹及其所有内容。</string>
+    <string name="dialog_delete_album_message">确定要从相册中移除“%1$s”吗？您的照片和视频不会被删除。</string>
     <string name="action_move_album">移动到相册</string>
     <string name="action_move_up">上移</string>
     <string name="action_move_down">下移</string>
@@ -380,6 +380,8 @@
     <string name="setting_scrollbar_desc">在媒体网格中显示带有日期气泡的可拖动滚动条</string>
     <string name="setting_autohide_bar">自动隐藏底部栏</string>
     <string name="setting_autohide_bar_desc">在照片网格中向下滚动时隐藏底部导航栏</string>
+    <string name="setting_album_filter_row">显示相册筛选栏</string>
+    <string name="setting_album_filter_row_desc">在相册内显示全部媒体、照片和视频筛选栏</string>
     <string name="setting_secure_folder">安全文件夹</string>
     <string name="setting_secure_folder_desc">使用生物识别或 PIN 码隐藏私密照片</string>
     <string name="setting_change_pin">更改安全文件夹 PIN 码</string>
@@ -454,4 +456,12 @@
     <string name="header_export_zip">导出为 Zip/PDF</string>
     <string name="share_zipping_status">正在压缩 %1$d 项…</string>
     <string name="share_export_title">导出相册</string>
+    <string name="dialog_hide_album_title">隐藏文件夹</string>
+    <string name="dialog_hide_album_message">要从图库中隐藏“%1$s”及其内容吗？不会删除任何文件。您可以随时在设置 → 隐藏文件夹中重新显示。</string>
+    <string name="toast_album_hidden">已隐藏“%1$s”</string>
+    <string name="setting_hidden_folders">隐藏文件夹</string>
+    <string name="setting_hidden_folders_desc">从图库中隐藏文件夹及其内容</string>
+    <string name="setting_hidden_folders_count_one">已隐藏 1 个文件夹</string>
+    <string name="setting_hidden_folders_count_other">已隐藏 %1$d 个文件夹</string>
+    <string name="hidden_folders_empty">此设备上未找到文件夹</string>
 </resources>

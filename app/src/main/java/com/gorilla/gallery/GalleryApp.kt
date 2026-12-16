@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
 /**
@@ -44,6 +45,27 @@ class GalleryApp : Application(), ImageLoaderFactory {
         super.onCreate()
         container = AppContainer(this)
         com.gorilla.gallery.data.service.NewMediaJobService.scheduleJob(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching {
+                val current = BuildConfig.VERSION_NAME.removePrefix("v").removePrefix("V")
+                val cutoffMs = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+                cacheDir.listFiles { file ->
+                    file.isFile && file.name.startsWith("GorillaGallery-") && file.name.endsWith(".apk")
+                }?.forEach { apk ->
+                    val ver = apk.name
+                        .removePrefix("GorillaGallery-")
+                        .removeSuffix(".apk")
+                        .removePrefix("v")
+                        .removePrefix("V")
+                    val isOldOrInstalled = ver.isBlank() ||
+                        !com.gorilla.gallery.utils.VersionUtils.isNewerVersion(current, ver) ||
+                        apk.lastModified() < cutoffMs
+                    if (isOldOrInstalled) {
+                        apk.delete()
+                    }
+                }
+            }
+        }
     }
 
     override fun newImageLoader(): ImageLoader = container.imageLoader
@@ -88,8 +110,8 @@ class AppContainer(app: GalleryApp) {
     val favoritesRepository = FavoritesRepository(database, mediaRepository)
     val trashRepository = TrashRepository(context, database, mediaRepository)
     val secureFolderRepository = SecureFolderRepository(context, database, mediaRepository)
-    val photoEditorRepository = PhotoEditorRepository(context)
-    val videoEditorRepository = VideoEditorRepository(context)
+    val photoEditorRepository = PhotoEditorRepository(context, mediaRepository)
+    val videoEditorRepository = VideoEditorRepository(context, mediaRepository)
     val thumbnailRepository = ThumbnailRepository(context)
 }
 

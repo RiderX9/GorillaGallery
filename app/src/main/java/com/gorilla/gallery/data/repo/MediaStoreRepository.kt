@@ -50,6 +50,31 @@ class MediaStoreRepository(
     private val mediaDao = db.mediaDao()
     private val favoriteDao = db.favoriteDao()
     private val prefs = context.getSharedPreferences("metadata_overrides", Context.MODE_PRIVATE)
+    private val hiddenFolderPrefs = context.getSharedPreferences("hidden_folders", Context.MODE_PRIVATE)
+    private val _excludedFolders = MutableStateFlow(loadExcludedFolders())
+    val excludedFolders: StateFlow<Set<String>> = _excludedFolders
+
+    private fun loadExcludedFolders(): Set<String> =
+        hiddenFolderPrefs.getStringSet(KEY_EXCLUDED_FOLDERS, emptySet())
+            .orEmpty()
+            .map { it.normalizedFolderPath() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    fun setFolderHidden(relativePath: String, hidden: Boolean) {
+        val normalized = relativePath.normalizedFolderPath()
+        if (normalized.isEmpty()) return
+        val next = if (hidden) {
+            _excludedFolders.value + normalized
+        } else {
+            _excludedFolders.value - normalized
+        }
+        if (next == _excludedFolders.value) return
+        hiddenFolderPrefs.edit().putStringSet(KEY_EXCLUDED_FOLDERS, next).apply()
+        _excludedFolders.value = next
+    }
+
+    private fun String.normalizedFolderPath(): String = trim().trimEnd('/').lowercase()
 
     private val _scanResults = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     val scanResults: Flow<Int> = _scanResults
@@ -70,8 +95,8 @@ class MediaStoreRepository(
     private val _libraryEmpty = MutableStateFlow<Boolean?>(null)
     val libraryEmpty: StateFlow<Boolean?> = _libraryEmpty
 
-    /** All cached items with favourite flags merged. Source for timeline/albums/search. */
-    val items: StateFlow<List<MediaItem>> =
+    /** All cached items (unfiltered, including excluded folders) for folder management in Settings. */
+    val allItems: StateFlow<List<MediaItem>> =
         combine(mediaDao.observeAll(), favoriteDao.observeIds()) { entities, favIds ->
             val favSet = favIds.toHashSet()
             entities.map { 
@@ -85,6 +110,17 @@ class MediaStoreRepository(
                         dateModifiedSec = if (overriddenDate != null) overriddenDate / 1000 else base.dateModifiedSec
                     )
                 } else base
+            }
+        }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** All visible cached items with favourite flags merged and hidden folders excluded. */
+    val items: StateFlow<List<MediaItem>> =
+        combine(allItems, _excludedFolders) { all, excluded ->
+            if (excluded.isEmpty()) {
+                all
+            } else {
+                all.filterNot { it.relativePath.normalizedFolderPath() in excluded }
             }
         }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -623,6 +659,7 @@ class MediaStoreRepository(
         private const val MEDIA_SELECTION =
             "((${FileColumns.MEDIA_TYPE} IN (?, ?) OR ${FileColumns.MIME_TYPE} = 'image/svg+xml' OR ${FileColumns.DISPLAY_NAME} LIKE '%.svg') " +
                 "AND ${FileColumns.IS_TRASHED} = 0 AND ${FileColumns.IS_PENDING} = 0 AND ${FileColumns.SIZE} > 0)"
+        private const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
         private val MEDIA_ARGS = arrayOf(
             FileColumns.MEDIA_TYPE_IMAGE.toString(),
             FileColumns.MEDIA_TYPE_VIDEO.toString(),

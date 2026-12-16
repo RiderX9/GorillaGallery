@@ -15,8 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +85,8 @@ fun AlbumHeader(
     var isMenuOpen by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
+    var sortAnchorCenter by remember { mutableStateOf<Offset?>(null) }
+    var moreAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     val showAlbumFilterRow = com.gorilla.gallery.ui.theme.LocalAppSettings.current.showAlbumFilterRow
     
     Column(
@@ -218,6 +224,9 @@ fun AlbumHeader(
                 val hasStartAction = (onCustomAction != null && customActionText != null) || (onSelectToggle != null)
                 Box(
                     modifier = Modifier
+                        .onGloballyPositioned { coords ->
+                            sortAnchorCenter = coords.boundsInWindow().center
+                        }
                         .pressScale(0.94f)
                         .size(36.dp)
                         .clip(if (hasStartAction) RoundedCornerShape(6.dp) else RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
@@ -240,6 +249,9 @@ fun AlbumHeader(
                 if (showMoreMenu) {
                     Box(
                         modifier = Modifier
+                            .onGloballyPositioned { coords ->
+                                moreAnchorBounds = coords.boundsInWindow()
+                            }
                             .pressScale(0.94f)
                             .size(36.dp)
                             .clip(RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp))
@@ -253,63 +265,6 @@ fun AlbumHeader(
                             tint = appColors.textPrimary.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp)
                         )
-                        
-                        DropdownMenu(
-                            expanded = isMenuOpen,
-                            onDismissRequest = { isMenuOpen = false },
-                            offset = androidx.compose.ui.unit.DpOffset(0.dp, 8.dp),
-                            shape = RoundedCornerShape(22.dp),
-                            containerColor = appColors.bgSurface.copy(alpha = 0.94f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, appColors.borderGlass),
-                            tonalElevation = 0.dp,
-                            shadowElevation = 8.dp,
-                            modifier = Modifier.widthIn(min = 190.dp),
-                        ) {
-                            Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                                AlbumMenuRow(
-                                    icon = Icons.Rounded.DoneAll,
-                                    label = stringResource(R.string.action_select_all),
-                                    tint = accentColor,
-                                    textColor = appColors.textPrimary,
-                                    onClick = {
-                                        isMenuOpen = false
-                                        onSelectAll?.invoke()
-                                    }
-                                )
-                                if (onRenameAlbum != null) {
-                                    AlbumMenuRow(
-                                        icon = Icons.Rounded.Edit,
-                                        label = stringResource(R.string.action_rename),
-                                        tint = appColors.textPrimary.copy(alpha = 0.85f),
-                                        textColor = appColors.textPrimary,
-                                        onClick = {
-                                            isMenuOpen = false
-                                            showRenameDialog = true
-                                        }
-                                    )
-                                }
-                                AlbumMenuRow(
-                                    icon = Icons.Rounded.Share,
-                                    label = stringResource(R.string.header_share_album),
-                                    tint = appColors.textPrimary.copy(alpha = 0.85f),
-                                    textColor = appColors.textPrimary,
-                                    onClick = {
-                                        isMenuOpen = false
-                                        onShareAlbum?.invoke()
-                                    }
-                                )
-                                AlbumMenuRow(
-                                    icon = Icons.Rounded.FolderZip,
-                                    label = stringResource(R.string.header_export_zip),
-                                    tint = appColors.textPrimary.copy(alpha = 0.85f),
-                                    textColor = appColors.textPrimary,
-                                    onClick = {
-                                        isMenuOpen = false
-                                        onExportAlbum?.invoke()
-                                    }
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -368,8 +323,100 @@ fun AlbumHeader(
                 onDismissRequest = { showSortDialog = false },
                 onSortModeChange = { mode -> onSortModeChange?.invoke(mode) },
                 onSortAscendingChange = { asc -> onSortAscendingChange?.invoke(asc) },
-                backdrop = backdrop
+                backdrop = backdrop,
+                anchorCenter = sortAnchorCenter,
             )
+        }
+
+        if (isMenuOpen) {
+            var pendingMenuAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+            val menuDismiss: () -> Unit = {
+                isMenuOpen = false
+                val action = pendingMenuAction
+                pendingMenuAction = null
+                action?.invoke()
+            }
+            val menuContent: @Composable (Modifier, () -> Unit) -> Unit = { transformModifier, dismiss ->
+                com.gorilla.gallery.ui.theme.LiquidGlassSurface(
+                    depth = com.gorilla.gallery.ui.theme.GlassDepth.MID,
+                    shape = RoundedCornerShape(22.dp),
+                    backdrop = backdrop ?: com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop.current ?: com.gorilla.gallery.ui.theme.LocalLiquidGlassBackdrop.current,
+                    surfaceColor = appColors.bgSurface.copy(alpha = 0.94f),
+                    saturationOverride = 1.55f,
+                    tintAlphaOverride = 0.07f,
+                    modifier = Modifier
+                        .width(IntrinsicSize.Max)
+                        .widthIn(min = 190.dp)
+                        .then(transformModifier)
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                        AlbumMenuRow(
+                            icon = Icons.Rounded.DoneAll,
+                            label = stringResource(R.string.action_select_all),
+                            tint = accentColor,
+                            textColor = appColors.textPrimary,
+                            onClick = {
+                                pendingMenuAction = { onSelectAll?.invoke() }
+                                dismiss()
+                            }
+                        )
+                        if (onRenameAlbum != null) {
+                            AlbumMenuRow(
+                                icon = Icons.Rounded.Edit,
+                                label = stringResource(R.string.action_rename),
+                                tint = appColors.textPrimary.copy(alpha = 0.85f),
+                                textColor = appColors.textPrimary,
+                                onClick = {
+                                    pendingMenuAction = { showRenameDialog = true }
+                                    dismiss()
+                                }
+                            )
+                        }
+                        AlbumMenuRow(
+                            icon = Icons.Rounded.Share,
+                            label = stringResource(R.string.header_share_album),
+                            tint = appColors.textPrimary.copy(alpha = 0.85f),
+                            textColor = appColors.textPrimary,
+                            onClick = {
+                                pendingMenuAction = { onShareAlbum?.invoke() }
+                                dismiss()
+                            }
+                        )
+                        AlbumMenuRow(
+                            icon = Icons.Rounded.FolderZip,
+                            label = stringResource(R.string.header_export_zip),
+                            tint = appColors.textPrimary.copy(alpha = 0.85f),
+                            textColor = appColors.textPrimary,
+                            onClick = {
+                                pendingMenuAction = { onExportAlbum?.invoke() }
+                                dismiss()
+                            }
+                        )
+                    }
+                }
+            }
+            val anchor = moreAnchorBounds
+            if (anchor != null) {
+                com.gorilla.gallery.ui.components.GenieGlassDialog(
+                    anchorCenter = anchor.center,
+                    anchorBounds = anchor,
+                    scrimAlpha = 0f,
+                    onDismissRequest = menuDismiss,
+                ) { genieModifier, dismiss ->
+                    menuContent(genieModifier, dismiss)
+                }
+            } else {
+                com.gorilla.gallery.ui.components.AnimatedGlassDialog(
+                    onDismissRequest = menuDismiss,
+                ) { scale ->
+                    menuContent(Modifier.scale(scale), menuDismiss)
+                }
+            }
         }
         
 
@@ -428,7 +475,7 @@ private fun AlbumMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pressScale(scale = 0.95f)
+            .pressScale(scale = 0.94f)
             .clip(RoundedCornerShape(14.dp))
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },

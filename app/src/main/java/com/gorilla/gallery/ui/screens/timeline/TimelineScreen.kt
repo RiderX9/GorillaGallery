@@ -1,5 +1,8 @@
 package com.gorilla.gallery.ui.screens.timeline
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.getValue
@@ -145,6 +148,7 @@ fun TimelineScreen(
     )
 
     var showSortDialog by remember { mutableStateOf(false) }
+    var sortAnchorCenter by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
 
     val sortAscending by vm.sortAscending.collectAsStateWithLifecycle()
     val sortMode by vm.sortMode.collectAsStateWithLifecycle()
@@ -242,6 +246,7 @@ fun TimelineScreen(
                         }
                     },
                     onSortClick = { showSortDialog = true },
+                    onSortAnchorChange = { sortAnchorCenter = it },
                     onImportClick = {
                         importLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     }
@@ -318,6 +323,7 @@ fun TimelineScreen(
                                 }
                             },
                             onSortClick = { showSortDialog = true },
+                            onSortAnchorChange = { sortAnchorCenter = it },
                             onImportClick = {
                                 importLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                             }
@@ -396,7 +402,8 @@ fun TimelineScreen(
                 onDismissRequest = { showSortDialog = false },
                 onSortModeChange = { vm.setSortMode(it) },
                 onSortAscendingChange = { vm.setSortAscending(it) },
-                backdrop = gridBackdrop
+                backdrop = gridBackdrop,
+                anchorCenter = sortAnchorCenter,
             )
         }
     }
@@ -409,6 +416,7 @@ fun PhotosMasthead(
     onSelectToggle: () -> Unit,
     onSortClick: () -> Unit,
     onImportClick: () -> Unit,
+    onSortAnchorChange: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
 ) {
     val accent = com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent
     val appColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
@@ -468,6 +476,9 @@ fun PhotosMasthead(
             // Sort Icon
             Box(
                 modifier = Modifier
+                    .onGloballyPositioned { coords ->
+                        onSortAnchorChange?.invoke(coords.boundsInWindow().center)
+                    }
                     .pressScale(0.94f)
                     .size(32.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp))
