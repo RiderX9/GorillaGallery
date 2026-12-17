@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -108,6 +110,11 @@ fun HiddenFoldersSheet(
             val norm = cleanPath.lowercase()
             val bucket = grouped.getOrPut(norm) { cleanPath to mutableListOf() }
             bucket.second.add(item)
+        }
+        for (hiddenNorm in initialHiddenOnOpen) {
+            if (hiddenNorm !in grouped) {
+                grouped[hiddenNorm] = hiddenNorm to mutableListOf()
+            }
         }
         grouped.entries.map { (norm, pair) ->
             val (displayPath, items) = pair
@@ -173,9 +180,12 @@ fun HiddenFoldersSheet(
                 }
             }
 
+            val extraBottomPadding = 6.dp
+            val extraBottomPx = with(LocalDensity.current) { extraBottomPadding.toPx() }
+
             LaunchedEffect(isClosing) {
                 if (isClosing) {
-                    val h = sheetHeightPx.toFloat().coerceAtLeast(1f)
+                    val h = (sheetHeightPx.toFloat() + extraBottomPx).coerceAtLeast(1f)
                     val currentOffset = ((1f - slideProgress.value) * h + dragOffsetY.value).coerceIn(0f, h)
                     val startProgress = (1f - currentOffset / h).coerceIn(0f, 1f)
                     dragOffsetY.snapTo(0f)
@@ -188,8 +198,6 @@ fun HiddenFoldersSheet(
                     onDismiss()
                 }
             }
-
-            val extraBottomPadding = 6.dp
 
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -233,7 +241,7 @@ fun HiddenFoldersSheet(
                                 alpha = 0f
                             } else {
                                 alpha = 1f
-                                translationY = ((1f - slideProgress.value) * h + dragOffsetY.value).coerceAtLeast(0f)
+                                translationY = ((1f - slideProgress.value) * (h + extraBottomPx) + dragOffsetY.value).coerceAtLeast(0f)
                             }
                         }
                         .layout { measurable, constraints ->
@@ -456,7 +464,7 @@ fun HiddenFoldersSheet(
                                     text = stringResource(R.string.action_close),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
+                                    color = if (accent.luminance() > 0.5f) Color(0xFF111111) else Color.White,
                                 )
                             }
 

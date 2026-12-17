@@ -26,7 +26,6 @@ import android.view.WindowManager
 import androidx.compose.runtime.SideEffect
 import kotlin.math.roundToInt
 import androidx.compose.foundation.background
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +40,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.compositeOver
+import com.gorilla.gallery.ui.theme.LocalAppColors
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +73,8 @@ import com.gorilla.gallery.ui.theme.LiquidGlassSurface
 import com.gorilla.gallery.ui.theme.LocalDynamicColors
 import com.gorilla.gallery.ui.theme.pressScale
 import kotlinx.coroutines.delay
+
+val LocalAnimatedDialogDismiss = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun AnimatedGlassDialog(
@@ -91,7 +97,14 @@ fun AnimatedGlassDialog(
             onDismissRequest = handleDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
-            val focusManager = LocalFocusManager.current
+            val dialogView = LocalView.current
+            SideEffect {
+                (dialogView.parent as? DialogWindowProvider)?.window?.let { win ->
+                    win.setWindowAnimations(0)
+                    win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    win.setDimAmount(0f)
+                }
+            }
             val keyboardController = LocalSoftwareKeyboardController.current
             var hasOpened by remember { mutableStateOf(false) }
 
@@ -99,7 +112,6 @@ fun AnimatedGlassDialog(
                 if (isVisible) {
                     hasOpened = true
                 } else if (hasOpened) {
-                    focusManager.clearFocus(force = true)
                     keyboardController?.hide()
                     delay(200)
                     showDialog = false
@@ -113,24 +125,28 @@ fun AnimatedGlassDialog(
                 label = "dialogScale"
             )
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                AnimatedVisibility(
-                    visible = isVisible,
-                    enter = fadeIn(animationSpec = tween(180)),
-                    exit = fadeOut(animationSpec = tween(180))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.6f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = handleDismiss,
-                            ),
-                        contentAlignment = Alignment.Center,
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalAnimatedDialogDismiss provides handleDismiss,
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = fadeIn(animationSpec = tween(180)),
+                        exit = fadeOut(animationSpec = tween(180))
                     ) {
-                        content(scale)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.6f))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = handleDismiss,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            content(scale)
+                        }
                     }
                 }
             }
@@ -163,19 +179,16 @@ fun GenieGlassDialog(
             onDismissRequest = handleDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            val focusManager = LocalFocusManager.current
             val keyboardController = LocalSoftwareKeyboardController.current
+            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                dialogWindow?.setWindowAnimations(0)
+                dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                dialogWindow?.setDimAmount(0f)
+            }
             val dismissWithKeyboardHide: () -> Unit = {
-                focusManager.clearFocus(force = true)
                 keyboardController?.hide()
                 handleDismiss()
-            }
-            if (scrimAlpha == 0f) {
-                val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                SideEffect {
-                    dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                    dialogWindow?.setDimAmount(0f)
-                }
             }
             LaunchedEffect(Unit) {
                 progress.animateTo(
@@ -188,7 +201,6 @@ fun GenieGlassDialog(
             }
             LaunchedEffect(isClosing) {
                 if (isClosing) {
-                    focusManager.clearFocus(force = true)
                     keyboardController?.hide()
                     progress.animateTo(
                         targetValue = 0f,
@@ -272,6 +284,195 @@ fun GenieGlassDialog(
     }
 }
 
+/**
+ * Bounds-morphing glass dialog that smoothly expands [LiquidGlassSurface] from [anchorBounds]
+ * (in window coordinates) into its centered resting size with a springy ease, then morphs back on dismiss.
+ */
+@Composable
+fun MorphingGlassDialog(
+    anchorBounds: Rect,
+    onDismissRequest: () -> Unit,
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    surfaceColor: Color = DesignTokens.BgSurface.copy(alpha = 0.92f),
+    startCornerDp: Float = 25f,
+    endCornerDp: Float = 30f,
+    pillContent: (@Composable () -> Unit)? = null,
+    onPillHiddenChange: ((Boolean) -> Unit)? = null,
+    content: @Composable (dismiss: () -> Unit) -> Unit,
+) {
+    var isClosing by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(true) }
+    val progress = remember { Animatable(0f) }
+
+    val handleDismiss: () -> Unit = {
+        isClosing = true
+    }
+
+    if (showDialog) {
+        Dialog(
+            onDismissRequest = handleDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            val dialogView = LocalView.current
+            val dialogKeyboardController = LocalSoftwareKeyboardController.current
+            SideEffect {
+                (dialogView.parent as? DialogWindowProvider)?.window?.let { win ->
+                    win.setWindowAnimations(0)
+                    win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    win.setDimAmount(0f)
+                }
+            }
+            var targetSize by remember { mutableStateOf(IntSize.Zero) }
+            var containerOrigin by remember { mutableStateOf(Offset.Zero) }
+            var containerSize by remember { mutableStateOf(IntSize.Zero) }
+            val density = LocalDensity.current
+            val appColors = LocalAppColors.current
+
+            LaunchedEffect(targetSize, containerSize) {
+                if (targetSize != IntSize.Zero && containerSize != IntSize.Zero && !isClosing && progress.value == 0f) {
+                    onPillHiddenChange?.invoke(true)
+                    progress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = 500,
+                            easing = CubicBezierEasing(0.3f, 1.25f, 0.45f, 1f),
+                        ),
+                    )
+                }
+            }
+            LaunchedEffect(isClosing) {
+                if (isClosing) {
+                    dialogKeyboardController?.hide()
+                    progress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+                    )
+                    onPillHiddenChange?.invoke(false)
+                    withFrameNanos {}
+                    withFrameNanos {}
+                    showDialog = false
+                    onDismissRequest()
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { coords ->
+                        val bounds = coords.boundsInWindow()
+                        containerOrigin = bounds.topLeft
+                        containerSize = coords.size
+                    },
+                contentAlignment = Alignment.TopStart,
+            ) {
+                val p = progress.value
+                val clampedP = p.coerceIn(0f, 1f)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = clampedP }
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = handleDismiss,
+                        ),
+                )
+
+                val ready = targetSize != IntSize.Zero && containerSize != IntSize.Zero
+                val curW = if (ready) lerp(anchorBounds.width, targetSize.width.toFloat(), p).coerceAtLeast(1f) else 1f
+                val curH = if (ready) lerp(anchorBounds.height, targetSize.height.toFloat(), p).coerceAtLeast(1f) else 1f
+                val startX = anchorBounds.left - containerOrigin.x
+                val startY = anchorBounds.top - containerOrigin.y
+                val endX = (containerSize.width - targetSize.width) / 2f
+                val endY = (containerSize.height - targetSize.height) / 2f
+                val curX = if (ready) lerp(startX, endX, p) else 0f
+                val curY = if (ready) lerp(startY, endY, p) else 0f
+                val cornerDp = lerp(startCornerDp, endCornerDp, clampedP).dp
+                val morphShape = RoundedCornerShape(cornerDp)
+                val glassAlpha = ((clampedP - 0.05f) / 0.30f).coerceIn(0f, 1f)
+                val baseAlpha = (1f - ((clampedP - 0.15f) / 0.30f).coerceIn(0f, 1f))
+                val restingPillBg = appColors.bgSurface.copy(alpha = 0.9f).compositeOver(appColors.bgBase)
+                val resolvedBackdrop = backdrop
+                    ?: com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop.current
+                    ?: com.gorilla.gallery.ui.theme.LocalLiquidGlassBackdrop.current
+
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(curX.roundToInt(), curY.roundToInt()) }
+                        .then(
+                            if (ready) {
+                                with(density) { Modifier.size(curW.toDp(), curH.toDp()) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .graphicsLayer {
+                            alpha = if (ready) 1f else 0f
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    if (ready && baseAlpha > 0.001f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .graphicsLayer { alpha = baseAlpha }
+                                .background(restingPillBg, morphShape)
+                                .border(1.dp, appColors.borderGlass, morphShape),
+                        )
+                    }
+                    if (ready && glassAlpha > 0.001f) {
+                        LiquidGlassSurface(
+                            depth = GlassDepth.MID,
+                            shape = morphShape,
+                            backdrop = resolvedBackdrop,
+                            surfaceColor = surfaceColor,
+                            saturationOverride = 1.55f,
+                            tintAlphaOverride = 0.07f * clampedP,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .graphicsLayer { alpha = glassAlpha },
+                        ) {}
+                    }
+                    Box(
+                        modifier = Modifier
+                            .then(if (ready) Modifier.fillMaxSize().clip(morphShape) else Modifier),
+                    ) {
+                        if (pillContent != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .wrapContentSize(unbounded = true, align = Alignment.TopEnd)
+                                    .graphicsLayer {
+                                        alpha = if (ready) ((0.35f - clampedP) / 0.35f).coerceIn(0f, 1f) else 0f
+                                    },
+                            ) {
+                                pillContent()
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .wrapContentSize(unbounded = true, align = Alignment.TopCenter)
+                                .onSizeChanged { if (targetSize == IntSize.Zero) targetSize = it }
+                                .graphicsLayer {
+                                    alpha = if (ready) ((clampedP - 0.30f) / 0.70f).coerceIn(0f, 1f) else 0f
+                                },
+                        ) {
+                            content(handleDismiss)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun GlassAlertDialog(
     onDismissRequest: () -> Unit,
@@ -287,8 +488,16 @@ fun GlassAlertDialog(
 ) {
     val accent = LocalDynamicColors.current.accent
     val currentBackdrop = com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop.current ?: com.gorilla.gallery.ui.theme.LocalLiquidGlassBackdrop.current
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    AnimatedGlassDialog(onDismissRequest = onDismissRequest) { scale ->
+    AnimatedGlassDialog(
+        onDismissRequest = {
+            val action = pendingAction
+            pendingAction = null
+            if (action != null) action() else onDismissRequest()
+        }
+    ) { scale ->
+        val dismissDialog = LocalAnimatedDialogDismiss.current
         LiquidGlassSurface(
             depth = GlassDepth.MID,
             shape = RoundedCornerShape(28.dp),
@@ -346,14 +555,20 @@ fun GlassAlertDialog(
                     if (dismissLabel != null && onDismiss != null) {
                         DialogPillButton(
                             text = dismissLabel,
-                            onClick = onDismiss
+                            onClick = {
+                                pendingAction = onDismiss
+                                dismissDialog?.invoke() ?: onDismiss()
+                            }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
 
                     DialogPillButton(
                         text = confirmLabel,
-                        onClick = onConfirm,
+                        onClick = {
+                            pendingAction = onConfirm
+                            dismissDialog?.invoke() ?: onConfirm()
+                        },
                         isPrimary = true,
                         textColor = accent
                     )

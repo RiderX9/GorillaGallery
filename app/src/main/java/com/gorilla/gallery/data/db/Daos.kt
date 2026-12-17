@@ -17,8 +17,8 @@ interface MediaDao {
     @Query("SELECT * FROM media ORDER BY dateTakenMs DESC")
     suspend fun getAll(): List<MediaEntity>
 
-    /** id -> dateModifiedSec, for cheap incremental diffing. */
-    @Query("SELECT id, dateModifiedSec FROM media")
+    /** id -> dateModifiedSec + dateTakenMs, for cheap incremental diffing. */
+    @Query("SELECT id, dateModifiedSec, dateTakenMs FROM media")
     suspend fun getStamps(): List<Stamp>
 
     @Query("DELETE FROM media WHERE id IN (:ids)")
@@ -34,7 +34,7 @@ interface MediaDao {
     suspend fun count(): Int
 }
 
-data class Stamp(val id: Long, val dateModifiedSec: Long)
+data class Stamp(val id: Long, val dateModifiedSec: Long, val dateTakenMs: Long)
 
 @Dao
 interface FavoriteDao {

@@ -99,6 +99,14 @@ fun TrashScreen(
         }
         if (sortAscending) sorted else sorted.reversed()
     }
+    androidx.compose.runtime.LaunchedEffect(filteredItems) {
+        if (selected.isNotEmpty()) {
+            val visibleIds = filteredItems.mapTo(HashSet()) { it.id }
+            if (selected.any { it !in visibleIds }) {
+                selected = selected.filterTo(LinkedHashSet()) { it in visibleIds }
+            }
+        }
+    }
     
     var headerHeightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val topPadding = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() }
@@ -201,8 +209,46 @@ fun TrashScreen(
             modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height }
         )
         
+        val hasSelectionDock = com.gorilla.gallery.ui.components.BindSelectionDockEffect(
+            selectionMode = selectionMode,
+            selected,
+            filteredItems.size,
+        ) {
+            com.gorilla.gallery.ui.components.SelectionDockData(
+                count = selected.size,
+                allSelected = filteredItems.isNotEmpty() && selected.size == filteredItems.size,
+                onCancel = { clearSelection() },
+                onSelectAll = {
+                    if (selected.size == filteredItems.size) {
+                        clearSelection()
+                    } else {
+                        selected = filteredItems.map { it.id }.toSet()
+                    }
+                },
+                onShare = {
+                    if (selectedItems.isNotEmpty()) com.gorilla.gallery.ui.components.shareItems(context, selectedItems)
+                },
+                onRestore = {
+                    if (selectedItems.isNotEmpty()) {
+                        selectedItems.forEach { it.trashId?.let { id -> app.restoreFromTrash(id) } }
+                        clearSelection()
+                    }
+                },
+                onDelete = {
+                    if (selectedItems.isNotEmpty()) {
+                        if (settings.skipConfirmationsAndToasts) {
+                            app.deleteInternalItems(selectedItems)
+                            clearSelection()
+                        } else {
+                            showDeleteConfirm = selectedItems
+                        }
+                    }
+                },
+            )
+        }
+
         androidx.compose.animation.AnimatedVisibility(
-            visible = selectionMode,
+            visible = selectionMode && !hasSelectionDock,
             enter = androidx.compose.animation.slideInVertically(com.gorilla.gallery.ui.theme.SpringSpecs.OffsetSpring) { it } + androidx.compose.animation.fadeIn(com.gorilla.gallery.ui.theme.SpringSpecs.Standard),
             exit = androidx.compose.animation.slideOutVertically(com.gorilla.gallery.ui.theme.SpringSpecs.OffsetSpring) { it } + androidx.compose.animation.fadeOut(com.gorilla.gallery.ui.theme.SpringSpecs.Standard),
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 82.dp),
@@ -218,18 +264,22 @@ fun TrashScreen(
                     }
                 },
                 onShare = {
-                    com.gorilla.gallery.ui.components.shareItems(context, selectedItems)
+                    if (selectedItems.isNotEmpty()) com.gorilla.gallery.ui.components.shareItems(context, selectedItems)
                 },
                 onRestore = {
-                    selectedItems.forEach { it.trashId?.let { id -> app.restoreFromTrash(id) } }
-                    clearSelection()
+                    if (selectedItems.isNotEmpty()) {
+                        selectedItems.forEach { it.trashId?.let { id -> app.restoreFromTrash(id) } }
+                        clearSelection()
+                    }
                 },
                 onDelete = {
-                    if (settings.skipConfirmationsAndToasts) {
-                        selectedItems.forEach { app.deleteInternalItem(it) }
-                        clearSelection()
-                    } else {
-                        showDeleteConfirm = selectedItems
+                    if (selectedItems.isNotEmpty()) {
+                        if (settings.skipConfirmationsAndToasts) {
+                            app.deleteInternalItems(selectedItems)
+                            clearSelection()
+                        } else {
+                            showDeleteConfirm = selectedItems
+                        }
                     }
                 },
                 backdrop = gridBackdrop,
@@ -258,7 +308,7 @@ fun TrashScreen(
             confirmLabel = stringResource(R.string.dialog_delete_confirm),
             onConfirm = {
                 showDeleteConfirm = null
-                itemsToDelete.forEach { app.deleteInternalItem(it) }
+                app.deleteInternalItems(itemsToDelete)
                 clearSelection()
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
@@ -303,7 +353,7 @@ private fun Header(
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp))
                     .background(accentColor.copy(alpha = 0.15f))
                     .border(1.dp, accentColor.copy(alpha = 0.32f), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp))
-                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onEmpty() }
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { if (canEmpty) onEmpty() }
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp)

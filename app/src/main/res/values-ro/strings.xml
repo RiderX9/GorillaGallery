@@ -6,10 +6,10 @@
     <string name="nav_search">Căutare</string>
     <string name="nav_settings">Setări</string>
     <string name="notification_channel_name">Alerte media noi</string>
-    <string name="notification_title_single">Fotografie nouă adăugată</string>
-    <string name="notification_title_multi">Fotografii noi adăugate</string>
-    <string name="notification_added_single">O fotografie nouă a fost adăugată în galeria ta.</string>
-    <string name="notification_added_multi">%1$d fotografii noi au fost adăugate în galeria ta.</string>
+    <string name="notification_title_single">Element nou adăugat</string>
+    <string name="notification_title_multi">Elemente noi adăugate</string>
+    <string name="notification_added_single">Un element nou a fost adăugat în galeria ta.</string>
+    <string name="notification_added_multi">%1$d elemente noi au fost adăugate în galeria ta.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Deblocare Dosar Securizat</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Muți 1 element în Dosarul Securizat? Va fi ascuns din cronologia principală și din albume.</string>
     <string name="dialog_secure_prompt_multi">Muți %1$d elemente în Dosarul Securizat? Vor fi ascunse din cronologia principală și din albume.</string>
     <string name="dialog_secure_confirm">Mută</string>
+    <string name="dialog_unsecure_title">Muți din Dosarul securizat?</string>
+    <string name="dialog_unsecure_prompt_single">Muți 1 element din Dosarul securizat? Va fi vizibil în galeria principală și în albume.</string>
+    <string name="dialog_unsecure_prompt_multi">Muți %1$d elemente din Dosarul securizat? Vor fi vizibile în galeria principală și în albume.</string>
     <string name="date_today">Astăzi</string>
     <string name="date_yesterday">Ieri</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Picture in Picture</string>
     <string name="action_set_wallpaper">Setează ca fundal</string>
     <string name="toast_moved_to_trash">Mutat în Coșul de gunoi</string>
+    <string name="toast_moved_to_trash_single">1 element mutat la Coșul de gunoi</string>
+    <string name="toast_moved_to_trash_multi">%1$d elemente mutate la Coșul de gunoi</string>
     <string name="toast_deleted_permanently">Șters definitiv</string>
+    <string name="toast_deleted_permanently_single">1 element șters definitiv</string>
+    <string name="toast_deleted_permanently_multi">%1$d elemente șterse definitiv</string>
     <string name="toast_copied_clipboard">Copiat în clipboard</string>
     <string name="toast_copy_failed">Copierea a eșuat</string>
     <string name="toast_wallpaper_opening">Se deschide selectorul de fundal…</string>
     <string name="toast_wallpaper_set_home">Fundal setat pe ecranul de pornire</string>
     <string name="toast_wallpaper_failed">Setarea fundalului a eșuat</string>
     <string name="toast_moved_to_secure">Mutat în Dosarul Securizat</string>
+    <string name="toast_moved_to_secure_single">1 element mutat în Dosarul securizat</string>
+    <string name="toast_moved_to_secure_multi">%1$d elemente mutate în Dosarul securizat</string>
     <string name="toast_restored_from_secure">Restaurat în galerie</string>
     <string name="toast_metadata_updated">Metadate actualizate</string>
     <string name="toast_metadata_failed">Actualizarea metadatelor a eșuat</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Suprascrie</string>
     <string name="dialog_overwrite_title">Suprascrii originalul?</string>
     <string name="dialog_overwrite_message">Aceasta va înlocui definitiv fotografia originală cu versiunea editată.</string>
+    <string name="dialog_overwrite_video_message">Aceasta va înlocui definitiv videoclipul original cu versiunea editată.</string>
     <string name="text_settings_title">Setări text</string>
     <string name="font_style">Stil font</string>
     <string name="font_weight">Grosime font</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Culoare de accent</string>
     <string name="accent_adaptive">Adaptivă</string>
+    <string name="accent_monochrome">Monocrom</string>
     <string name="accent_red">Roșu</string>
     <string name="accent_crimson">Purpuriu</string>
     <string name="accent_rose">Trandafiriu</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Anulează fixarea</string>
     <string name="toast_pin_limit">Poți fixa până la 4 albume</string>
     <string name="toast_added_to_favorites">Adăugat la favorite</string>
+    <string name="toast_added_to_favorites_single">1 element adăugat la favorite</string>
+    <string name="toast_added_to_favorites_multi">%1$d elemente adăugate la favorite</string>
+    <string name="toast_removed_from_favorites_single">1 element eliminat din favorite</string>
+    <string name="toast_removed_from_favorites_multi">%1$d elemente eliminate din favorite</string>
     <string name="action_select_all">Selectează tot</string>
     <string name="action_deselect_all">Deselectează tot</string>
     <string name="selection_count">%1$d selectate</string>

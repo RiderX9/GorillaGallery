@@ -105,9 +105,10 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
 
     if (!exifLoaded) return
 
-    val dateZdt = Instant.ofEpochMilli(item.dateTakenMs).atZone(ZoneId.systemDefault())
-    val dateStr = dateZdt.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
-    val timeStr = dateZdt.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+    val hasValidDate = item.dateTakenMs > 0L
+    val dateZdt = if (hasValidDate) Instant.ofEpochMilli(item.dateTakenMs).atZone(ZoneId.systemDefault()) else null
+    val dateStr = dateZdt?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) ?: "—"
+    val timeStr = dateZdt?.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())) ?: ""
 
     ModalSheetScaffold(
         onDismiss = onDismiss,
@@ -154,8 +155,10 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                         modifier = Modifier.padding(top = 3.dp)
                     ) {
                         Text(dateStr, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
-                        Box(Modifier.size(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(textColorSecondary.copy(alpha = 0.4f)))
-                        Text(timeStr, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
+                        if (timeStr.isNotEmpty()) {
+                            Box(Modifier.size(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(textColorSecondary.copy(alpha = 0.4f)))
+                            Text(timeStr, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
+                        }
                         if (item.isVideo && !exif.fps.isNullOrEmpty()) {
                             Box(Modifier.size(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(textColorSecondary.copy(alpha = 0.4f)))
                             Text(exif.fps!!, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
@@ -193,7 +196,7 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                         .pressScale(scale = 0.94f)
                         .clickable(interactionSource = locInteractionSource, indication = null) {
                             val uri = "geo:${exif.latitude},${exif.longitude}?q=${exif.latitude},${exif.longitude}".toUri()
-                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                         }
                 ) {
                     Row(

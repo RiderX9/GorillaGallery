@@ -119,6 +119,9 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
             overlayBitmap.value = null
             _cropRect.value = null
             imageRenderedBounds = Rect.Zero
+            floatingTexts.clear()
+            activeTextIndex.intValue = -1
+            isTextMode.value = false
             undoStack.clear()
             redoStack.clear()
             cropHistory.clear()
@@ -254,8 +257,28 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
         val androidBmp = bmp.asAndroidBitmap()
         val canvas = android.graphics.Canvas(androidBmp)
         
+        val fontRes = when (fontFamily) {
+            CustomKalamFamily -> when (fontWeight) {
+                androidx.compose.ui.text.font.FontWeight.Thin -> com.gorilla.gallery.R.font.kalam_light
+                androidx.compose.ui.text.font.FontWeight.Bold -> com.gorilla.gallery.R.font.kalam_bold
+                else -> com.gorilla.gallery.R.font.kalam_regular
+            }
+            CustomZillaSlabFamily -> when (fontWeight) {
+                androidx.compose.ui.text.font.FontWeight.Thin -> com.gorilla.gallery.R.font.zillaslab_light
+                androidx.compose.ui.text.font.FontWeight.Bold -> com.gorilla.gallery.R.font.zillaslab_bold
+                else -> com.gorilla.gallery.R.font.zillaslab_regular
+            }
+            CustomRobotoFamily -> when (fontWeight) {
+                androidx.compose.ui.text.font.FontWeight.Thin -> com.gorilla.gallery.R.font.roboto_thin
+                androidx.compose.ui.text.font.FontWeight.Bold -> com.gorilla.gallery.R.font.roboto_bold
+                else -> com.gorilla.gallery.R.font.roboto_regular
+            }
+            else -> null
+        }
         val style = if (fontWeight == androidx.compose.ui.text.font.FontWeight.Bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
-        val typeface = when (fontFamily) {
+        val typeface = fontRes?.let {
+            runCatching { androidx.core.content.res.ResourcesCompat.getFont(container.context, it) }.getOrNull()
+        } ?: when (fontFamily) {
             androidx.compose.ui.text.font.FontFamily.Cursive -> android.graphics.Typeface.create("cursive", style)
             androidx.compose.ui.text.font.FontFamily.Monospace -> android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, style)
             else -> android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, style)
@@ -423,9 +446,13 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
     private fun bakeBitmap(item: MediaItem, edit: EditState): Bitmap {
         val baseBitmap = workingBitmap.value ?: repo.decodeSoftware(item.uri)
         
-        // Apply rotation to the baseBitmap
-        val rotatedBitmap = if (edit.rotationDeg % 360f != 0f) {
-            val matrix = Matrix().apply { postRotate(edit.rotationDeg) }
+        // Apply rotation & horizontal flip to the baseBitmap
+        val needsTransform = (edit.rotationDeg % 360f != 0f) || edit.flipHorizontal
+        val rotatedBitmap = if (needsTransform) {
+            val matrix = Matrix().apply {
+                if (edit.rotationDeg % 360f != 0f) postRotate(edit.rotationDeg)
+                if (edit.flipHorizontal) postScale(-1f, 1f)
+            }
             Bitmap.createBitmap(baseBitmap, 0, 0, baseBitmap.width, baseBitmap.height, matrix, true)
         } else {
             baseBitmap
@@ -450,21 +477,33 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
             sharpenedBitmap
         }
 
-        // Flatten doodle overlay
+        // Flatten doodle overlay (applying the same rotation & flip as the base photo)
         stampFloatingText()
         val overlay = overlayBitmap.value
         if (overlay != null) {
-            val androidOverlay = overlay.asAndroidBitmap()
+            val rawOverlay = overlay.asAndroidBitmap()
+            val transformedOverlay = if (needsTransform) {
+                val m = Matrix().apply {
+                    if (edit.rotationDeg % 360f != 0f) postRotate(edit.rotationDeg)
+                    if (edit.flipHorizontal) postScale(-1f, 1f)
+                }
+                Bitmap.createBitmap(rawOverlay, 0, 0, rawOverlay.width, rawOverlay.height, m, true)
+            } else {
+                rawOverlay
+            }
             val scaleMatrix = Matrix().apply {
-                val scaleX = adjustedBitmap.width.toFloat() / androidOverlay.width
-                val scaleY = adjustedBitmap.height.toFloat() / androidOverlay.height
+                val scaleX = adjustedBitmap.width.toFloat() / transformedOverlay.width
+                val scaleY = adjustedBitmap.height.toFloat() / transformedOverlay.height
                 postScale(scaleX, scaleY)
             }
             val drawPaint = Paint().apply {
                 isAntiAlias = true
                 isFilterBitmap = true
             }
-            Canvas(adjustedBitmap).drawBitmap(androidOverlay, scaleMatrix, drawPaint)
+            Canvas(adjustedBitmap).drawBitmap(transformedOverlay, scaleMatrix, drawPaint)
+            if (transformedOverlay != rawOverlay) {
+                transformedOverlay.recycle()
+            }
         }
 
         // Recycle rotatedBitmap if it was a newly created copy and not the baseBitmap
@@ -563,34 +602,53 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Bake edits at full resolution and save as a new MediaStore image (no consent). */
     fun saveCopy(app: AppViewModel, item: MediaItem, edit: EditState, onDone: () -> Unit) {
+        if (_saving.value) return
         viewModelScope.launch {
             _saving.value = true
-            val bmp = bakeBitmap(item, edit)
-            val uri = repo.saveCopy(bmp, item.displayName)
-            bmp.recycle()
-            app.lastSavedCopyUri = uri
-            app.container.mediaRepository.scan()
-            
-            val context = app.container.context
-            val req = coil.request.ImageRequest.Builder(context)
-                .data(uri)
-                .build()
-            coil.Coil.imageLoader(context).execute(req)
-            
-            app.showSnackbar.tryEmit(context.getString(R.string.toast_photo_saved))
-            _saving.value = false
-            onDone()
+            try {
+                stampFloatingText()
+                val bmp = kotlinx.coroutines.withContext(Dispatchers.IO) { bakeBitmap(item, edit) }
+                val uri = try {
+                    repo.saveCopy(bmp, item.displayName)
+                } finally {
+                    bmp.recycle()
+                }
+                app.lastSavedCopyUri = uri
+                app.container.mediaRepository.scan()
+
+                val context = app.container.context
+                val req = coil.request.ImageRequest.Builder(context)
+                    .data(uri)
+                    .build()
+                coil.Coil.imageLoader(context).execute(req)
+
+                app.showSnackbar.tryEmit(context.getString(R.string.toast_photo_saved))
+                onDone()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                app.showSnackbar.tryEmit(app.container.context.getString(R.string.toast_save_failed, e.message ?: ""))
+            } finally {
+                _saving.value = false
+            }
         }
     }
 
     /** Bake edits then request write consent to overwrite the original (handled by AppViewModel). */
     fun overwrite(app: AppViewModel, item: MediaItem, edit: EditState, onDone: () -> Unit) {
+        if (_saving.value) return
         viewModelScope.launch {
             _saving.value = true
-            val bmp = bakeBitmap(item, edit)
-            app.requestOverwrite(item.uri, bmp) {
+            try {
+                stampFloatingText()
+                val bmp = kotlinx.coroutines.withContext(Dispatchers.IO) { bakeBitmap(item, edit) }
+                app.requestOverwrite(item.uri, bmp) {
+                    _saving.value = false
+                    onDone()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
                 _saving.value = false
-                onDone()
+                app.showSnackbar.tryEmit(app.container.context.getString(R.string.toast_overwrite_failed, e.message ?: ""))
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.gorilla.gallery.ui.screens.timeline
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 
@@ -148,7 +149,8 @@ fun TimelineScreen(
     )
 
     var showSortDialog by remember { mutableStateOf(false) }
-    var sortAnchorCenter by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var hideSortPill by remember { mutableStateOf(false) }
+    var sortAnchorBounds by remember { mutableStateOf<Rect?>(null) }
 
     val sortAscending by vm.sortAscending.collectAsStateWithLifecycle()
     val sortMode by vm.sortMode.collectAsStateWithLifecycle()
@@ -246,7 +248,8 @@ fun TimelineScreen(
                         }
                     },
                     onSortClick = { showSortDialog = true },
-                    onSortAnchorChange = { sortAnchorCenter = it },
+                    isSortOpen = hideSortPill,
+                    onSortAnchorChange = { sortAnchorBounds = it },
                     onImportClick = {
                         importLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     }
@@ -323,7 +326,8 @@ fun TimelineScreen(
                                 }
                             },
                             onSortClick = { showSortDialog = true },
-                            onSortAnchorChange = { sortAnchorCenter = it },
+                            isSortOpen = hideSortPill,
+                            onSortAnchorChange = { sortAnchorBounds = it },
                             onImportClick = {
                                 importLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                             }
@@ -335,8 +339,40 @@ fun TimelineScreen(
 
 
 
+        val setSelectionDock = com.gorilla.gallery.ui.components.LocalSelectionDockSetter.current
+        androidx.compose.runtime.LaunchedEffect(selectionMode, selected, flat.size, setSelectionDock) {
+            if (setSelectionDock != null) {
+                if (selectionMode) {
+                    setSelectionDock(
+                        com.gorilla.gallery.ui.components.SelectionDockData(
+                            count = selected.size,
+                            allSelected = flat.isNotEmpty() && selected.size == flat.size,
+                            allFavorited = selectedItems.isNotEmpty() && selectedItems.all { it.isFavorite },
+                            onCancel = { clear() },
+                            onSelectAll = {
+                                if (selected.size == flat.size) {
+                                    clear()
+                                } else {
+                                    selected = flat.map { it.id }.toSet()
+                                }
+                            },
+                            onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                            onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                            onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                            onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
+                        )
+                    )
+                } else {
+                    setSelectionDock(null)
+                }
+            }
+        }
+        androidx.compose.runtime.DisposableEffect(setSelectionDock) {
+            onDispose { setSelectionDock?.invoke(null) }
+        }
+
         AnimatedVisibility(
-            visible = selectionMode,
+            visible = selectionMode && setSelectionDock == null,
             enter = slideInVertically(SpringSpecs.OffsetSpring) { it } + fadeIn(SpringSpecs.Standard),
             exit = slideOutVertically(SpringSpecs.OffsetSpring) { it } + fadeOut(SpringSpecs.Standard),
             modifier = Modifier
@@ -354,10 +390,10 @@ fun TimelineScreen(
                         selected = flat.map { it.id }.toSet()
                     }
                 },
-                onFavorite = { app.favoriteSelection(selectedItems); clear() },
-                onShare = { shareItems(context, selectedItems) },
-                onSecure = { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } },
-                onDelete = { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } },
+                onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
                 backdrop = gridBackdrop,
             )
         }
@@ -399,11 +435,18 @@ fun TimelineScreen(
             com.gorilla.gallery.ui.components.SortAndOrderDialog(
                 sortMode = sortMode,
                 sortAscending = sortAscending,
-                onDismissRequest = { showSortDialog = false },
+                onDismissRequest = { showSortDialog = false; hideSortPill = false },
                 onSortModeChange = { vm.setSortMode(it) },
                 onSortAscendingChange = { vm.setSortAscending(it) },
                 backdrop = gridBackdrop,
-                anchorCenter = sortAnchorCenter,
+                anchorBounds = sortAnchorBounds,
+                pillContent = {
+                    PhotosToolsPillContent(
+                        onSortClick = {},
+                        onImportClick = {},
+                    )
+                },
+                onPillHiddenChange = { hideSortPill = it },
             )
         }
     }
@@ -416,34 +459,11 @@ fun PhotosMasthead(
     onSelectToggle: () -> Unit,
     onSortClick: () -> Unit,
     onImportClick: () -> Unit,
-    onSortAnchorChange: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
+    isSortOpen: Boolean = false,
+    onSortAnchorChange: ((Rect) -> Unit)? = null,
 ) {
     val accent = com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent
     val appColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
-    
-    val importIcon = remember {
-        ImageVector.Builder(
-            name = "Import",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(
-                fill = null,
-                stroke = androidx.compose.ui.graphics.SolidColor(Color.White),
-                strokeLineWidth = 2.2f,
-                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
-                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round
-            ) {
-                moveTo(21f, 15f); lineTo(21f, 19f)
-                arcTo(2f, 2f, 0f, false, true, 19f, 21f); lineTo(5f, 21f)
-                arcTo(2f, 2f, 0f, false, true, 3f, 19f); lineTo(3f, 15f)
-                moveTo(17f, 8f); lineTo(12f, 3f); lineTo(7f, 8f)
-                moveTo(12f, 3f); lineTo(12f, 15f)
-            }
-        }.build()
-    }
 
     Row(
         modifier = Modifier
@@ -467,70 +487,106 @@ fun PhotosMasthead(
         Row(
             modifier = Modifier
                 .padding(bottom = 4.dp)
+                .onGloballyPositioned { coords ->
+                    onSortAnchorChange?.invoke(coords.boundsInWindow())
+                }
+                .graphicsLayer { alpha = if (isSortOpen) 0f else 1f }
                 .background(appColors.bgSurface.copy(alpha = 0.9f), androidx.compose.foundation.shape.RoundedCornerShape(25.dp))
-                .border(1.dp, appColors.borderGlass, androidx.compose.foundation.shape.RoundedCornerShape(25.dp))
-                .padding(2.5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .border(1.dp, appColors.borderGlass, androidx.compose.foundation.shape.RoundedCornerShape(25.dp)),
         ) {
-            // Sort Icon
-            Box(
-                modifier = Modifier
-                    .onGloballyPositioned { coords ->
-                        onSortAnchorChange?.invoke(coords.boundsInWindow().center)
-                    }
-                    .pressScale(0.94f)
-                    .size(32.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp))
-                    .background(appColors.textPrimary.copy(alpha = 0.08f))
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                        onClick = onSortClick
-                    ),
-                contentAlignment = Alignment.Center
+            PhotosToolsPillContent(
+                onSortClick = onSortClick,
+                onImportClick = onImportClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotosToolsPillContent(
+    onSortClick: () -> Unit,
+    onImportClick: () -> Unit,
+) {
+    val appColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
+    val accent = com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent
+    val importIcon = remember {
+        androidx.compose.ui.graphics.vector.ImageVector.Builder(
+            defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+                strokeLineWidth = 2.4f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round
             ) {
-                androidx.compose.material3.Icon(
-                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = com.gorilla.gallery.R.drawable.ic_sort_custom),
-                    contentDescription = stringResource(R.string.header_sort),
-                    tint = appColors.textPrimary.copy(alpha = 0.85f),
-                    modifier = Modifier.size(14.dp)
-                )
+                moveTo(21f, 15f); lineTo(21f, 19f)
+                arcTo(2f, 2f, 0f, false, true, 19f, 21f); lineTo(5f, 21f)
+                arcTo(2f, 2f, 0f, false, true, 3f, 19f); lineTo(3f, 15f)
+                moveTo(17f, 8f); lineTo(12f, 3f); lineTo(7f, 8f)
+                moveTo(12f, 3f); lineTo(12f, 15f)
             }
-            
-            // Import Button
-            Row(
-                modifier = Modifier
-                    .pressScale(0.94f)
-                    .height(32.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
-                    .background(accent.copy(alpha = 0.15f))
-                    .border(1.dp, accent.copy(alpha = 0.32f), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                        onClick = onImportClick
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                androidx.compose.material3.Icon(
-                    imageVector = importIcon,
-                    contentDescription = stringResource(R.string.action_import),
-                    tint = accent,
-                    modifier = Modifier.size(13.dp)
+        }.build()
+    }
+
+    Row(
+        modifier = Modifier.padding(2.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        // Sort Icon
+        Box(
+            modifier = Modifier
+                .pressScale(0.94f)
+                .size(32.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                .background(appColors.textPrimary.copy(alpha = 0.08f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = onSortClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = com.gorilla.gallery.R.drawable.ic_sort_custom),
+                contentDescription = stringResource(R.string.header_sort),
+                tint = appColors.textPrimary.copy(alpha = 0.85f),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+
+        // Import Button
+        Row(
+            modifier = Modifier
+                .pressScale(0.94f)
+                .height(32.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
+                .background(accent.copy(alpha = 0.15f))
+                .border(1.dp, accent.copy(alpha = 0.32f), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = onImportClick
                 )
-                androidx.compose.material3.Text(
-                    text = stringResource(R.string.action_import),
-                    color = accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.01.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = importIcon,
+                contentDescription = stringResource(R.string.action_import),
+                tint = accent,
+                modifier = Modifier.size(13.dp)
+            )
+            androidx.compose.material3.Text(
+                text = stringResource(R.string.action_import),
+                color = accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.01.sp,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

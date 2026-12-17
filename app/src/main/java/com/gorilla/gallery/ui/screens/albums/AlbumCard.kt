@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +34,7 @@ import com.gorilla.gallery.ui.theme.LocalDynamicColors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -66,12 +68,28 @@ fun AlbumCard(
     thumbnailSizePx: Int,
     highQualityThumbnails: Boolean = false,
     pinned: Boolean = false,
+    selected: Boolean = false,
+    dimmed: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val haptic = rememberHaptic()
+    val accent = LocalDynamicColors.current.accent
+    val selScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1.03f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.65f,
+            stiffness = 420f,
+        ),
+        label = "albumCardScale",
+    )
+    val cardAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (dimmed) 0.45f else 1f,
+        animationSpec = androidx.compose.animation.core.tween(240),
+        label = "albumCardAlpha",
+    )
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
             interactionSource = interaction,
@@ -85,7 +103,12 @@ fun AlbumCard(
 
     Column(
         modifier = modifier
-            .pressScale(interaction, pressedScale = 0.97f)
+            .graphicsLayer {
+                scaleX = selScale
+                scaleY = selScale
+                alpha = cardAlpha
+            }
+            .pressScale(interaction, pressedScale = if (selected) 1f else 0.97f)
             .then(clickModifier),
     ) {
         AlbumMosaic(
@@ -93,7 +116,15 @@ fun AlbumCard(
             thumbnailSizePx = thumbnailSizePx,
             highQualityThumbnails = highQualityThumbnails,
             placeholderIcon = { Icon(album.kind.icon(), contentDescription = null) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (selected) {
+                        Modifier.border(2.5.dp, accent, AlbumThumbShape)
+                    } else {
+                        Modifier
+                    }
+                ),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -171,7 +202,7 @@ fun SecureAlbumCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AlbumMosaic(
+internal fun AlbumMosaic(
     items: List<MediaItem>,
     thumbnailSizePx: Int,
     highQualityThumbnails: Boolean = false,
@@ -299,10 +330,12 @@ private fun PreviewTile(item: MediaItem, thumbnailSizePx: Int, highQualityThumbn
 
 @Composable
 private fun PlaceholderTile(content: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.background(Color.White.copy(alpha = 0.05f)), contentAlignment = Alignment.Center) {
+    val isDark = LocalAppColors.current.isDark
+    val fg = if (isDark) Color.White else Color.Black
+    Box(modifier.background(fg.copy(alpha = 0.05f)), contentAlignment = Alignment.Center) {
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
             androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides Color.White.copy(alpha = 0.22f),
+                androidx.compose.material3.LocalContentColor provides fg.copy(alpha = 0.25f),
                 content = content,
             )
         }

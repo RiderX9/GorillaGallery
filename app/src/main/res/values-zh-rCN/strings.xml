@@ -6,10 +6,10 @@
     <string name="nav_search">搜索</string>
     <string name="nav_settings">设置</string>
     <string name="notification_channel_name">新媒体提醒</string>
-    <string name="notification_title_single">已添加新照片</string>
-    <string name="notification_title_multi">已添加多张新照片</string>
-    <string name="notification_added_single">您的图库中新增了一张照片。</string>
-    <string name="notification_added_multi">您的图库中新增了 %1$d 张照片。</string>
+    <string name="notification_title_single">新增项目</string>
+    <string name="notification_title_multi">新增多个项目</string>
+    <string name="notification_added_single">您的图库中新增了 1 个项目。</string>
+    <string name="notification_added_multi">您的图库中新增了 %1$d 个项目。</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">解锁安全文件夹</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">将 1 项移至安全文件夹？它将从主时间线和相册中隐藏。</string>
     <string name="dialog_secure_prompt_multi">将 %1$d 项移至安全文件夹？它们将从主时间线和相册中隐藏。</string>
     <string name="dialog_secure_confirm">移动</string>
+    <string name="dialog_unsecure_title">移出安全文件夹？</string>
+    <string name="dialog_unsecure_prompt_single">要将 1 个项目移出安全文件夹吗？它将显示在您的主图库和相册中。</string>
+    <string name="dialog_unsecure_prompt_multi">要将 %1$d 个项目移出安全文件夹吗？它们将显示在您的主图库和相册中。</string>
     <string name="date_today">今天</string>
     <string name="date_yesterday">昨天</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">画中画</string>
     <string name="action_set_wallpaper">设为壁纸</string>
     <string name="toast_moved_to_trash">已移至回收站</string>
+    <string name="toast_moved_to_trash_single">已将 1 个项目移至回收站</string>
+    <string name="toast_moved_to_trash_multi">已将 %1$d 个项目移至回收站</string>
     <string name="toast_deleted_permanently">已永久删除</string>
+    <string name="toast_deleted_permanently_single">已永久删除 1 个项目</string>
+    <string name="toast_deleted_permanently_multi">已永久删除 %1$d 个项目</string>
     <string name="toast_copied_clipboard">已复制到剪贴板</string>
     <string name="toast_copy_failed">复制失败</string>
     <string name="toast_wallpaper_opening">正在打开壁纸选择器…</string>
     <string name="toast_wallpaper_set_home">已设为主屏幕壁纸</string>
     <string name="toast_wallpaper_failed">设置壁纸失败</string>
     <string name="toast_moved_to_secure">已移至安全文件夹</string>
+    <string name="toast_moved_to_secure_single">已将 1 个项目移至安全文件夹</string>
+    <string name="toast_moved_to_secure_multi">已将 %1$d 个项目移至安全文件夹</string>
     <string name="toast_restored_from_secure">已恢复到图库</string>
     <string name="toast_metadata_updated">元数据已更新</string>
     <string name="toast_metadata_failed">更新元数据失败</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">覆盖原图</string>
     <string name="dialog_overwrite_title">覆盖原图？</string>
     <string name="dialog_overwrite_message">这将使用编辑后的版本永久替换原始照片。</string>
+    <string name="dialog_overwrite_video_message">这将用您编辑的版本永久替换原始视频。</string>
     <string name="text_settings_title">文字设置</string>
     <string name="font_style">字体样式</string>
     <string name="font_weight">字体粗细</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">纯黑 AMOLED</string>
     <string name="accent_color_title">强调色</string>
     <string name="accent_adaptive">自适应</string>
+    <string name="accent_monochrome">单色</string>
     <string name="accent_red">红色</string>
     <string name="accent_crimson">绯红</string>
     <string name="accent_rose">玫瑰红</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">取消置顶</string>
     <string name="toast_pin_limit">最多可置顶 4 个相册</string>
     <string name="toast_added_to_favorites">已添加到收藏</string>
+    <string name="toast_added_to_favorites_single">已将 1 个项目添加到收藏</string>
+    <string name="toast_added_to_favorites_multi">已将 %1$d 个项目添加到收藏</string>
+    <string name="toast_removed_from_favorites_single">已将 1 个项目从收藏中移除</string>
+    <string name="toast_removed_from_favorites_multi">已将 %1$d 个项目从收藏中移除</string>
     <string name="action_select_all">全选</string>
     <string name="action_deselect_all">取消全选</string>
     <string name="selection_count">已选择 %1$d 项</string>

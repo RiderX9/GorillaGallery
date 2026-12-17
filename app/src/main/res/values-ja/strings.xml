@@ -6,10 +6,10 @@
     <string name="nav_search">検索</string>
     <string name="nav_settings">設定</string>
     <string name="notification_channel_name">新規メディアの通知</string>
-    <string name="notification_title_single">新しい写真が追加されました</string>
-    <string name="notification_title_multi">新しい写真が追加されました</string>
-    <string name="notification_added_single">ギャラリーに新しい写真が1枚追加されました。</string>
-    <string name="notification_added_multi">ギャラリーに新しい写真が %1$d 枚追加されました。</string>
+    <string name="notification_title_single">新しいアイテムを追加しました</string>
+    <string name="notification_title_multi">新しいアイテムを追加しました</string>
+    <string name="notification_added_single">ギャラリーに新しいアイテムが1件追加されました。</string>
+    <string name="notification_added_multi">ギャラリーに新しいアイテムが%1$d件追加されました。</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">セキュリティフォルダのロック解除</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">1 件の項目をセキュリティフォルダに移動しますか？メインのタイムラインやアルバムには表示されなくなります。</string>
     <string name="dialog_secure_prompt_multi">%1$d 件の項目をセキュリティフォルダに移動しますか？メインのタイムラインやアルバムには表示されなくなります。</string>
     <string name="dialog_secure_confirm">移動</string>
+    <string name="dialog_unsecure_title">セキュアフォルダから移動しますか？</string>
+    <string name="dialog_unsecure_prompt_single">1件のアイテムをセキュアフォルダから移動しますか？メインギャラリーとアルバムに表示されるようになります。</string>
+    <string name="dialog_unsecure_prompt_multi">%1$d件のアイテムをセキュアフォルダから移動しますか？メインギャラリーとアルバムに表示されるようになります。</string>
     <string name="date_today">今日</string>
     <string name="date_yesterday">昨日</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">ピクチャー イン ピクチャー</string>
     <string name="action_set_wallpaper">壁紙に設定</string>
     <string name="toast_moved_to_trash">ゴミ箱に移動しました</string>
+    <string name="toast_moved_to_trash_single">1件のアイテムをゴミ箱に移動しました</string>
+    <string name="toast_moved_to_trash_multi">%1$d件のアイテムをゴミ箱に移動しました</string>
     <string name="toast_deleted_permanently">完全に削除しました</string>
+    <string name="toast_deleted_permanently_single">1件のアイテムを完全に削除しました</string>
+    <string name="toast_deleted_permanently_multi">%1$d件のアイテムを完全に削除しました</string>
     <string name="toast_copied_clipboard">クリップボードにコピーしました</string>
     <string name="toast_copy_failed">コピーに失敗しました</string>
     <string name="toast_wallpaper_opening">壁紙の選択画面を開いています…</string>
     <string name="toast_wallpaper_set_home">ホーム画面に壁紙を設定しました</string>
     <string name="toast_wallpaper_failed">壁紙の設定に失敗しました</string>
     <string name="toast_moved_to_secure">セキュリティフォルダに移動しました</string>
+    <string name="toast_moved_to_secure_single">1件のアイテムをセキュアフォルダに移動しました</string>
+    <string name="toast_moved_to_secure_multi">%1$d件のアイテムをセキュアフォルダに移動しました</string>
     <string name="toast_restored_from_secure">ギャラリーに復元しました</string>
     <string name="toast_metadata_updated">メタデータを更新しました</string>
     <string name="toast_metadata_failed">メタデータの更新に失敗しました</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">上書き保存</string>
     <string name="dialog_overwrite_title">元の写真を上書きしますか？</string>
     <string name="dialog_overwrite_message">元の写真が編集後の内容で完全に置き換えられます。</string>
+    <string name="dialog_overwrite_video_message">元の動画が編集後のバージョンで完全に置き換えられます。</string>
     <string name="text_settings_title">テキスト設定</string>
     <string name="font_style">フォントスタイル</string>
     <string name="font_weight">フォントの太さ</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">アクセントカラー</string>
     <string name="accent_adaptive">アダプティブ</string>
+    <string name="accent_monochrome">モノクロ</string>
     <string name="accent_red">レッド</string>
     <string name="accent_crimson">クリムゾン</string>
     <string name="accent_rose">ローズ</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">ピン留め解除</string>
     <string name="toast_pin_limit">ピン留めできるアルバムは4つまでです</string>
     <string name="toast_added_to_favorites">お気に入りに追加しました</string>
+    <string name="toast_added_to_favorites_single">1件のアイテムをお気に入りに追加しました</string>
+    <string name="toast_added_to_favorites_multi">%1$d件のアイテムをお気に入りに追加しました</string>
+    <string name="toast_removed_from_favorites_single">1件のアイテムをお気に入りから削除しました</string>
+    <string name="toast_removed_from_favorites_multi">%1$d件のアイテムをお気に入りから削除しました</string>
     <string name="action_select_all">すべて選択</string>
     <string name="action_deselect_all">選択をすべて解除</string>
     <string name="selection_count">%1$d 件選択中</string>

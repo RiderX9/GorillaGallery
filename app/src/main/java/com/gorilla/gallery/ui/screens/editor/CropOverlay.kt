@@ -40,8 +40,13 @@ fun CropOverlay(
     if (cropRect == null) return
 
     // Local state ensures dragging draws instantaneously on the composition thread without lagging.
-    var localCropRect by remember(cropRect) { mutableStateOf(cropRect) }
     var isDragging by remember { mutableStateOf(false) }
+    var localCropRect by remember { mutableStateOf(cropRect) }
+    androidx.compose.runtime.LaunchedEffect(cropRect) {
+        if (!isDragging) {
+            localCropRect = cropRect
+        }
+    }
 
     val animatedCropRect by androidx.compose.animation.core.animateRectAsState(
         targetValue = localCropRect ?: Rect.Zero,
@@ -298,37 +303,37 @@ private fun updateCropRect(
     imageHeight: Float,
     cropAspect: CropAspect
 ): Rect {
-    val minSize = 40f
+    val minSize = minOf(40f, imageWidth.coerceAtLeast(1f), imageHeight.coerceAtLeast(1f))
     
     if (zone == TouchZone.INSIDE) {
-        val w = cropRect.width
-        val h = cropRect.height
-        val newLeft = (cropRect.left + dx).coerceIn(0f, imageWidth - w)
-        val newTop = (cropRect.top + dy).coerceIn(0f, imageHeight - h)
+        val w = cropRect.width.coerceAtMost(imageWidth)
+        val h = cropRect.height.coerceAtMost(imageHeight)
+        val newLeft = (cropRect.left + dx).coerceIn(0f, (imageWidth - w).coerceAtLeast(0f))
+        val newTop = (cropRect.top + dy).coerceIn(0f, (imageHeight - h).coerceAtLeast(0f))
         return Rect(newLeft, newTop, newLeft + w, newTop + h)
     }
     
     val ratio = if (cropAspect == CropAspect.ORIGINAL) {
-        imageWidth / imageHeight
+        imageWidth / imageHeight.coerceAtLeast(1f)
     } else {
         cropAspect.ratio
     }
 
     if (ratio == null) {
         if (zone == TouchZone.TOP_EDGE) {
-            val newTop = (cropRect.top + dy).coerceIn(0f, cropRect.bottom - minSize)
+            val newTop = (cropRect.top + dy).coerceIn(0f, (cropRect.bottom - minSize).coerceAtLeast(0f))
             return Rect(cropRect.left, newTop, cropRect.right, cropRect.bottom)
         }
         if (zone == TouchZone.BOTTOM_EDGE) {
-            val newBottom = (cropRect.bottom + dy).coerceIn(cropRect.top + minSize, imageHeight)
+            val newBottom = (cropRect.bottom + dy).coerceIn((cropRect.top + minSize).coerceAtMost(imageHeight), imageHeight)
             return Rect(cropRect.left, cropRect.top, cropRect.right, newBottom)
         }
         if (zone == TouchZone.LEFT_EDGE) {
-            val newLeft = (cropRect.left + dx).coerceIn(0f, cropRect.right - minSize)
+            val newLeft = (cropRect.left + dx).coerceIn(0f, (cropRect.right - minSize).coerceAtLeast(0f))
             return Rect(newLeft, cropRect.top, cropRect.right, cropRect.bottom)
         }
         if (zone == TouchZone.RIGHT_EDGE) {
-            val newRight = (cropRect.right + dx).coerceIn(cropRect.left + minSize, imageWidth)
+            val newRight = (cropRect.right + dx).coerceIn((cropRect.left + minSize).coerceAtMost(imageWidth), imageWidth)
             return Rect(cropRect.left, cropRect.top, newRight, cropRect.bottom)
         }
     }
@@ -336,23 +341,23 @@ private fun updateCropRect(
     if (ratio == null) {
         when (zone) {
             TouchZone.TOP_LEFT -> {
-                val newLeft = (cropRect.left + dx).coerceIn(0f, cropRect.right - minSize)
-                val newTop = (cropRect.top + dy).coerceIn(0f, cropRect.bottom - minSize)
+                val newLeft = (cropRect.left + dx).coerceIn(0f, (cropRect.right - minSize).coerceAtLeast(0f))
+                val newTop = (cropRect.top + dy).coerceIn(0f, (cropRect.bottom - minSize).coerceAtLeast(0f))
                 return Rect(newLeft, newTop, cropRect.right, cropRect.bottom)
             }
             TouchZone.TOP_RIGHT -> {
-                val newRight = (cropRect.right + dx).coerceIn(cropRect.left + minSize, imageWidth)
-                val newTop = (cropRect.top + dy).coerceIn(0f, cropRect.bottom - minSize)
+                val newRight = (cropRect.right + dx).coerceIn((cropRect.left + minSize).coerceAtMost(imageWidth), imageWidth)
+                val newTop = (cropRect.top + dy).coerceIn(0f, (cropRect.bottom - minSize).coerceAtLeast(0f))
                 return Rect(cropRect.left, newTop, newRight, cropRect.bottom)
             }
             TouchZone.BOTTOM_LEFT -> {
-                val newLeft = (cropRect.left + dx).coerceIn(0f, cropRect.right - minSize)
-                val newBottom = (cropRect.bottom + dy).coerceIn(cropRect.top + minSize, imageHeight)
+                val newLeft = (cropRect.left + dx).coerceIn(0f, (cropRect.right - minSize).coerceAtLeast(0f))
+                val newBottom = (cropRect.bottom + dy).coerceIn((cropRect.top + minSize).coerceAtMost(imageHeight), imageHeight)
                 return Rect(newLeft, cropRect.top, cropRect.right, newBottom)
             }
             TouchZone.BOTTOM_RIGHT -> {
-                val newRight = (cropRect.right + dx).coerceIn(cropRect.left + minSize, imageWidth)
-                val newBottom = (cropRect.bottom + dy).coerceIn(cropRect.top + minSize, imageHeight)
+                val newRight = (cropRect.right + dx).coerceIn((cropRect.left + minSize).coerceAtMost(imageWidth), imageWidth)
+                val newBottom = (cropRect.bottom + dy).coerceIn((cropRect.top + minSize).coerceAtMost(imageHeight), imageHeight)
                 return Rect(cropRect.left, cropRect.top, newRight, newBottom)
             }
             else -> return cropRect

@@ -601,23 +601,51 @@ fun GalleryNavHost(
                     onSortModeChange = { sortMode = it },
                     sortAscending = sortAscending,
                     onSortAscendingChange = { sortAscending = it },
-                    onSelectAll = { selected = finalFilteredItems.map { it.id }.toSet(); isSelecting = true },
+                    onSelectAll = if (finalFilteredItems.isEmpty()) null else { { selected = finalFilteredItems.map { it.id }.toSet(); isSelecting = true } },
                     onRenameAlbum = if (isAll) null else { newName ->
                         coroutineScope.launch {
                             app.container.peopleRepository.renamePerson(clusterId, newName)
                             resolvedName = newName
                             refreshTrigger++
+                            app.showSnackbar.tryEmit(context.getString(R.string.toast_album_renamed, newName))
                         }
                     },
-                    onShareAlbum = { com.gorilla.gallery.ui.components.shareItems(context, finalFilteredItems) },
-                    onExportAlbum = { com.gorilla.gallery.ui.components.exportAsZip(context, finalFilteredItems, resolvedName) },
+                    onShareAlbum = if (finalFilteredItems.isEmpty()) null else { { com.gorilla.gallery.ui.components.shareItems(context, finalFilteredItems) } },
+                    onExportAlbum = if (finalFilteredItems.isEmpty()) null else { { com.gorilla.gallery.ui.components.exportAsZip(context, finalFilteredItems, resolvedName) } },
                     backdrop = gridBackdrop,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .onGloballyPositioned { headerHeightPx = it.size.height }
                 )
+                val skipConfirm = settings.skipConfirmationsAndToasts
+                var showDeleteConfirm by remember { mutableStateOf<List<com.gorilla.gallery.data.model.MediaItem>?>(null) }
+                var showSecureConfirm by remember { mutableStateOf<List<com.gorilla.gallery.data.model.MediaItem>?>(null) }
+
+                val hasSelectionDock = com.gorilla.gallery.ui.components.BindSelectionDockEffect(
+                    selectionMode = selectionMode,
+                    selected,
+                    finalFilteredItems.size,
+                ) {
+                    com.gorilla.gallery.ui.components.SelectionDockData(
+                        count = selected.size,
+                        allSelected = finalFilteredItems.isNotEmpty() && selected.size == finalFilteredItems.size,
+                        allFavorited = selectedItems.isNotEmpty() && selectedItems.all { it.isFavorite },
+                        onCancel = { clear() },
+                        onSelectAll = {
+                            if (selected.size == finalFilteredItems.size) {
+                                clear()
+                            } else {
+                                selected = finalFilteredItems.map { it.id }.toSet()
+                            }
+                        },
+                        onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                        onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                        onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                        onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
+                    )
+                }
                 AnimatedVisibility(
-                    visible = selectionMode,
+                    visible = selectionMode && !hasSelectionDock,
                     enter = slideInVertically(SpringSpecs.OffsetSpring) { it } + fadeIn(SpringSpecs.Standard),
                     exit = slideOutVertically(SpringSpecs.OffsetSpring) { it } + fadeOut(SpringSpecs.Standard),
                     modifier = Modifier
@@ -635,11 +663,43 @@ fun GalleryNavHost(
                                 selected = finalFilteredItems.map { it.id }.toSet()
                             }
                         },
-                        onFavorite = { app.favoriteSelection(selectedItems); clear() },
-                        onShare = { shareItems(context, selectedItems) },
-                        onSecure = { app.moveToSecure(selectedItems); clear() },
-                        onDelete = { app.moveToTrash(selectedItems); clear() },
+                        onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                        onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                        onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                        onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
                         backdrop = gridBackdrop,
+                    )
+                }
+
+                showDeleteConfirm?.let { itemsToDelete ->
+                    com.gorilla.gallery.ui.components.GlassAlertDialog(
+                        onDismissRequest = { showDeleteConfirm = null },
+                        title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
+                        text = if (settings.moveToTrashByDefaultForDelete) stringResource(R.string.dialog_delete_trash_prompt) else stringResource(R.string.dialog_delete_permanent_prompt),
+                        confirmLabel = stringResource(R.string.dialog_delete_confirm),
+                        onConfirm = {
+                            showDeleteConfirm = null
+                            app.moveToTrash(itemsToDelete)
+                            clear()
+                        },
+                        dismissLabel = stringResource(R.string.dialog_cancel),
+                        onDismiss = { showDeleteConfirm = null }
+                    )
+                }
+
+                showSecureConfirm?.let { itemsToSecure ->
+                    com.gorilla.gallery.ui.components.GlassAlertDialog(
+                        onDismissRequest = { showSecureConfirm = null },
+                        title = stringResource(R.string.dialog_secure_title),
+                        text = if (itemsToSecure.size == 1) stringResource(R.string.dialog_secure_prompt_single) else stringResource(R.string.dialog_secure_prompt_multi, itemsToSecure.size),
+                        confirmLabel = stringResource(R.string.dialog_secure_confirm),
+                        onConfirm = {
+                            showSecureConfirm = null
+                            app.moveToSecure(itemsToSecure)
+                            clear()
+                        },
+                        dismissLabel = stringResource(R.string.dialog_cancel),
+                        onDismiss = { showSecureConfirm = null }
                     )
                 }
             }

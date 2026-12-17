@@ -6,10 +6,10 @@
     <string name="nav_search">Поиск</string>
     <string name="nav_settings">Настройки</string>
     <string name="notification_channel_name">Уведомления о новых медиафайлах</string>
-    <string name="notification_title_single">Добавлено новое фото</string>
-    <string name="notification_title_multi">Добавлены новые фото</string>
-    <string name="notification_added_single">В вашу галерею добавлено новое фото.</string>
-    <string name="notification_added_multi">В вашу галерею добавлено новых фото: %1$d.</string>
+    <string name="notification_title_single">Добавлен новый элемент</string>
+    <string name="notification_title_multi">Добавлены новые элементы</string>
+    <string name="notification_added_single">В вашу галерею добавлен новый элемент.</string>
+    <string name="notification_added_multi">В вашу галерею добавлено новых элементов: %1$d.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Разблокировать Защищенную папку</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Переместить 1 файл в Защищенную папку? Он будет скрыт из основной ленты и альбомов.</string>
     <string name="dialog_secure_prompt_multi">Переместить файлы (%1$d) в Защищенную папку? Они будут скрыты из основной ленты и альбомов.</string>
     <string name="dialog_secure_confirm">Переместить</string>
+    <string name="dialog_unsecure_title">Убрать из защищённой папки?</string>
+    <string name="dialog_unsecure_prompt_single">Убрать 1 элемент из защищённой папки? Он станет виден в основной галерее и альбомах.</string>
+    <string name="dialog_unsecure_prompt_multi">Убрать %1$d элементов из защищённой папки? Они станут видны в основной галерее и альбомах.</string>
     <string name="date_today">Сегодня</string>
     <string name="date_yesterday">Вчера</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Картинка в картинке</string>
     <string name="action_set_wallpaper">Установить как обои</string>
     <string name="toast_moved_to_trash">Перемещено в корзину</string>
+    <string name="toast_moved_to_trash_single">1 элемент перемещён в корзину</string>
+    <string name="toast_moved_to_trash_multi">%1$d элементов перемещено в корзину</string>
     <string name="toast_deleted_permanently">Удалено навсегда</string>
+    <string name="toast_deleted_permanently_single">1 элемент удалён навсегда</string>
+    <string name="toast_deleted_permanently_multi">%1$d элементов удалено навсегда</string>
     <string name="toast_copied_clipboard">Скопировано в буфер обмена</string>
     <string name="toast_copy_failed">Не удалось скопировать</string>
     <string name="toast_wallpaper_opening">Открытие выбора обоев…</string>
     <string name="toast_wallpaper_set_home">Обои установлены на главный экран</string>
     <string name="toast_wallpaper_failed">Не удалось установить обои</string>
     <string name="toast_moved_to_secure">Перемещено в Защищенную папку</string>
+    <string name="toast_moved_to_secure_single">1 элемент перемещён в защищённую папку</string>
+    <string name="toast_moved_to_secure_multi">%1$d элементов перемещено в защищённую папку</string>
     <string name="toast_restored_from_secure">Восстановлено в галерее</string>
     <string name="toast_metadata_updated">Метаданные обновлены</string>
     <string name="toast_metadata_failed">Не удалось обновить метаданные</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Перезаписать</string>
     <string name="dialog_overwrite_title">Перезаписать оригинал?</string>
     <string name="dialog_overwrite_message">Оригинальное фото будет навсегда заменено отредактированной версиєю.</string>
+    <string name="dialog_overwrite_video_message">Это навсегда заменит исходное видео отредактированной версией.</string>
     <string name="text_settings_title">Настройки текста</string>
     <string name="font_style">Стиль шрифта</string>
     <string name="font_weight">Толщина шрифта</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Акцентный цвет</string>
     <string name="accent_adaptive">Адаптивный</string>
+    <string name="accent_monochrome">Монохромный</string>
     <string name="accent_red">Красный</string>
     <string name="accent_crimson">Малиновый</string>
     <string name="accent_rose">Розовый</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Открепить</string>
     <string name="toast_pin_limit">Можно закрепить до 4 альбомов</string>
     <string name="toast_added_to_favorites">Добавлено в избранное</string>
+    <string name="toast_added_to_favorites_single">1 элемент добавлен в избранное</string>
+    <string name="toast_added_to_favorites_multi">%1$d элементов добавлено в избранное</string>
+    <string name="toast_removed_from_favorites_single">1 элемент удалён из избранного</string>
+    <string name="toast_removed_from_favorites_multi">%1$d элементов удалено из избранного</string>
     <string name="action_select_all">Выбрать все</string>
     <string name="action_deselect_all">Снять выделение</string>
     <string name="selection_count">Выбрано: %1$d</string>

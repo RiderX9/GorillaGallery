@@ -180,7 +180,13 @@ fun VideoSurface(
     val exo = remember(item.uri, refreshTrigger) {
         val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
             .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        ExoPlayer.Builder(context, renderersFactory).build().apply {
+        val audioAttrs = androidx.media3.common.AudioAttributes.Builder()
+            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+        ExoPlayer.Builder(context, renderersFactory)
+            .setAudioAttributes(audioAttrs, true)
+            .build().apply {
             setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
             setMediaItem(ExoMediaItem.fromUri(item.uri))
             repeatMode = if (loopVideos) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
@@ -377,7 +383,7 @@ fun VideoSurface(
 
     // Pause when the app is backgrounded.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
+    DisposableEffect(lifecycle, exo) {
         val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) exo.pause() }
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs) }
@@ -681,7 +687,7 @@ fun VideoSurface(
                                             .size(32.dp)
                                             .pressScale(scale = 0.88f)
                                             .clip(CircleShape)
-                                            .pointerInput(Unit) {
+                                            .pointerInput(exo, dur) {
                                                 detectTapGestures(onTap = {
                                                     haptic()
                                                     val newPos = maxOf(0L, positionMs - 5000L)
@@ -706,7 +712,7 @@ fun VideoSurface(
                                             .clip(CircleShape)
                                             .background(accent.copy(alpha = 0.16f))
                                             .border(1.dp, accent.copy(alpha = 0.35f), CircleShape)
-                                            .pointerInput(Unit) {
+                                            .pointerInput(exo, dur) {
                                                 detectTapGestures(onTap = {
                                                     haptic()
                                                     if (exo.isPlaying) exo.pause() else exo.play()
@@ -727,7 +733,7 @@ fun VideoSurface(
                                             .size(32.dp)
                                             .pressScale(scale = 0.88f)
                                             .clip(CircleShape)
-                                            .pointerInput(Unit) {
+                                            .pointerInput(exo, dur) {
                                                 detectTapGestures(onTap = {
                                                     haptic()
                                                     val newPos = minOf(dur, positionMs + 5000L)
@@ -807,7 +813,7 @@ fun VideoSurface(
                                         .size(36.dp)
                                         .pressScale(scale = 0.88f)
                                         .clip(CircleShape)
-                                        .pointerInput(Unit) {
+                                        .pointerInput(exo, dur) {
                                             detectTapGestures(onTap = {
                                                 muted = !muted
                                                 exo.volume = if (muted) 0f else 1f
@@ -856,7 +862,7 @@ fun VideoSurface(
                                         .size(24.dp)
                                         .pressScale(scale = 0.88f)
                                         .clip(CircleShape)
-                                        .pointerInput(Unit) {
+                                        .pointerInput(exo, dur) {
                                             detectTapGestures(onTap = {
                                                 haptic()
                                                 if (exo.isPlaying) exo.pause() else exo.play()
@@ -882,7 +888,8 @@ fun VideoSurface(
                                     ),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     maxLines = 1,
-                                    modifier = Modifier.width(34.dp)
+                                    softWrap = false,
+                                    modifier = Modifier.widthIn(min = 36.dp)
                                 )
 
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -921,7 +928,8 @@ fun VideoSurface(
                                     ),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     maxLines = 1,
-                                    modifier = Modifier.width(34.dp)
+                                    softWrap = false,
+                                    modifier = Modifier.widthIn(min = 36.dp)
                                 )
 
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -931,7 +939,7 @@ fun VideoSurface(
                                         .size(24.dp)
                                         .pressScale(scale = 0.88f)
                                         .clip(CircleShape)
-                                        .pointerInput(Unit) {
+                                        .pointerInput(exo, dur) {
                                             detectTapGestures(onTap = {
                                                 muted = !muted
                                                 exo.volume = if (muted) 0f else 1f

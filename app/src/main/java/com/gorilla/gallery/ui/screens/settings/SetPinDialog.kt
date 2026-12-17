@@ -38,10 +38,18 @@ import com.gorilla.gallery.ui.theme.LocalDynamicColors
 fun SetPinDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var pendingPin by remember { mutableStateOf<String?>(null) }
     val valid = pin.length in 4..8 && pin == confirm
     val accent = LocalDynamicColors.current.accent
 
-    com.gorilla.gallery.ui.components.GlassCustomDialog(onDismissRequest = onDismiss) {
+    com.gorilla.gallery.ui.components.GlassCustomDialog(
+        onDismissRequest = {
+            val toSave = pendingPin
+            pendingPin = null
+            if (toSave != null) onConfirm(toSave) else onDismiss()
+        }
+    ) {
+        val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
         Column(modifier = Modifier.padding(24.dp)) {
             Text(
                 text = stringResource(R.string.dialog_pin_title),
@@ -81,13 +89,16 @@ fun SetPinDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
             ) {
                 com.gorilla.gallery.ui.components.DialogPillButton(
                     text = stringResource(R.string.dialog_cancel),
-                    onClick = onDismiss
+                    onClick = { dismissDialog?.invoke() ?: onDismiss() }
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 com.gorilla.gallery.ui.components.DialogPillButton(
                     text = stringResource(R.string.action_save),
                     enabled = valid,
-                    onClick = { onConfirm(pin) },
+                    onClick = {
+                        pendingPin = pin
+                        dismissDialog?.invoke() ?: onConfirm(pin)
+                    },
                     isPrimary = true,
                     textColor = accent
                 )

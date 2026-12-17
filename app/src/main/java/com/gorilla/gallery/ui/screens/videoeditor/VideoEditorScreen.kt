@@ -230,10 +230,7 @@ fun VideoEditorScreen(
                 )
             }
         }
-        onDispose {
-            controller?.isAppearanceLightStatusBars = restoreLightBars
-            controller?.isAppearanceLightNavigationBars = restoreLightBars
-        }
+        onDispose {}
     }
     val context = LocalContext.current
     val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -1047,12 +1044,14 @@ fun VideoEditorScreen(
                                 },
                                 onStartChange = { value ->
                                     if (trimStartMs != value) saveUndoState()
-                                    trimStartMs = value.coerceIn(0L, trimEndMs - 500L)
+                                    val minSpan = minOf(500L, durationMs)
+                                    trimStartMs = value.coerceIn(0L, (trimEndMs - minSpan).coerceAtLeast(0L))
                                     player.seekTo(trimStartMs)
                                 },
                                 onEndChange = { value ->
                                     if (trimEndMs != value) saveUndoState()
-                                    trimEndMs = value.coerceIn(trimStartMs + 500L, durationMs)
+                                    val minSpan = minOf(500L, durationMs)
+                                    trimEndMs = value.coerceIn((trimStartMs + minSpan).coerceAtMost(durationMs), durationMs)
                                     player.seekTo((trimEndMs - 100L).coerceAtLeast(trimStartMs))
                                 },
                             )
@@ -1204,10 +1203,41 @@ fun VideoEditorScreen(
             }
         }
 
+        var confirmOverwrite by remember { mutableStateOf(false) }
+
+        val executeSaveCopy = {
+            vm.saveCopy(
+                app = app, item = item, startMs = trimStartMs, endMs = trimEndMs, muted = muted,
+                replacementAudioUri = replacementAudioUri, audioStartMs = audioStartMs,
+                cropRect = if (appliedCropPreset != VideoCropPreset.ORIGINAL) appliedCropRect?.let { android.graphics.RectF(it.left, it.top, it.right, it.bottom) } else null,
+                filterPreset = filterPreset,
+                rotationDegrees = (360 - (userRotationDegrees % 360)) % 360,
+                onDone = onClose
+            )
+        }
+
+        val executeOverwrite = {
+            vm.overwrite(
+                app = app, item = item, startMs = trimStartMs, endMs = trimEndMs, muted = muted,
+                replacementAudioUri = replacementAudioUri, audioStartMs = audioStartMs,
+                cropRect = if (appliedCropPreset != VideoCropPreset.ORIGINAL) appliedCropRect?.let { android.graphics.RectF(it.left, it.top, it.right, it.bottom) } else null,
+                filterPreset = filterPreset,
+                rotationDegrees = (360 - (userRotationDegrees % 360)) % 360,
+                onDone = onClose
+            )
+        }
+
         if (showSaveOptions) {
+            var pendingSaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
             com.gorilla.gallery.ui.components.AnimatedGlassDialog(
-                onDismissRequest = { showSaveOptions = false }
+                onDismissRequest = {
+                    val action = pendingSaveAction
+                    pendingSaveAction = null
+                    showSaveOptions = false
+                    action?.invoke()
+                }
             ) { scale ->
+                val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
                 val isLandscapeLocal = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 
@@ -1225,27 +1255,19 @@ fun VideoEditorScreen(
                             Text(stringResource(R.string.dialog_save_video_message), style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary, textAlign = TextAlign.Center)
                             
                             val saveAsCopy = {
-                                showSaveOptions = false
-                                vm.saveCopy(
-                                    app = app, item = item, startMs = trimStartMs, endMs = trimEndMs, muted = muted,
-                                    replacementAudioUri = replacementAudioUri, audioStartMs = audioStartMs,
-                                    cropRect = if (appliedCropPreset != VideoCropPreset.ORIGINAL) appliedCropRect?.let { android.graphics.RectF(it.left, it.top, it.right, it.bottom) } else null,
-                                    filterPreset = filterPreset,
-                                    rotationDegrees = (360 - (userRotationDegrees % 360)) % 360,
-                                    onDone = onClose
-                                )
+                                pendingSaveAction = executeSaveCopy
+                                dismissDialog?.invoke() ?: run {
+                                    showSaveOptions = false
+                                    executeSaveCopy()
+                                }
                             }
                             
                             val saveOverwrite = {
-                                showSaveOptions = false
-                                vm.overwrite(
-                                    app = app, item = item, startMs = trimStartMs, endMs = trimEndMs, muted = muted,
-                                    replacementAudioUri = replacementAudioUri, audioStartMs = audioStartMs,
-                                    cropRect = if (appliedCropPreset != VideoCropPreset.ORIGINAL) appliedCropRect?.let { android.graphics.RectF(it.left, it.top, it.right, it.bottom) } else null,
-                                    filterPreset = filterPreset,
-                                    rotationDegrees = (360 - (userRotationDegrees % 360)) % 360,
-                                    onDone = onClose
-                                )
+                                pendingSaveAction = { confirmOverwrite = true }
+                                dismissDialog?.invoke() ?: run {
+                                    showSaveOptions = false
+                                    confirmOverwrite = true
+                                }
                             }
 
                             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1275,6 +1297,21 @@ fun VideoEditorScreen(
                         }
                     }
                 }
+            }
+
+            if (confirmOverwrite) {
+                com.gorilla.gallery.ui.components.GlassAlertDialog(
+                    onDismissRequest = { confirmOverwrite = false },
+                    title = stringResource(R.string.dialog_overwrite_title),
+                    text = stringResource(R.string.dialog_overwrite_video_message),
+                    confirmLabel = stringResource(R.string.action_overwrite),
+                    onConfirm = {
+                        confirmOverwrite = false
+                        executeOverwrite()
+                    },
+                    dismissLabel = stringResource(R.string.dialog_cancel),
+                    onDismiss = { confirmOverwrite = false }
+                )
             }
         }
     }

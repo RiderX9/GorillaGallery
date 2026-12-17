@@ -104,8 +104,10 @@ fun GalleryRoot(
         }
     }
     val permissionState = rememberMultiplePermissionsState(permissions)
-    // Treat any granted media permission (incl. partial "selected photos") as proceed.
-    val granted = permissionState.permissions.any { it.status.isGranted }
+    // Treat any granted media permission (incl. partial "selected photos") as proceed — never POST_NOTIFICATIONS alone.
+    val granted = permissionState.permissions.any {
+        it.permission != Manifest.permission.POST_NOTIFICATIONS && it.status.isGranted
+    }
 
     LaunchedEffect(granted) { app.onPermissionResult(granted) }
 
@@ -488,9 +490,14 @@ private fun MainShell(
     val isFullBar = appSettings.bottomBarStyle == com.gorilla.gallery.data.settings.BottomBarStyle.FULL
     val autoHide = appSettings.autoHideBottomBar
     var isBottomBarAutoHidden by remember { mutableStateOf(false) }
+    var activeSelectionDock by remember { mutableStateOf<com.gorilla.gallery.ui.components.SelectionDockData?>(null) }
+    val currentRoute = backStack?.destination?.route
+    LaunchedEffect(currentRoute, showNav) {
+        activeSelectionDock = null
+    }
 
     var pendingUpdate by remember { mutableStateOf<com.gorilla.gallery.utils.GithubReleaseUpdate?>(null) }
-    var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
+    var dismissedUpdateVersion by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val result = com.gorilla.gallery.utils.checkLatestGithubUpdate()
         if (result is com.gorilla.gallery.utils.UpdateCheckResult.UpdateAvailable &&
@@ -502,7 +509,10 @@ private fun MainShell(
 
     CompositionLocalProvider(
         LocalLiquidGlassContentBackdrop provides contentBackdrop,
-        LocalBottomBarScrollListener provides { isBottomBarAutoHidden = it }
+        LocalBottomBarScrollListener provides { isBottomBarAutoHidden = it },
+        com.gorilla.gallery.ui.components.LocalSelectionDockSetter provides (
+            if (showNav) { data -> activeSelectionDock = data } else null
+        ),
     ) {
         Box(Modifier.fillMaxSize()) {
             val startPadding by androidx.compose.animation.core.animateDpAsState(
@@ -550,15 +560,18 @@ private fun MainShell(
             ) {
                 if (isLandscape) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        Box(
+                        androidx.compose.foundation.layout.BoxWithConstraints(
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
                                 .statusBarsPadding()
                                 .navigationBarsPadding()
                                 .padding(start = 20.dp, top = 12.dp, bottom = 12.dp),
+                            contentAlignment = Alignment.CenterStart,
                         ) {
                             com.gorilla.gallery.ui.nav.GlassNavigationRail(
                                 current = current,
+                                selectionDock = activeSelectionDock,
+                                expandedMaxHeight = maxHeight,
                                 onSelect = { dest ->
                                     if (dest.route != current.route) {
                                         if (current == Destination.Albums && dest != Destination.Albums) {
@@ -577,8 +590,15 @@ private fun MainShell(
                                             }
                                         }
                                         if (shouldNavigate) {
-                                            navController.navigate(dest.route) {
-                                                popUpTo(Destination.Timeline.route) { saveState = true }
+                                            val targetRoute = if (dest == Destination.Search) {
+                                                "${Destination.Search.route}?autoFocus=true"
+                                            } else {
+                                                dest.route
+                                            }
+                                            navController.navigate(targetRoute) {
+                                                if (dest != Destination.Search) {
+                                                    popUpTo(Destination.Timeline.route) { saveState = true }
+                                                }
                                                 launchSingleTop = true
                                                 restoreState = true
                                             }
@@ -603,7 +623,7 @@ private fun MainShell(
                     }
                 } else {
                     val bottomBarOffset by androidx.compose.animation.core.animateDpAsState(
-                        targetValue = if (autoHide && isBottomBarAutoHidden && !isLandscape) 140.dp else 0.dp,
+                        targetValue = if (autoHide && isBottomBarAutoHidden && !isLandscape && activeSelectionDock == null) 140.dp else 0.dp,
                         animationSpec = androidx.compose.animation.core.spring(
                             dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
                             stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
@@ -676,17 +696,25 @@ private fun MainShell(
                         ) {
                             if (isFullBar) {
                                 // Full Bar (Centered, all 4 tabs: Photos / Albums / Settings / Search)
-                                GlassNavigationBar(
-                                    current = current,
-                                    destinations = listOf(
-                                        Destination.Timeline,
-                                        Destination.Albums,
-                                        Destination.Settings,
-                                        Destination.Search
-                                    ),
-                                    onSelect = onSelectDestination,
-                                    modifier = Modifier.align(Alignment.Center)
-                                )
+                                androidx.compose.foundation.layout.BoxWithConstraints(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    GlassNavigationBar(
+                                        current = current,
+                                        destinations = listOf(
+                                            Destination.Timeline,
+                                            Destination.Albums,
+                                            Destination.Settings,
+                                            Destination.Search
+                                        ),
+                                        onSelect = onSelectDestination,
+                                        selectionDock = activeSelectionDock,
+                                        expandedWidth = maxWidth,
+                                    )
+                                }
                             } else {
                                 // Split Bar (Default: Bar on left, Search Pill on right)
                                 androidx.compose.foundation.layout.BoxWithConstraints(
@@ -694,35 +722,63 @@ private fun MainShell(
                                         .fillMaxWidth()
                                         .padding(horizontal = 24.dp),
                                 ) {
-                                    val availableBarWidth = (maxWidth - 64.dp - 12.dp).coerceAtLeast(0.dp)
+                                    val dockMaxWidth = maxWidth
+                                    val availableBarWidth = (dockMaxWidth - 64.dp - 12.dp).coerceAtLeast(0.dp)
                                     val tabMinWidth = ((availableBarWidth - 8.dp) / 3).coerceIn(56.dp, 84.dp)
+                                    val searchMorph by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (activeSelectionDock != null) 1f else 0f,
+                                        animationSpec = androidx.compose.animation.core.tween(
+                                            durationMillis = 360,
+                                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                        ),
+                                        label = "searchDockMorph",
+                                    )
 
-                                    androidx.compose.foundation.layout.Row(
+                                    Box(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        // Main Nav Bar (Left)
+                                        // Main Nav Bar (Left -> expands rightwards to dockMaxWidth)
                                         GlassNavigationBar(
                                             current = current,
                                             destinations = Destination.bottomBar,
                                             onSelect = onSelectDestination,
                                             itemMinWidthOverride = tabMinWidth,
+                                            selectionDock = activeSelectionDock,
+                                            expandedWidth = dockMaxWidth,
+                                            modifier = Modifier.align(Alignment.BottomStart),
                                         )
 
-                                        // Search Pill (Right)
-                                        val isSearchSelected = current == Destination.Search
-                                        val surfaceOpacity = com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassSurfaceOpacity.current
-                                        TimelineCirclePill(
-                                            icon = Icons.Rounded.Search,
-                                            contentDescription = androidx.compose.ui.res.stringResource(com.gorilla.gallery.R.string.nav_search),
-                                            tint = if (isSearchSelected) LocalDynamicColors.current.accent.copy(alpha = 0.75f) else DesignTokens.TextSecondary,
-                                            surfaceAlphaOverride = surfaceOpacity,
-                                            size = 64.dp,
-                                            iconSize = 24.dp,
-                                            isSelected = isSearchSelected,
-                                            onClick = { onSelectDestination(Destination.Search) }
-                                        )
+                                        // Search Pill (Right -> slides left, shrinks & fades out)
+                                        if (searchMorph < 0.99f) {
+                                            val isSearchSelected = current == Destination.Search
+                                            val surfaceOpacity = com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassSurfaceOpacity.current
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomEnd)
+                                                    .graphicsLayer {
+                                                        translationX = -48.dp.toPx() * searchMorph
+                                                        val s = 1f - 0.7f * searchMorph
+                                                        scaleX = s
+                                                        scaleY = s
+                                                        alpha = (1f - searchMorph * 1.4f).coerceIn(0f, 1f)
+                                                    },
+                                            ) {
+                                                TimelineCirclePill(
+                                                    icon = Icons.Rounded.Search,
+                                                    contentDescription = androidx.compose.ui.res.stringResource(com.gorilla.gallery.R.string.nav_search),
+                                                    tint = if (isSearchSelected) LocalDynamicColors.current.accent.copy(alpha = 0.75f) else DesignTokens.TextSecondary,
+                                                    surfaceAlphaOverride = surfaceOpacity,
+                                                    size = 64.dp,
+                                                    iconSize = 24.dp,
+                                                    isSelected = isSearchSelected,
+                                                    onClick = {
+                                                        if (activeSelectionDock == null) {
+                                                            onSelectDestination(Destination.Search)
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

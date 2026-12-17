@@ -6,10 +6,10 @@
     <string name="nav_search">Pesquisar</string>
     <string name="nav_settings">Definições</string>
     <string name="notification_channel_name">Alertas de nova mídia</string>
-    <string name="notification_title_single">Nova foto adicionada</string>
-    <string name="notification_title_multi">Novas fotos adicionadas</string>
-    <string name="notification_added_single">Uma nova foto foi adicionada à sua galeria.</string>
-    <string name="notification_added_multi">%1$d novas fotos foram adicionadas à sua galeria.</string>
+    <string name="notification_title_single">Novo item adicionado</string>
+    <string name="notification_title_multi">Novos itens adicionados</string>
+    <string name="notification_added_single">Um novo item foi adicionado à sua galeria.</string>
+    <string name="notification_added_multi">%1$d novos itens foram adicionados à sua galeria.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Desbloquear Pasta Segura</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Mover 1 item para a Pasta Segura? Ele ficará oculto da linha do tempo principal e dos álbuns.</string>
     <string name="dialog_secure_prompt_multi">Mover %1$d itens para a Pasta Segura? Eles ficarão ocultos da linha do tempo principal e dos álbuns.</string>
     <string name="dialog_secure_confirm">Mover</string>
+    <string name="dialog_unsecure_title">Mover para fora da Pasta Segura?</string>
+    <string name="dialog_unsecure_prompt_single">Mover 1 item para fora da Pasta Segura? Ele ficará visível na galeria principal e nos álbuns.</string>
+    <string name="dialog_unsecure_prompt_multi">Mover %1$d itens para fora da Pasta Segura? Eles ficarão visíveis na galeria principal e nos álbuns.</string>
     <string name="date_today">Hoje</string>
     <string name="date_yesterday">Ontem</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Picture in Picture</string>
     <string name="action_set_wallpaper">Definir papel de parede</string>
     <string name="toast_moved_to_trash">Movido para a Lixeira</string>
+    <string name="toast_moved_to_trash_single">1 item movido para a Lixeira</string>
+    <string name="toast_moved_to_trash_multi">%1$d itens movidos para a Lixeira</string>
     <string name="toast_deleted_permanently">Excluído permanentemente</string>
+    <string name="toast_deleted_permanently_single">1 item excluído permanentemente</string>
+    <string name="toast_deleted_permanently_multi">%1$d itens excluídos permanentemente</string>
     <string name="toast_copied_clipboard">Copiado para a área de transferência</string>
     <string name="toast_copy_failed">Falha ao copiar</string>
     <string name="toast_wallpaper_opening">Abrindo seletor de papel de parede…</string>
     <string name="toast_wallpaper_set_home">Papel de parede definido na tela inicial</string>
     <string name="toast_wallpaper_failed">Falha ao definir papel de parede</string>
     <string name="toast_moved_to_secure">Movido para a Pasta Segura</string>
+    <string name="toast_moved_to_secure_single">1 item movido para a Pasta Segura</string>
+    <string name="toast_moved_to_secure_multi">%1$d itens movidos para a Pasta Segura</string>
     <string name="toast_restored_from_secure">Restaurado na galeria</string>
     <string name="toast_metadata_updated">Metadados atualizados</string>
     <string name="toast_metadata_failed">Falha ao atualizar metadados</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Substituir</string>
     <string name="dialog_overwrite_title">Substituir original?</string>
     <string name="dialog_overwrite_message">Isso substituirá permanentemente a foto original pela sua versão editada.</string>
+    <string name="dialog_overwrite_video_message">Isso substituirá permanentemente o vídeo original pela sua versão editada.</string>
     <string name="text_settings_title">Configurações de texto</string>
     <string name="font_style">Estilo da fonte</string>
     <string name="font_weight">Peso da fonte</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Cor de destaque</string>
     <string name="accent_adaptive">Adaptativa</string>
+    <string name="accent_monochrome">Monocromático</string>
     <string name="accent_red">Vermelho</string>
     <string name="accent_crimson">Carmesim</string>
     <string name="accent_rose">Rosa</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Desafixar</string>
     <string name="toast_pin_limit">Você pode fixar até 4 álbuns</string>
     <string name="toast_added_to_favorites">Adicionado aos favoritos</string>
+    <string name="toast_added_to_favorites_single">1 item adicionado aos favoritos</string>
+    <string name="toast_added_to_favorites_multi">%1$d itens adicionados aos favoritos</string>
+    <string name="toast_removed_from_favorites_single">1 item removido dos favoritos</string>
+    <string name="toast_removed_from_favorites_multi">%1$d itens removidos dos favoritos</string>
     <string name="action_select_all">Selecionar tudo</string>
     <string name="action_deselect_all">Desmarcar tudo</string>
     <string name="selection_count">%1$d selecionados</string>

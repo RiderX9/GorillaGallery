@@ -4,23 +4,40 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,37 +47,61 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.FileProvider
 import com.gorilla.gallery.BuildConfig
 import com.gorilla.gallery.R
-import com.gorilla.gallery.ui.components.ModalSheetScaffold
 import com.gorilla.gallery.ui.components.formatFileSize
+import com.gorilla.gallery.ui.theme.DesignTokens
+import com.gorilla.gallery.ui.theme.GlassDepth
+import com.gorilla.gallery.ui.theme.LiquidGlassSurface
 import com.gorilla.gallery.ui.theme.LocalAppColors
 import com.gorilla.gallery.ui.theme.LocalDynamicColors
+import com.gorilla.gallery.ui.theme.LocalLiquidGlassContentBackdrop
+import com.gorilla.gallery.ui.theme.SheetShape
 import com.gorilla.gallery.ui.theme.pressScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -190,71 +231,234 @@ fun UpdateBottomSheet(
         onDispose { downloadJob?.cancel() }
     }
 
-    ModalSheetScaffold(
-        onDismiss = {
-            downloadJob?.cancel()
-            onDismiss()
-        },
-        skipPartiallyExpanded = true,
-        enableLens = false,
-    ) {
-        val sheetDismiss = com.gorilla.gallery.ui.components.LocalModalSheetDismiss.current ?: onDismiss
-        fun animateDismiss() {
-            downloadJob?.cancel()
-            sheetDismiss()
+    val contentBackdrop = LocalLiquidGlassContentBackdrop.current
+    var showDialog by remember { mutableStateOf(true) }
+    var isClosing by remember { mutableStateOf(false) }
+    var sheetHeightPx by remember { mutableIntStateOf(0) }
+    val slideProgress = remember { Animatable(0f) }
+    val dragOffsetY = remember { Animatable(0f) }
+    val animScope = rememberCoroutineScope()
+
+    fun animateDismiss() {
+        downloadJob?.cancel()
+        if (!isClosing) {
+            isClosing = true
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    }
+
+    if (showDialog) {
+        Dialog(
+            onDismissRequest = ::animateDismiss,
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
         ) {
-            // 1. Header (matches PhotoInfoSheet header)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
-                        .border(1.dp, accentColor.copy(alpha = 0.30f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = when (stage) {
-                            is UpdateSheetStage.ReadyToInstall -> Icons.Rounded.CheckCircle
-                            is UpdateSheetStage.Failed -> Icons.Rounded.ErrorOutline
-                            else -> Icons.Rounded.SystemUpdate
-                        },
-                        contentDescription = null,
-                        tint = if (stage is UpdateSheetStage.Failed) Color(0xFFFF453A) else accentColor,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.dialog_update_title),
-                        color = appColors.textPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    val sizePart = if (expectedSizeBytes > 0L) " · ${formatFileSize(expectedSizeBytes)}" else ""
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME} → v$version$sizePart",
-                        color = appColors.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                dialogWindow?.setDimAmount(0f)
+            }
+
+            LaunchedEffect(Unit) {
+                snapshotFlow { sheetHeightPx }.first { it > 0 }
+                withFrameNanos {}
+                if (!isClosing) {
+                    slideProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = 280,
+                            easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                        ),
                     )
                 }
             }
 
+            val extraBottomPadding = 6.dp
+            val extraBottomPx = with(LocalDensity.current) { extraBottomPadding.toPx() }
+
+            LaunchedEffect(isClosing) {
+                if (isClosing) {
+                    val h = (sheetHeightPx.toFloat() + extraBottomPx).coerceAtLeast(1f)
+                    val currentOffset = ((1f - slideProgress.value) * h + dragOffsetY.value).coerceIn(0f, h)
+                    val startProgress = (1f - currentOffset / h).coerceIn(0f, 1f)
+                    dragOffsetY.snapTo(0f)
+                    slideProgress.snapTo(startProgress)
+                    slideProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    )
+                    showDialog = false
+                    onDismiss()
+                }
+            }
+
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                // Scrim backdrop
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val h = sheetHeightPx.toFloat().coerceAtLeast(1f)
+                            val dragRatio = (dragOffsetY.value / h).coerceIn(0f, 1f)
+                            val visibility = (slideProgress.value * (1f - dragRatio)).coerceIn(0f, 1f)
+                            alpha = visibility
+                        }
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = ::animateDismiss,
+                        ),
+                )
+
+                // Liquid-glass bottom sheet surface
+                LiquidGlassSurface(
+                    depth = GlassDepth.MID,
+                    shape = SheetShape,
+                    shadow = false,
+                    surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
+                    tintAlphaOverride = 0.07f,
+                    saturationOverride = 1.55f,
+                    enableLens = false,
+                    backdrop = contentBackdrop,
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .fillMaxWidth()
+                        .onSizeChanged { sheetHeightPx = it.height }
+                        .graphicsLayer {
+                            val h = sheetHeightPx.toFloat()
+                            if (h <= 0f) {
+                                alpha = 0f
+                            } else {
+                                alpha = 1f
+                                translationY = ((1f - slideProgress.value) * (h + extraBottomPx) + dragOffsetY.value).coerceAtLeast(0f)
+                            }
+                        }
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height - extraBottomPadding.roundToPx()) {
+                                placeable.placeRelative(0, 0)
+                            }
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = extraBottomPadding)
+                            .windowInsetsPadding(WindowInsets.navigationBars),
+                    ) {
+                        // Top drag handle + header — ONLY this zone drags/dismisses the sheet
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .draggable(
+                                    orientation = Orientation.Vertical,
+                                    enabled = !isClosing,
+                                    state = rememberDraggableState { delta ->
+                                        animScope.launch {
+                                            dragOffsetY.snapTo((dragOffsetY.value + delta).coerceAtLeast(0f))
+                                        }
+                                    },
+                                    onDragStopped = { velocity ->
+                                        val threshold = sheetHeightPx * 0.25f
+                                        if (dragOffsetY.value > threshold || velocity > 900f) {
+                                            animateDismiss()
+                                        } else {
+                                            animScope.launch {
+                                                dragOffsetY.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                                        stiffness = 420f,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    },
+                                ),
+                        ) {
+                            // Centered drag handle
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(top = 8.dp)
+                                    .size(width = 32.dp, height = 4.dp)
+                                    .background(
+                                        color = if (appColors.isDark) {
+                                            DesignTokens.BgGlassStrong
+                                        } else {
+                                            Color.Black.copy(alpha = 0.28f)
+                                        },
+                                        shape = RoundedCornerShape(6.dp),
+                                    ),
+                            )
+
+                            // 1. Header (matches PhotoInfoSheet header)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                        .border(1.dp, accentColor.copy(alpha = 0.30f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = when (stage) {
+                                            is UpdateSheetStage.ReadyToInstall -> Icons.Rounded.CheckCircle
+                                            is UpdateSheetStage.Failed -> Icons.Rounded.ErrorOutline
+                                            else -> Icons.Rounded.SystemUpdate
+                                        },
+                                        contentDescription = null,
+                                        tint = if (stage is UpdateSheetStage.Failed) Color(0xFFFF453A) else accentColor,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.dialog_update_title),
+                                        color = appColors.textPrimary,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    val sizePart = if (expectedSizeBytes > 0L) " · ${formatFileSize(expectedSizeBytes)}" else ""
+                                    Text(
+                                        text = "v${BuildConfig.VERSION_NAME} → v$version$sizePart",
+                                        color = appColors.textSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+
+                        // Release notes / progress card + buttons (zero sheet-drag listener here)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
             // 2. Release notes / progress card (matches PhotoInfoSheet glass card)
             val cardBg = (if (appColors.isDark) Color.White else Color.Black).copy(alpha = 0.035f)
             val cardBorder = if (appColors.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
@@ -263,6 +467,7 @@ fun UpdateBottomSheet(
                 color = cardBg,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .border(1.dp, cardBorder, RoundedCornerShape(18.dp)),
             ) {
                 Column(
@@ -312,26 +517,14 @@ fun UpdateBottomSheet(
                                     fontSize = 12.sp,
                                 )
                             }
-                            if (hasTotal) {
-                                LinearProgressIndicator(
-                                    progress = { progress },
-                                    color = accentColor,
-                                    trackColor = appColors.textPrimary.copy(alpha = 0.12f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                )
-                            } else {
-                                LinearProgressIndicator(
-                                    color = accentColor,
-                                    trackColor = appColors.textPrimary.copy(alpha = 0.12f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                )
-                            }
+                            SquigglyProgressBar(
+                                progress = if (hasTotal) progress else null,
+                                color = accentColor,
+                                trackColor = appColors.textPrimary.copy(alpha = 0.14f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(16.dp),
+                            )
                         }
                         is UpdateSheetStage.ReadyToInstall -> {
                             Text(
@@ -437,6 +630,126 @@ fun UpdateBottomSheet(
             }
 
             Spacer(Modifier.height(12.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquigglyProgressBar(
+    progress: Float?,
+    color: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        label = "squigglyDownloadProgress",
+    )
+    var phaseFraction by remember { mutableFloatStateOf(0f) }
+    var indeterminateOffset by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        var lastMs = withFrameMillis { it }
+        while (isActive) {
+            withFrameMillis { nowMs ->
+                val dt = ((nowMs - lastMs) / 1000f).coerceIn(0f, 0.05f)
+                phaseFraction = (phaseFraction + dt * 1.15f) % 1f
+                indeterminateOffset = (indeterminateOffset + dt * 0.65f) % 1f
+                lastMs = nowMs
+            }
+        }
+    }
+
+    Canvas(modifier = modifier) {
+        val totalWidth = size.width
+        if (totalWidth <= 0f) return@Canvas
+        val centerY = size.height / 2f
+        val strokeWidth = 4.dp.toPx()
+        val capRadius = strokeWidth / 2f
+        val waveLength = 26.dp.toPx()
+        val amplitude = 2.6.dp.toPx()
+        val phasePx = phaseFraction * waveLength
+
+        val activeStart: Float
+        val activeEnd: Float
+        if (progress != null) {
+            activeStart = capRadius
+            activeEnd = (capRadius + (totalWidth - strokeWidth) * animatedProgress)
+                .coerceIn(capRadius, totalWidth - capRadius)
+        } else {
+            val segWidth = totalWidth * 0.36f
+            val travel = totalWidth + segWidth
+            val rawStart = -segWidth + travel * indeterminateOffset
+            activeStart = rawStart.coerceIn(capRadius, totalWidth - capRadius)
+            activeEnd = (rawStart + segWidth).coerceIn(capRadius, totalWidth - capRadius)
+        }
+
+        val gap = strokeWidth * 1.3f
+
+        // Flat rounded inactive track
+        if (progress != null) {
+            val trackStart = if (animatedProgress > 0.01f) activeEnd + gap else capRadius
+            val trackEnd = totalWidth - capRadius
+            if (trackEnd > trackStart) {
+                drawLine(
+                    color = trackColor,
+                    start = Offset(trackStart, centerY),
+                    end = Offset(trackEnd, centerY),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round,
+                )
+            }
+        } else {
+            drawLine(
+                color = trackColor,
+                start = Offset(capRadius, centerY),
+                end = Offset(totalWidth - capRadius, centerY),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        // Animated squiggly active segment (cubic-bezier wave matching SquigglySlider)
+        if (activeEnd > activeStart + 1f) {
+            val path = Path()
+            val halfWave = waveLength / 2f
+            val waveStart = -phasePx - halfWave
+            path.moveTo(waveStart, centerY)
+            var currentX = waveStart
+            var sign = 1f
+            var currentAmp = amplitude * sign
+            while (currentX < activeEnd + waveLength) {
+                sign = -sign
+                val nextX = currentX + halfWave
+                val midX = currentX + halfWave / 2f
+                val nextAmp = amplitude * sign
+                path.cubicTo(
+                    midX, centerY + currentAmp,
+                    midX, centerY + nextAmp,
+                    nextX, centerY + nextAmp,
+                )
+                currentAmp = nextAmp
+                currentX = nextX
+            }
+
+            val clipPad = amplitude + strokeWidth
+            clipRect(
+                left = (activeStart - capRadius).coerceAtLeast(0f),
+                top = centerY - clipPad,
+                right = (activeEnd + capRadius).coerceAtMost(totalWidth),
+                bottom = centerY + clipPad,
+            ) {
+                drawPath(
+                    path = path,
+                    color = color,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                )
+            }
         }
     }
 }

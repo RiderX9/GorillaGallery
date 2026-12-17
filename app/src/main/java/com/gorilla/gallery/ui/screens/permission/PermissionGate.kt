@@ -3,6 +3,7 @@ package com.gorilla.gallery.ui.screens.permission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -48,11 +50,14 @@ fun PermissionGate(onRequest: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(DesignTokens.BgBase)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(16.dp))
 
         HeroArtwork(accent = accent)
 
@@ -64,7 +69,7 @@ fun PermissionGate(onRequest: () -> Unit) {
 
         PermissionsContainer(accent = accent)
 
-        Spacer(modifier = Modifier.weight(1.2f))
+        Spacer(modifier = Modifier.height(28.dp))
 
         ActionDeck(accent = accent, haptic = haptic, onRequest = onRequest)
     }
@@ -261,6 +266,22 @@ private fun ActionDeck(accent: Color, haptic: () -> Unit, onRequest: () -> Unit)
     ) {
         val interactionSource = remember { MutableInteractionSource() }
         var isSettingUp by remember { mutableStateOf(false) }
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    isSettingUp = false
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(obs)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        }
+        androidx.compose.runtime.LaunchedEffect(isSettingUp) {
+            if (isSettingUp) {
+                kotlinx.coroutines.delay(2500)
+                isSettingUp = false
+            }
+        }
         
         Box(
             modifier = Modifier
@@ -279,6 +300,7 @@ private fun ActionDeck(accent: Color, haptic: () -> Unit, onRequest: () -> Unit)
                 },
             contentAlignment = Alignment.Center
         ) {
+            val onAccent = if (accent.luminance() > 0.5f) Color(0xFF0B0A12) else Color.White
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -286,7 +308,7 @@ private fun ActionDeck(accent: Color, haptic: () -> Unit, onRequest: () -> Unit)
                 Text(
                     text = if (isSettingUp) stringResource(R.string.status_setting_up) else stringResource(R.string.action_grant_access),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                    color = Color(0xFF0B0A12),
+                    color = onAccent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -295,7 +317,7 @@ private fun ActionDeck(accent: Color, haptic: () -> Unit, onRequest: () -> Unit)
                         imageVector = Icons.Rounded.ArrowForward,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = Color(0xFF0B0A12)
+                        tint = onAccent
                     )
                 }
             }

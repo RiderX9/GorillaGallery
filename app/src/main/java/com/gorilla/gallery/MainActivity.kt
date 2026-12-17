@@ -226,7 +226,7 @@ class MainActivity : FragmentActivity(), BiometricGateway {
             }
             appViewModel.updateDarkTheme(isDark)
 
-            val resolvedAccent = settings.accent.resolve(isDark)
+            val resolvedAccent = settings.accent.resolve(isDark, this@MainActivity)
             val resolvedDynamic = dynamic.copy(accent = resolvedAccent)
 
             GorillaTheme(

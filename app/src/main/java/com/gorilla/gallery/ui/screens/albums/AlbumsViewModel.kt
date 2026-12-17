@@ -62,7 +62,7 @@ class AlbumsViewModel(private val container: AppContainer) : ViewModel() {
                     }
                 }
                 for (album in overflowPinned) {
-                    val freeIdx = (0 until topLimit).firstOrNull { result[it] == null }
+                    val freeIdx = (topLimit - 1 downTo 0).firstOrNull { result[it] == null }
                         ?: result.indexOfFirst { it == null }
                     if (freeIdx != -1) result[freeIdx] = album
                 }
@@ -135,11 +135,13 @@ class AlbumsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun togglePinAlbum(album: Album, currentPinned: Set<String>): Boolean {
         val key = album.bucketId.toString()
-        val next = if (key in currentPinned) {
-            currentPinned - key
+        val liveIds = albums.value.mapTo(HashSet()) { it.bucketId.toString() }
+        val activePinned = currentPinned.filterTo(LinkedHashSet()) { it in liveIds }
+        val next = if (key in activePinned) {
+            activePinned - key
         } else {
-            if (currentPinned.size >= 4) return false
-            currentPinned + key
+            if (activePinned.size >= 4) return false
+            activePinned + key
         }
         viewModelScope.launch { container.settingsRepository.setPinnedAlbumIds(next) }
         return true

@@ -167,12 +167,6 @@ fun ViewerScreen(
         items.indexOfFirst { it.uri == selectedUri }.coerceAtLeast(0)
     }
     val pagerState = rememberPagerState(initialPage = startIndex.coerceIn(0, items.lastIndex)) { items.size }
-    LaunchedEffect(items) {
-        val idx = items.indexOfFirst { it.uri == selectedUri }
-        if (idx >= 0 && idx != pagerState.currentPage) {
-            pagerState.scrollToPage(idx)
-        }
-    }
     val context = LocalContext.current
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -225,7 +219,7 @@ fun ViewerScreen(
     val favOverride = remember { mutableStateMapOf<Long, Boolean>() }
     var showDeleteConfirm by remember { mutableStateOf<MediaItem?>(null) }
     var showTrashDeleteConfirm by remember { mutableStateOf<MediaItem?>(null) }
-    var showTrashRestoreConfirm by remember { mutableStateOf<MediaItem?>(null) }
+    var showMoveOutConfirm by remember { mutableStateOf<MediaItem?>(null) }
     var activeTrashPrep by remember { mutableStateOf<TrashPrep?>(null) }
     var closeInProgress by remember { mutableStateOf(false) }
     var fullResDecodePaused by remember { mutableStateOf(false) }
@@ -326,7 +320,14 @@ fun ViewerScreen(
             coroutineScope.launch {
                 if (result.resultCode == android.app.Activity.RESULT_OK) {
                     app.container.trashRepository.onTrashConfirmed(prep.mediaIds)
-                    app.showSnackbar.tryEmit(if (moveToTrashByDefaultForDelete) context.getString(R.string.toast_moved_to_trash) else context.getString(R.string.toast_deleted_permanently))
+                    val msg = if (moveToTrashByDefaultForDelete) {
+                        if (prep.mediaIds.size == 1) context.getString(R.string.toast_moved_to_trash_single)
+                        else context.getString(R.string.toast_moved_to_trash_multi, prep.mediaIds.size)
+                    } else {
+                        if (prep.mediaIds.size == 1) context.getString(R.string.toast_deleted_permanently_single)
+                        else context.getString(R.string.toast_deleted_permanently_multi, prep.mediaIds.size)
+                    }
+                    app.showSnackbar.tryEmit(msg)
                     val removedItem = items.firstOrNull { it.id in prep.mediaIds }
                     if (removedItem != null) animateAndRemoveItem(removedItem) else onClose()
                 } else {
@@ -340,16 +341,13 @@ fun ViewerScreen(
     val handleDelete: () -> Unit = {
         val item = items.getOrNull(pagerState.currentPage.coerceIn(0, items.lastIndex))
         if (item != null) {
-            if (item.trashId != null) {
+            if (item.trashId != null || item.secureId != null) {
                 if (skipConfirmationsAndToasts) {
                     app.deleteInternalItem(item)
                     animateAndRemoveItem(item)
                 } else {
                     showTrashDeleteConfirm = item
                 }
-            } else if (item.secureId != null) {
-                app.deleteInternalItem(item)
-                animateAndRemoveItem(item)
             } else if (skipConfirmationsAndToasts) {
                 app.moveToTrash(listOf(item)) { deleted ->
                     if (deleted) animateAndRemoveItem(item)
@@ -375,8 +373,8 @@ fun ViewerScreen(
             showDeleteConfirm = null
         } else if (showTrashDeleteConfirm != null) {
             showTrashDeleteConfirm = null
-        } else if (showTrashRestoreConfirm != null) {
-            showTrashRestoreConfirm = null
+        } else if (showMoveOutConfirm != null) {
+            showMoveOutConfirm = null
         } else {
             dismissToGrid()
         }
@@ -400,7 +398,7 @@ fun ViewerScreen(
     LaunchedEffect(currentUri) {
         fullResDecodePaused = false
     }
-    LaunchedEffect(selectedUri, items) {
+    LaunchedEffect(selectedUri) {
         val targetIndex = items.indexOfFirst { it.uri == selectedUri }
         if (targetIndex >= 0 && targetIndex != pagerState.currentPage) {
             pagerState.scrollToPage(targetIndex)
@@ -813,28 +811,23 @@ fun ViewerScreen(
                     restoreLabel = if (current.trashId != null) stringResource(R.string.action_restore) else stringResource(R.string.action_move_out),
                     onRestore = {
                         if (current.trashId != null) {
+                            app.restoreFromTrash(current.trashId)
+                            onClose()
+                        } else {
                             if (skipConfirmationsAndToasts) {
-                                app.restoreFromTrash(current.trashId)
+                                app.moveOutOfSecure(current)
                                 onClose()
                             } else {
-                                showTrashRestoreConfirm = current
+                                showMoveOutConfirm = current
                             }
-                        } else {
-                            app.moveOutOfSecure(current)
-                            onClose()
                         }
                     },
                     onDelete = {
-                        if (current.trashId != null) {
-                            if (skipConfirmationsAndToasts) {
-                                app.deleteInternalItem(current)
-                                animateAndRemoveItem(current)
-                            } else {
-                                showTrashDeleteConfirm = current
-                            }
-                        } else {
+                        if (skipConfirmationsAndToasts) {
                             app.deleteInternalItem(current)
                             animateAndRemoveItem(current)
+                        } else {
+                            showTrashDeleteConfirm = current
                         }
                     },
                     onEdit = { triggerEdit(current) },
@@ -890,20 +883,19 @@ fun ViewerScreen(
         )
     }
 
-    showTrashRestoreConfirm?.let { item ->
+    showMoveOutConfirm?.let { item ->
         GlassAlertDialog(
-            onDismissRequest = { showTrashRestoreConfirm = null },
-            icon = Icons.Rounded.RestoreFromTrash,
-            title = stringResource(R.string.action_restore),
-            text = stringResource(R.string.opt_unsecure_desc),
-            confirmLabel = stringResource(R.string.action_restore),
+            onDismissRequest = { showMoveOutConfirm = null },
+            title = stringResource(R.string.dialog_unsecure_title),
+            text = stringResource(R.string.dialog_unsecure_prompt_single),
+            confirmLabel = stringResource(R.string.action_move_out),
             onConfirm = {
-                item.trashId?.let { app.restoreFromTrash(it) }
-                showTrashRestoreConfirm = null
+                app.moveOutOfSecure(item)
+                showMoveOutConfirm = null
                 onClose()
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { showTrashRestoreConfirm = null }
+            onDismiss = { showMoveOutConfirm = null }
         )
     }
 
@@ -911,7 +903,7 @@ fun ViewerScreen(
         GlassAlertDialog(
             onDismissRequest = { showTrashDeleteConfirm = null },
             title = stringResource(R.string.dialog_delete_title_single),
-            text = stringResource(R.string.dialog_delete_permanent_prompt),
+            text = if (item.secureId != null) stringResource(R.string.dialog_secure_delete_single) else stringResource(R.string.dialog_delete_permanent_prompt),
             confirmLabel = stringResource(R.string.dialog_delete_confirm),
             onConfirm = {
                 app.deleteInternalItem(item)
@@ -929,8 +921,12 @@ fun ViewerScreen(
                 onSecure = {
                     showOptions = false
                     if (current.isSecured) {
-                        app.moveOutOfSecure(current)
-                        onClose()
+                        if (skipConfirmationsAndToasts) {
+                            app.moveOutOfSecure(current)
+                            onClose()
+                        } else {
+                            showMoveOutConfirm = current
+                        }
                     } else {
                         if (skipConfirmationsAndToasts) {
                             app.moveToSecure(listOf(current))

@@ -104,6 +104,16 @@ fun SearchScreen(
     var headerHeight by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val headerHeightDp = with(density) { headerHeight.toDp() }
     
+    var settledQuery by remember { mutableStateOf("") }
+    androidx.compose.runtime.LaunchedEffect(query) {
+        if (query.isBlank()) {
+            settledQuery = ""
+        } else {
+            kotlinx.coroutines.delay(180)
+            settledQuery = query
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -132,11 +142,12 @@ fun SearchScreen(
                     onOpenNature = onOpenNature,
                     onOpenPets = onOpenPets,
                 )
-                results.isEmpty() -> EmptyState(
+                results.isEmpty() && settledQuery == query -> EmptyState(
                     title = stringResource(R.string.search_no_results_title),
                     subtitle = stringResource(R.string.search_no_results_message, query),
                     icon = Icons.Rounded.SearchOff,
                 )
+                results.isEmpty() -> Unit
                 else -> MediaGrid(
                     viewerOpen = viewerOpen,
                     focusedItem = focusedItem,
@@ -147,7 +158,6 @@ fun SearchScreen(
                     highQualityThumbnails = settings.highQualityThumbnails,
                     onColumnsChange = { app.setGridColumns(it) },
                     onClick = { item, bounds ->
-                        focusManager.clearFocus(force = true)
                         keyboardController?.hide()
                         onOpenViewer(results, item.uri, bounds)
                     },
@@ -175,7 +185,6 @@ fun SearchScreen(
                 autoFocus = autoFocus,
                 onSearch = { 
                     vm.addRecentSearch(query)
-                    focusManager.clearFocus(force = true)
                     keyboardController?.hide()
                 },
                 modifier = Modifier

@@ -6,10 +6,10 @@
     <string name="nav_search">Maghanap</string>
     <string name="nav_settings">Mga Setting</string>
     <string name="notification_channel_name">Mga Alerto sa Bagong Media</string>
-    <string name="notification_title_single">May Idinagdag na Bagong Larawan</string>
-    <string name="notification_title_multi">May Idinagdag na Mga Bagong Larawan</string>
-    <string name="notification_added_single">May idinagdag na bagong larawan sa iyong gallery.</string>
-    <string name="notification_added_multi">%1$d na bagong larawan ang idinagdag sa iyong gallery.</string>
+    <string name="notification_title_single">Bagong Item ang Idinagdag</string>
+    <string name="notification_title_multi">Mga Bagong Item ang Idinagdag</string>
+    <string name="notification_added_single">May idinagdag na bagong item sa iyong gallery.</string>
+    <string name="notification_added_multi">%1$d bagong item ang idinagdag sa iyong gallery.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">I-unlock ang Secure Folder</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Ilipat ang 1 item sa Secure Folder? Itatago ito mula sa pangunahing timeline at mga album.</string>
     <string name="dialog_secure_prompt_multi">Ilipat ang %1$d na item sa Secure Folder? Itatago ang mga ito mula sa pangunahing timeline at mga album.</string>
     <string name="dialog_secure_confirm">Ilipat</string>
+    <string name="dialog_unsecure_title">Ilipat palabas ng Secure Folder?</string>
+    <string name="dialog_unsecure_prompt_single">Ilipat ang 1 item palabas ng Secure Folder? Makikita ito sa iyong pangunahing gallery at mga album.</string>
+    <string name="dialog_unsecure_prompt_multi">Ilipat ang %1$d item palabas ng Secure Folder? Makikita ang mga ito sa iyong pangunahing gallery at mga album.</string>
     <string name="date_today">Ngayon</string>
     <string name="date_yesterday">Kahapon</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Picture in Picture</string>
     <string name="action_set_wallpaper">Itakda bilang Wallpaper</string>
     <string name="toast_moved_to_trash">Inilipat sa Trash</string>
+    <string name="toast_moved_to_trash_single">1 item ang inilipat sa Trash</string>
+    <string name="toast_moved_to_trash_multi">%1$d item ang inilipat sa Trash</string>
     <string name="toast_deleted_permanently">Permanenteng nabura</string>
+    <string name="toast_deleted_permanently_single">1 item ang permanenteng binura</string>
+    <string name="toast_deleted_permanently_multi">%1$d item ang permanenteng binura</string>
     <string name="toast_copied_clipboard">Nakopya sa clipboard</string>
     <string name="toast_copy_failed">Nabigong kopyahin</string>
     <string name="toast_wallpaper_opening">Binubuksan ang tagapili ng Wallpaper…</string>
     <string name="toast_wallpaper_set_home">Naitakda ang wallpaper sa Home Screen</string>
     <string name="toast_wallpaper_failed">Nabigong itakda ang wallpaper</string>
     <string name="toast_moved_to_secure">Inilipat sa Secure Folder</string>
+    <string name="toast_moved_to_secure_single">1 item ang inilipat sa Secure Folder</string>
+    <string name="toast_moved_to_secure_multi">%1$d item ang inilipat sa Secure Folder</string>
     <string name="toast_restored_from_secure">Naibalik sa gallery</string>
     <string name="toast_metadata_updated">Na-update ang metadata</string>
     <string name="toast_metadata_failed">Nabigong i-update ang metadata</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Patungan</string>
     <string name="dialog_overwrite_title">Patungan ang Orihinal?</string>
     <string name="dialog_overwrite_message">Permanente nitong papalitan ang orihinal na larawan ng iyong na-edit na bersyon.</string>
+    <string name="dialog_overwrite_video_message">Permanenteng papalitan nito ang orihinal na video ng iyong in-edit na bersyon.</string>
     <string name="text_settings_title">Mga Setting ng Teksto</string>
     <string name="font_style">Istilo ng Font</string>
     <string name="font_weight">Kapal ng Font</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Kulay ng Accent</string>
     <string name="accent_adaptive">Adaptive</string>
+    <string name="accent_monochrome">Monochrome</string>
     <string name="accent_red">Pula</string>
     <string name="accent_crimson">Crimson</string>
     <string name="accent_rose">Rosas</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">I-unpin</string>
     <string name="toast_pin_limit">Hanggang 4 na album lang ang puwedeng i-pin</string>
     <string name="toast_added_to_favorites">Idinagdag sa mga paborito</string>
+    <string name="toast_added_to_favorites_single">1 item ang idinagdag sa mga paborito</string>
+    <string name="toast_added_to_favorites_multi">%1$d item ang idinagdag sa mga paborito</string>
+    <string name="toast_removed_from_favorites_single">1 item ang inalis sa mga paborito</string>
+    <string name="toast_removed_from_favorites_multi">%1$d item ang inalis sa mga paborito</string>
     <string name="action_select_all">Piliin Lahat</string>
     <string name="action_deselect_all">Alisin sa Pagkakapili Lahat</string>
     <string name="selection_count">%1$d ang Napili</string>

@@ -6,10 +6,10 @@
     <string name="nav_search">खोजें</string>
     <string name="nav_settings">सेटिंग्स</string>
     <string name="notification_channel_name">नए मीडिया अलर्ट</string>
-    <string name="notification_title_single">नई फ़ोटो जोड़ी गई</string>
-    <string name="notification_title_multi">नई फ़ोटो जोड़ी गईं</string>
-    <string name="notification_added_single">आपकी गैलरी में एक नई फ़ोटो जोड़ी गई है।</string>
-    <string name="notification_added_multi">आपकी गैलरी में %1$d नई फ़ोटो जोड़ी गई हैं।</string>
+    <string name="notification_title_single">नया आइटम जोड़ा गया</string>
+    <string name="notification_title_multi">नए आइटम जोड़े गए</string>
+    <string name="notification_added_single">आपकी गैलरी में एक नया आइटम जोड़ा गया है।</string>
+    <string name="notification_added_multi">आपकी गैलरी में %1$d नए आइटम जोड़े गए हैं।</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">सुरक्षित फ़ोल्डर अनलॉक करें</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">1 आइटम को सुरक्षित फ़ोल्डर में ले जाएं? यह मुख्य टाइमलाइन और एल्बम से छिप जाएगा।</string>
     <string name="dialog_secure_prompt_multi">%1$d आइटम को सुरक्षित फ़ोल्डर में ले जाएं? वे मुख्य टाइमलाइन और एल्बम से छिप जाएंगे।</string>
     <string name="dialog_secure_confirm">ले जाएं</string>
+    <string name="dialog_unsecure_title">सुरक्षित फ़ोल्डर से बाहर ले जाएँ?</string>
+    <string name="dialog_unsecure_prompt_single">1 आइटम को सुरक्षित फ़ोल्डर से बाहर ले जाएँ? यह आपकी मुख्य गैलरी और एल्बम में दिखाई देगा।</string>
+    <string name="dialog_unsecure_prompt_multi">%1$d आइटम को सुरक्षित फ़ोल्डर से बाहर ले जाएँ? ये आपकी मुख्य गैलरी और एल्बम में दिखाई देंगे।</string>
     <string name="date_today">आज</string>
     <string name="date_yesterday">कल</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">पिक्चर-इन-पिक्चर</string>
     <string name="action_set_wallpaper">वॉलपेपर सेट करें</string>
     <string name="toast_moved_to_trash">ट्रैश में ले जाया गया</string>
+    <string name="toast_moved_to_trash_single">1 आइटम ट्रैश में ले जाया गया</string>
+    <string name="toast_moved_to_trash_multi">%1$d आइटम ट्रैश में ले जाए गए</string>
     <string name="toast_deleted_permanently">स्थायी रूप से हटाया गया</string>
+    <string name="toast_deleted_permanently_single">1 आइटम स्थायी रूप से हटाया गया</string>
+    <string name="toast_deleted_permanently_multi">%1$d आइटम स्थायी रूप से हटाए गए</string>
     <string name="toast_copied_clipboard">क्लिपबोर्ड पर कॉपी किया गया</string>
     <string name="toast_copy_failed">कॉपी करने में विफल</string>
     <string name="toast_wallpaper_opening">वॉलपेपर चयनकर्ता खोला जा रहा है…</string>
     <string name="toast_wallpaper_set_home">होम स्क्रीन पर वॉलपेपर सेट किया गया</string>
     <string name="toast_wallpaper_failed">वॉलपेपर सेट करने में विफल</string>
     <string name="toast_moved_to_secure">सुरक्षित फ़ोल्डर में ले जाया गया</string>
+    <string name="toast_moved_to_secure_single">1 आइटम सुरक्षित फ़ोल्डर में ले जाया गया</string>
+    <string name="toast_moved_to_secure_multi">%1$d आइटम सुरक्षित फ़ोल्डर में ले जाए गए</string>
     <string name="toast_restored_from_secure">गैलरी में पुनर्स्थापित किया गया</string>
     <string name="toast_metadata_updated">मेटाडेटा अपडेट किया गया</string>
     <string name="toast_metadata_failed">मेटाडेटा अपडेट करने में विफल</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">ओवरराइट करें</string>
     <string name="dialog_overwrite_title">मूल फ़ोटो ओवरराइट करें?</string>
     <string name="dialog_overwrite_message">यह मूल फ़ोटो को आपके संपादित संस्करण से स्थायी रूप से बदल देगा।</string>
+    <string name="dialog_overwrite_video_message">यह मूल वीडियो को आपके संपादित संस्करण से स्थायी रूप से बदल देगा।</string>
     <string name="text_settings_title">टेक्स्ट सेटिंग्स</string>
     <string name="font_style">फ़ॉन्ट शैली</string>
     <string name="font_weight">फ़ॉन्ट मोटाई</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">एक्सेंट रंग</string>
     <string name="accent_adaptive">अनुकूली</string>
+    <string name="accent_monochrome">मोनोक्रोम</string>
     <string name="accent_red">लाल</string>
     <string name="accent_crimson">क्रिमसन</string>
     <string name="accent_rose">गुलाबी</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">अनपिन करें</string>
     <string name="toast_pin_limit">आप अधिकतम 4 एल्बम पिन कर सकते हैं</string>
     <string name="toast_added_to_favorites">पसंदीदा में जोड़ा गया</string>
+    <string name="toast_added_to_favorites_single">1 आइटम पसंदीदा में जोड़ा गया</string>
+    <string name="toast_added_to_favorites_multi">%1$d आइटम पसंदीदा में जोड़े गए</string>
+    <string name="toast_removed_from_favorites_single">1 आइटम पसंदीदा से हटाया गया</string>
+    <string name="toast_removed_from_favorites_multi">%1$d आइटम पसंदीदा से हटाए गए</string>
     <string name="action_select_all">सभी चुनें</string>
     <string name="action_deselect_all">सभी अचयनित करें</string>
     <string name="selection_count">%1$d चयनित</string>

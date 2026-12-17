@@ -110,21 +110,23 @@ fun ViewerOptionsSheet(
                 )
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickTile(
-                    icon = Icons.Rounded.Wallpaper,
-                    label = stringResource(R.string.opt_wallpaper_title),
-                    sub = stringResource(R.string.opt_wallpaper_desc),
-                    onClick = onWallpaper,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickTile(
-                    icon = Icons.Rounded.ContentCopy,
-                    label = stringResource(R.string.opt_clipboard_title),
-                    sub = stringResource(R.string.opt_clipboard_desc),
-                    onClick = onCopy,
-                    modifier = Modifier.weight(1f)
-                )
+            if (!item.isVideo && item.trashId == null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickTile(
+                        icon = Icons.Rounded.Wallpaper,
+                        label = stringResource(R.string.opt_wallpaper_title),
+                        sub = stringResource(R.string.opt_wallpaper_desc),
+                        onClick = onWallpaper,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickTile(
+                        icon = Icons.Rounded.ContentCopy,
+                        label = stringResource(R.string.opt_clipboard_title),
+                        sub = stringResource(R.string.opt_clipboard_desc),
+                        onClick = onCopy,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             LightweightGlassPanel(
@@ -436,7 +438,7 @@ fun EditMetadataDialog(
             androidx.compose.material3.DropdownMenu(
                 expanded = showLocationDropdown,
                 onDismissRequest = { showLocationDropdown = false },
-                modifier = Modifier.fillMaxWidth(0.8f).background(com.gorilla.gallery.ui.screens.viewer.viewerChromeColor())
+                modifier = Modifier.fillMaxWidth(0.8f).background(LocalAppColors.current.bgSurface)
             ) {
                 locationResults.forEach { address ->
                     val addressName = (0..address.maxAddressLineIndex).joinToString(", ") { address.getAddressLine(it) }
@@ -587,6 +589,7 @@ private fun DialogButtons(
     onDismiss: () -> Unit,
     confirmEnabled: Boolean = true,
 ) {
+    val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
     Box(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         Row(
             modifier = Modifier.align(Alignment.CenterEnd),
@@ -594,7 +597,7 @@ private fun DialogButtons(
         ) {
             com.gorilla.gallery.ui.components.DialogPillButton(
                 text = stringResource(R.string.dialog_cancel),
-                onClick = onDismiss
+                onClick = { dismissDialog?.invoke() ?: onDismiss() }
             )
             if (confirmLabel != null) {
                 com.gorilla.gallery.ui.components.DialogPillButton(

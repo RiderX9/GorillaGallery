@@ -59,7 +59,9 @@ class SettingsRepository(private val context: Context) {
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
             themeMode = p[Keys.themeMode]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.AUTO,
-            accent = p[Keys.accent]?.let { runCatching { AccentChoice.valueOf(it) }.getOrNull() } ?: AccentChoice.ADAPTIVE,
+            accent = p[Keys.accent]?.let {
+                if (it == "SKY_BLUE") AccentChoice.BLUE else runCatching { AccentChoice.valueOf(it) }.getOrNull()
+            } ?: AccentChoice.ADAPTIVE,
             appIcon = p[Keys.appIcon]?.let { runCatching { AppIconChoice.valueOf(it) }.getOrNull() } ?: AppIconChoice.DEFAULT,
             blurIntensity = p[Keys.blur]?.let { runCatching { BlurIntensity.valueOf(it) }.getOrNull() } ?: BlurIntensity.MEDIUM,
             liquidGlassIntensity = p[Keys.liquidGlassIntensity]?.let { runCatching { BlurIntensity.valueOf(it) }.getOrNull() } ?: BlurIntensity.MEDIUM,

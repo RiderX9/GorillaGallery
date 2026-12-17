@@ -5,8 +5,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,16 +18,20 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -111,9 +117,30 @@ fun FloatingBottomBar(
     tabsCount: Int,
     isBlurEnabled: Boolean = true,
     showHighlight: Boolean = true,
+    selectionDock: com.gorilla.gallery.ui.components.SelectionDockData? = null,
+    expandedWidth: androidx.compose.ui.unit.Dp? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    val isInLightTheme = !isSystemInDarkTheme()
+    var lastDock by remember { mutableStateOf(selectionDock) }
+    if (selectionDock != null) lastDock = selectionDock
+    val isExpanded = selectionDock != null
+    val morphAnim = remember { Animatable(if (isExpanded) 1f else 0f) }
+    LaunchedEffect(isExpanded) {
+        if (isExpanded) {
+            morphAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 460, easing = CubicBezierEasing(0.3f, 1.3f, 0.45f, 1f)),
+            )
+        } else {
+            morphAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 360, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+            )
+        }
+    }
+    val morphP = morphAnim.value
+    var collapsedWidthPx by remember(tabsCount, expandedWidth) { mutableFloatStateOf(0f) }
+    val isInLightTheme = !com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark
     val accentColor = MaterialTheme.colorScheme.primary
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
@@ -224,21 +251,36 @@ fun FloatingBottomBar(
         )
     }
 
+    val clampedMorph = morphP.coerceIn(0f, 1f)
+    val collapsedWidthDp = with(density) { collapsedWidthPx.toDp() }
+    val dockSizeModifier = if (expandedWidth != null && collapsedWidthPx > 0f) {
+        val targetW = collapsedWidthDp + (expandedWidth - collapsedWidthDp) * morphP
+        Modifier.width(targetW.coerceAtLeast(collapsedWidthDp))
+    } else {
+        Modifier.width(IntrinsicSize.Min)
+    }
+    val dockHeightDp = (64f + (136f - 64f) * morphP).coerceAtLeast(64f).dp
+    val dockCornerDp = lerp(32f, 28f, clampedMorph).dp
+    val appColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
+    val expandedSurfaceColor = appColors.bgSurface.copy(alpha = 0.90f)
+    val morphedSurfaceColor = androidx.compose.ui.graphics.lerp(containerColor, expandedSurfaceColor, clampedMorph)
+    val expandedHighlightAlpha = if (appColors.isDark) 0.55f else 0.30f
+    val morphedHighlightAlpha = lerp(1f, expandedHighlightAlpha, clampedMorph)
+
     Box(
-        modifier = modifier.width(IntrinsicSize.Min),
-        contentAlignment = Alignment.CenterStart
+        modifier = modifier
+            .then(dockSizeModifier)
+            .height(dockHeightDp)
+            .graphicsLayer { translationX = panelOffset },
+        contentAlignment = Alignment.BottomStart,
     ) {
-        Row(
-            Modifier
-                .onGloballyPositioned { coords ->
-                    totalWidthPx = coords.size.width.toFloat()
-                    val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
-                    tabWidthPx = contentWidthPx / tabsCount
-                }
-                .graphicsLayer { translationX = panelOffset }
+        // Glass background layer as a sibling so drawBackdrop never clips the draggable tab pill
+        Box(
+            modifier = Modifier
+                .matchParentSize()
                 .drawBackdrop(
                     backdrop = backdrop,
-                    shape = { CircleShape },
+                    shape = { RoundedCornerShape(dockCornerDp) },
                     effects = {
                         if (isBlurEnabled) {
                             val scale = when (intensity) {
@@ -247,30 +289,52 @@ fun FloatingBottomBar(
                                 BlurIntensity.HIGH -> 1f // 8dp
                             }
                             vibrancy()
-                            blur(8f.dp.toPx() * scale)
+                            blur(lerp(8f, 18f, clampedMorph).dp.toPx() * scale)
                             lens(24f.dp.toPx(), 24f.dp.toPx(), depthEffect = true, chromaticAberration = true)
                         }
                     },
                     highlight = {
-                        Highlight.Default.copy(alpha = if (isBlurEnabled) 1f else 0f)
+                        Highlight.Default.copy(alpha = if (isBlurEnabled) morphedHighlightAlpha else 0f)
                     },
                     shadow = { null },
                     layerBlock = {
-                        if (isBlurEnabled) {
+                        if (isBlurEnabled && morphP <= 0.01f) {
                             val progress = dampedDragAnimation.pressProgress
                             val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
                             scaleX = scale
                             scaleY = scale
                         }
                     },
-                    onDrawSurface = { drawRect(containerColor) }
+                    onDrawSurface = { drawRect(morphedSurfaceColor) }
                 )
-                .then(if (isBlurEnabled) interactiveHighlight.modifier else Modifier)
-                .height(64.dp)
-                .padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
+                .then(if (isBlurEnabled && !isExpanded) interactiveHighlight.modifier else Modifier),
         )
+        // Normal Nav Tabs + Highlight (slides up & fades out during selection morph)
+        Box(
+            modifier = Modifier
+                .then(if (collapsedWidthPx > 0f) Modifier.width(collapsedWidthDp) else Modifier)
+                .height(64.dp)
+                .graphicsLayer {
+                    alpha = (1f - clampedMorph * 2.5f).coerceIn(0f, 1f)
+                    translationY = -24.dp.toPx() * clampedMorph
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Row(
+                Modifier
+                    .onGloballyPositioned { coords ->
+                        totalWidthPx = coords.size.width.toFloat()
+                        if (morphP <= 0.01f && coords.size.width > 0) {
+                            collapsedWidthPx = coords.size.width.toFloat()
+                        }
+                        val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
+                        tabWidthPx = contentWidthPx / tabsCount
+                    }
+                    .height(64.dp)
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
 
         CompositionLocalProvider(
             LocalFloatingBottomBarTabScale provides {
@@ -283,7 +347,6 @@ fun FloatingBottomBar(
                     .clearAndSetSemantics {}
                     .alpha(0f)
                     .layerBackdrop(tabsBackdrop)
-                    .graphicsLayer { translationX = panelOffset }
                     .drawBackdrop(
                         backdrop = backdrop,
                         shape = { CircleShape },
@@ -321,13 +384,13 @@ fun FloatingBottomBar(
                         val progressOffset = dampedDragAnimation.value * singleTabWidth
 
                         translationX = if (isLtr) {
-                            progressOffset + panelOffset
+                            progressOffset
                         } else {
-                            -progressOffset + panelOffset
+                            -progressOffset
                         }
                     }
-                    .then(if (isBlurEnabled && showHighlight) interactiveHighlight.gestureModifier else Modifier)
-                    .then(if (showHighlight) dampedDragAnimation.modifier else Modifier)
+                    .then(if (isBlurEnabled && showHighlight && !isExpanded) interactiveHighlight.gestureModifier else Modifier)
+                    .then(if (showHighlight && !isExpanded) dampedDragAnimation.modifier else Modifier)
                     .drawBackdrop(
                         backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
                         shape = { CircleShape },
@@ -374,6 +437,25 @@ fun FloatingBottomBar(
                     .height(56.dp)
                     .width(with(density) { ((totalWidthPx - 8.dp.toPx()) / tabsCount).toDp() })
             )
+        }
+        }
+
+        // Morphing Selection Dock Panel (slides up & fades in)
+        if (morphP > 0.001f) {
+            lastDock?.let { dockData ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(dockCornerDp))
+                        .graphicsLayer {
+                            alpha = ((clampedMorph - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                            translationY = 24.dp.toPx() * (1f - clampedMorph)
+                        },
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    com.gorilla.gallery.ui.components.SelectionDockPanel(data = dockData)
+                }
+            }
         }
     }
 }

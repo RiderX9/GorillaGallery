@@ -3,6 +3,7 @@ package com.gorilla.gallery.ui.screens.settings
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.luminance
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -205,7 +206,7 @@ fun ThemeModeGrid(
                 contentAlignment = Alignment.Center,
             ) {
                 val contentColor = if (isSel) {
-                    if (accent == Color.White) Color.Black else Color.White
+                    if (accent.luminance() > 0.5f) Color(0xFF111111) else Color.White
                 } else {
                     appColors.textSecondary
                 }
@@ -273,8 +274,16 @@ fun ColorSwatchRow(
                                 animationSpec = SpringSpecs.DpSpring,
                                 label = "swatchOutlineWidth",
                             )
+                            val isDark = LocalAppColors.current.isDark
+                            val selectedOutline = if (isDark && choice == AccentChoice.MONOCHROME) {
+                                Color(0xFF8E8E98)
+                            } else if (isDark) {
+                                Color.White
+                            } else {
+                                Color(0xFF18181F)
+                            }
                             val outlineColor by animateColorAsState(
-                                targetValue = if (selected) Color.White else borderGlass,
+                                targetValue = if (selected) selectedOutline else borderGlass,
                                 animationSpec = SpringSpecs.ColorSpring,
                                 label = "swatchOutlineColor",
                             )
@@ -287,13 +296,14 @@ fun ColorSwatchRow(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
+                                val context = androidx.compose.ui.platform.LocalContext.current
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .graphicsLayer { scaleX = scale; scaleY = scale }
                                         .pressScale(interaction)
                                         .clip(CircleShape)
-                                        .background(choice.resolve(isDark))
+                                        .background(choice.resolve(isDark, context))
                                         .border(width = outlineWidth, color = outlineColor, shape = CircleShape),
                                 )
                             }
@@ -349,7 +359,7 @@ fun AppIconGrid(
                 contentAlignment = Alignment.Center,
             ) {
                 val contentColor = if (isSel) {
-                    if (accent == Color.White) Color.Black else Color.White
+                    if (accent.luminance() > 0.5f) Color(0xFF111111) else Color.White
                 } else {
                     appColors.textSecondary
                 }

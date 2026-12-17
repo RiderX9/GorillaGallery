@@ -38,6 +38,8 @@ fun GlassNavigationBar(
     modifier: Modifier = Modifier,
     destinations: List<Destination> = Destination.bottomBar,
     itemMinWidthOverride: androidx.compose.ui.unit.Dp? = null,
+    selectionDock: com.gorilla.gallery.ui.components.SelectionDockData? = null,
+    expandedWidth: androidx.compose.ui.unit.Dp? = null,
 ) {
     LiquidGlassNavigationBar(
         current = current,
@@ -45,6 +47,8 @@ fun GlassNavigationBar(
         modifier = modifier,
         destinations = destinations,
         itemMinWidthOverride = itemMinWidthOverride,
+        selectionDock = selectionDock,
+        expandedWidth = expandedWidth,
     )
 }
 
@@ -55,6 +59,8 @@ private fun LiquidGlassNavigationBar(
     modifier: Modifier = Modifier,
     destinations: List<Destination> = Destination.bottomBar,
     itemMinWidthOverride: androidx.compose.ui.unit.Dp? = null,
+    selectionDock: com.gorilla.gallery.ui.components.SelectionDockData? = null,
+    expandedWidth: androidx.compose.ui.unit.Dp? = null,
 ) {
     val contentBackdrop = LocalLiquidGlassContentBackdrop.current ?: com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     var lastValidIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -82,7 +88,9 @@ private fun LiquidGlassNavigationBar(
         backdrop = contentBackdrop,
         tabsCount = destinations.size,
         isBlurEnabled = true,
-        showHighlight = destinations.indexOf(current) != -1
+        showHighlight = destinations.indexOf(current) != -1,
+        selectionDock = selectionDock,
+        expandedWidth = expandedWidth,
     ) {
         destinations.forEach { dest ->
             val isSelected = dest == current
@@ -181,6 +189,8 @@ fun GlassNavigationRail(
     current: Destination,
     onSelect: (Destination) -> Unit,
     modifier: Modifier = Modifier,
+    selectionDock: com.gorilla.gallery.ui.components.SelectionDockData? = null,
+    expandedMaxHeight: androidx.compose.ui.unit.Dp? = null,
 ) {
     val haptic = rememberHaptic()
     val contentBackdrop = LocalLiquidGlassContentBackdrop.current ?: com.kyant.backdrop.backdrops.rememberLayerBackdrop()
@@ -210,7 +220,9 @@ fun GlassNavigationRail(
         backdrop = contentBackdrop,
         tabsCount = destinations.size,
         isBlurEnabled = true,
-        showHighlight = destinations.indexOf(current) != -1
+        showHighlight = destinations.indexOf(current) != -1,
+        selectionDock = selectionDock,
+        expandedMaxHeight = expandedMaxHeight,
     ) {
         destinations.forEach { dest ->
             val isSelected = dest == current

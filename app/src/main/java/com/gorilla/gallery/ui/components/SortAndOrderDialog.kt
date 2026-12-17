@@ -60,6 +60,9 @@ fun SortAndOrderDialog(
     onSortAscendingChange: (Boolean) -> Unit,
     backdrop: com.kyant.backdrop.Backdrop? = null,
     anchorCenter: Offset? = null,
+    anchorBounds: Rect? = null,
+    pillContent: (@Composable () -> Unit)? = null,
+    onPillHiddenChange: ((Boolean) -> Unit)? = null,
 ) {
     val nameLabel = if (sortMode == SortMode.NAME && !sortAscending) {
         stringResource(R.string.sort_name_za)
@@ -86,6 +89,9 @@ fun SortAndOrderDialog(
         onDismissRequest = onDismissRequest,
         backdrop = backdrop,
         anchorCenter = anchorCenter,
+        anchorBounds = anchorBounds,
+        pillContent = pillContent,
+        onPillHiddenChange = onPillHiddenChange,
     )
 }
 
@@ -98,6 +104,9 @@ fun AlbumSortAndOrderDialog(
     onSortAscendingChange: (Boolean) -> Unit,
     backdrop: com.kyant.backdrop.Backdrop? = null,
     anchorCenter: Offset? = null,
+    anchorBounds: Rect? = null,
+    pillContent: (@Composable () -> Unit)? = null,
+    onPillHiddenChange: ((Boolean) -> Unit)? = null,
 ) {
     val nameLabel = if (sortMode == com.gorilla.gallery.data.settings.AlbumSortMode.NAME && !sortAscending) {
         stringResource(R.string.sort_name_za)
@@ -124,6 +133,9 @@ fun AlbumSortAndOrderDialog(
         onDismissRequest = onDismissRequest,
         backdrop = backdrop,
         anchorCenter = anchorCenter,
+        anchorBounds = anchorBounds,
+        pillContent = pillContent,
+        onPillHiddenChange = onPillHiddenChange,
     )
 }
 
@@ -136,11 +148,17 @@ private fun SortAndOrderDialogBase(
     onDismissRequest: () -> Unit,
     backdrop: com.kyant.backdrop.Backdrop? = null,
     anchorCenter: Offset? = null,
+    anchorBounds: Rect? = null,
+    pillContent: (@Composable () -> Unit)? = null,
+    onPillHiddenChange: ((Boolean) -> Unit)? = null,
 ) {
-    val dialogContent: @Composable (Modifier, () -> Unit) -> Unit = { dialogTransformModifier, dismiss ->
+    val appColors = LocalAppColors.current
+    val surfaceColor = appColors.bgSurface.copy(alpha = 0.92f)
+    val resolvedBackdrop = backdrop ?: LocalLiquidGlassContentBackdrop.current ?: LocalLiquidGlassBackdrop.current
+
+    val innerContent: @Composable (() -> Unit) -> Unit = { dismiss ->
         val configuration = LocalConfiguration.current
         val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val appColors = LocalAppColors.current
         val accentColor = LocalDynamicColors.current.accent
         val haptic = rememberHaptic()
 
@@ -162,16 +180,9 @@ private fun SortAndOrderDialogBase(
             }
         }
 
-        LiquidGlassSurface(
-            depth = GlassDepth.MID,
-            shape = RoundedCornerShape(28.dp),
-            backdrop = backdrop ?: LocalLiquidGlassContentBackdrop.current ?: LocalLiquidGlassBackdrop.current,
-            surfaceColor = appColors.bgSurface.copy(alpha = 0.92f),
-            saturationOverride = 1.55f,
-            tintAlphaOverride = 0.07f,
+        Box(
             modifier = Modifier
                 .widthIn(min = 300.dp, max = if (isLandscape) 560.dp else 300.dp)
-                .then(dialogTransformModifier)
                 .onGloballyPositioned { surfaceCoords = it }
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -313,15 +324,46 @@ private fun SortAndOrderDialogBase(
         }
     }
 
-    if (anchorCenter != null) {
+    if (anchorBounds != null) {
+        MorphingGlassDialog(
+            anchorBounds = anchorBounds,
+            onDismissRequest = onDismissRequest,
+            backdrop = resolvedBackdrop,
+            surfaceColor = surfaceColor,
+            pillContent = pillContent,
+            onPillHiddenChange = onPillHiddenChange,
+            content = innerContent,
+        )
+    } else if (anchorCenter != null) {
         GenieGlassDialog(
             anchorCenter = anchorCenter,
             onDismissRequest = onDismissRequest,
-            content = dialogContent,
-        )
+        ) { genieModifier, dismiss ->
+            LiquidGlassSurface(
+                depth = GlassDepth.MID,
+                shape = RoundedCornerShape(28.dp),
+                backdrop = resolvedBackdrop,
+                surfaceColor = surfaceColor,
+                saturationOverride = 1.55f,
+                tintAlphaOverride = 0.07f,
+                modifier = genieModifier,
+            ) {
+                innerContent(dismiss)
+            }
+        }
     } else {
         AnimatedGlassDialog(onDismissRequest = onDismissRequest) { scale ->
-            dialogContent(Modifier.scale(scale), onDismissRequest)
+            LiquidGlassSurface(
+                depth = GlassDepth.MID,
+                shape = RoundedCornerShape(28.dp),
+                backdrop = resolvedBackdrop,
+                surfaceColor = surfaceColor,
+                saturationOverride = 1.55f,
+                tintAlphaOverride = 0.07f,
+                modifier = Modifier.scale(scale),
+            ) {
+                innerContent(onDismissRequest)
+            }
         }
     }
 }

@@ -6,10 +6,10 @@
     <string name="nav_search">Ara</string>
     <string name="nav_settings">Ayarlar</string>
     <string name="notification_channel_name">Yeni Medya Uyarıları</string>
-    <string name="notification_title_single">Yeni Fotoğraf Eklendi</string>
-    <string name="notification_title_multi">Yeni Fotoğraflar Eklendi</string>
-    <string name="notification_added_single">Galerinize yeni bir fotoğraf eklendi.</string>
-    <string name="notification_added_multi">Galerinize %1$d yeni fotoğraf eklendi.</string>
+    <string name="notification_title_single">Yeni Öğe Eklendi</string>
+    <string name="notification_title_multi">Yeni Öğeler Eklendi</string>
+    <string name="notification_added_single">Galerinize yeni bir öğe eklendi.</string>
+    <string name="notification_added_multi">Galerinize %1$d yeni öğe eklendi.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Güvenli Klasör Kilidini Aç</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">1 öğe Güvenli Klasör\'e taşınsın mı? Ana zaman akışından ve albümlerden gizlenecektir.</string>
     <string name="dialog_secure_prompt_multi">%1$d öğe Güvenli Klasör\'e taşınsın mı? Ana zaman akışından ve albümlerden gizleneceklerdir.</string>
     <string name="dialog_secure_confirm">Taşı</string>
+    <string name="dialog_unsecure_title">Güvenli Klasör\'den taşınsın mı?</string>
+    <string name="dialog_unsecure_prompt_single">1 öğe Güvenli Klasör\'den taşınsın mı? Ana galerinizde ve albümlerinizde görünür olacak.</string>
+    <string name="dialog_unsecure_prompt_multi">%1$d öğe Güvenli Klasör\'den taşınsın mı? Ana galerinizde ve albümlerinizde görünür olacak.</string>
     <string name="date_today">Bugün</string>
     <string name="date_yesterday">Dün</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Resim İçinde Resim</string>
     <string name="action_set_wallpaper">Duvar Kağıdı Yap</string>
     <string name="toast_moved_to_trash">Çöp Kutusu\'na taşındı</string>
+    <string name="toast_moved_to_trash_single">1 öğe Çöp Kutusu\'na taşındı</string>
+    <string name="toast_moved_to_trash_multi">%1$d öğe Çöp Kutusu\'na taşındı</string>
     <string name="toast_deleted_permanently">Kalıcı olarak silindi</string>
+    <string name="toast_deleted_permanently_single">1 öğe kalıcı olarak silindi</string>
+    <string name="toast_deleted_permanently_multi">%1$d öğe kalıcı olarak silindi</string>
     <string name="toast_copied_clipboard">Panoya kopyalandı</string>
     <string name="toast_copy_failed">Kopyalanamadı</string>
     <string name="toast_wallpaper_opening">Duvar kağıdı seçici açılıyor…</string>
     <string name="toast_wallpaper_set_home">Duvar kağıdı Ana Ekran\'a ayarlandı</string>
     <string name="toast_wallpaper_failed">Duvar kağıdı ayarlanamadı</string>
     <string name="toast_moved_to_secure">Güvenli Klasör\'e taşındı</string>
+    <string name="toast_moved_to_secure_single">1 öğe Güvenli Klasör\'e taşındı</string>
+    <string name="toast_moved_to_secure_multi">%1$d öğe Güvenli Klasör\'e taşındı</string>
     <string name="toast_restored_from_secure">Galeriye geri yüklendi</string>
     <string name="toast_metadata_updated">Meta veriler güncellendi</string>
     <string name="toast_metadata_failed">Meta veriler güncellenemedi</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Üzerine yaz</string>
     <string name="dialog_overwrite_title">Orijinalin Üzerine Yazılsın mı?</string>
     <string name="dialog_overwrite_message">Bu işlem, orijinal fotoğrafı düzenlenmiş sürümünüzle kalıcı olarak değiştirecektir.</string>
+    <string name="dialog_overwrite_video_message">Bu işlem orijinal videoyu kalıcı olarak düzenlenmiş sürümünüzle değiştirecektir.</string>
     <string name="text_settings_title">Metin Ayarları</string>
     <string name="font_style">Yazı Tipi Stili</string>
     <string name="font_weight">Yazı Tipi Kalınlığı</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Vurgu Rengi</string>
     <string name="accent_adaptive">Uyarlanabilir</string>
+    <string name="accent_monochrome">Monokrom</string>
     <string name="accent_red">Kırmızı</string>
     <string name="accent_crimson">Kızıl</string>
     <string name="accent_rose">Gül Kurusu</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Sabitlemeyi kaldır</string>
     <string name="toast_pin_limit">En fazla 4 albüm sabitleyebilirsiniz</string>
     <string name="toast_added_to_favorites">Favorilere eklendi</string>
+    <string name="toast_added_to_favorites_single">1 öğe favorilere eklendi</string>
+    <string name="toast_added_to_favorites_multi">%1$d öğe favorilere eklendi</string>
+    <string name="toast_removed_from_favorites_single">1 öğe favorilerden kaldırıldı</string>
+    <string name="toast_removed_from_favorites_multi">%1$d öğe favorilerden kaldırıldı</string>
     <string name="action_select_all">Tümünü Seç</string>
     <string name="action_deselect_all">Tüm Seçimi Kaldır</string>
     <string name="selection_count">%1$d Seçildi</string>

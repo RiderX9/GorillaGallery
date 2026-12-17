@@ -6,10 +6,10 @@
     <string name="nav_search">Suche</string>
     <string name="nav_settings">Einstellungen</string>
     <string name="notification_channel_name">Benachrichtigungen über neue Medien</string>
-    <string name="notification_title_single">Neues Foto hinzugefügt</string>
-    <string name="notification_title_multi">Neue Fotos hinzugefügt</string>
-    <string name="notification_added_single">Ein neues Foto wurde deiner Galerie hinzugefügt.</string>
-    <string name="notification_added_multi">%1$d neue Fotos wurden deiner Galerie hinzugefügt.</string>
+    <string name="notification_title_single">Neues Element hinzugefügt</string>
+    <string name="notification_title_multi">Neue Elemente hinzugefügt</string>
+    <string name="notification_added_single">Ein neues Element wurde deiner Galerie hinzugefügt.</string>
+    <string name="notification_added_multi">%1$d neue Elemente wurden deiner Galerie hinzugefügt.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Sicheren Ordner entsperren</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">1 Element in den Sicheren Ordner verschieben? Es wird aus der Hauptzeitleiste und den Alben ausgeblendet.</string>
     <string name="dialog_secure_prompt_multi">%1$d Elemente in den Sicheren Ordner verschieben? Sie werden aus der Hauptzeitleiste und den Alben ausgeblendet.</string>
     <string name="dialog_secure_confirm">Verschieben</string>
+    <string name="dialog_unsecure_title">Aus dem Sicheren Ordner verschieben?</string>
+    <string name="dialog_unsecure_prompt_single">1 Element aus dem Sicheren Ordner verschieben? Es ist dann in deiner Hauptgalerie und in Alben sichtbar.</string>
+    <string name="dialog_unsecure_prompt_multi">%1$d Elemente aus dem Sicheren Ordner verschieben? Sie sind dann in deiner Hauptgalerie und in Alben sichtbar.</string>
     <string name="date_today">Heute</string>
     <string name="date_yesterday">Gestern</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Bild-im-Bild</string>
     <string name="action_set_wallpaper">Hintergrundbild festlegen</string>
     <string name="toast_moved_to_trash">In den Papierkorb verschoben</string>
+    <string name="toast_moved_to_trash_single">1 Element in den Papierkorb verschoben</string>
+    <string name="toast_moved_to_trash_multi">%1$d Elemente in den Papierkorb verschoben</string>
     <string name="toast_deleted_permanently">Dauerhaft gelöscht</string>
+    <string name="toast_deleted_permanently_single">1 Element dauerhaft gelöscht</string>
+    <string name="toast_deleted_permanently_multi">%1$d Elemente dauerhaft gelöscht</string>
     <string name="toast_copied_clipboard">In die Zwischenablage kopiert</string>
     <string name="toast_copy_failed">Kopieren fehlgeschlagen</string>
     <string name="toast_wallpaper_opening">Hintergrundbild-Auswahl wird geöffnet…</string>
     <string name="toast_wallpaper_set_home">Hintergrundbild auf Startbildschirm festgelegt</string>
     <string name="toast_wallpaper_failed">Hintergrundbild konnte nicht festgelegt werden</string>
     <string name="toast_moved_to_secure">In den Sicheren Ordner verschoben</string>
+    <string name="toast_moved_to_secure_single">1 Element in den Sicheren Ordner verschoben</string>
+    <string name="toast_moved_to_secure_multi">%1$d Elemente in den Sicheren Ordner verschoben</string>
     <string name="toast_restored_from_secure">In der Galerie wiederhergestellt</string>
     <string name="toast_metadata_updated">Metadaten aktualisiert</string>
     <string name="toast_metadata_failed">Metadaten konnten nicht aktualisiert werden</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Überschreiben</string>
     <string name="dialog_overwrite_title">Original überschreiben?</string>
     <string name="dialog_overwrite_message">Dadurch wird das Originalfoto dauerhaft durch deine bearbeitete Version ersetzt.</string>
+    <string name="dialog_overwrite_video_message">Dadurch wird das Originalvideo dauerhaft durch deine bearbeitete Version ersetzt.</string>
     <string name="text_settings_title">Texteinstellungen</string>
     <string name="font_style">Schriftstil</string>
     <string name="font_weight">Schriftstärke</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Akzentfarbe</string>
     <string name="accent_adaptive">Adaptiv</string>
+    <string name="accent_monochrome">Monochrom</string>
     <string name="accent_red">Rot</string>
     <string name="accent_crimson">Karmesinrot</string>
     <string name="accent_rose">Rosé</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Lösen</string>
     <string name="toast_pin_limit">Du kannst bis zu 4 Alben anheften</string>
     <string name="toast_added_to_favorites">Zu Favoriten hinzugefügt</string>
+    <string name="toast_added_to_favorites_single">1 Element zu Favoriten hinzugefügt</string>
+    <string name="toast_added_to_favorites_multi">%1$d Elemente zu Favoriten hinzugefügt</string>
+    <string name="toast_removed_from_favorites_single">1 Element aus Favoriten entfernt</string>
+    <string name="toast_removed_from_favorites_multi">%1$d Elemente aus Favoriten entfernt</string>
     <string name="action_select_all">Alle auswählen</string>
     <string name="action_deselect_all">Auswahl aufheben</string>
     <string name="selection_count">%1$d ausgewählt</string>

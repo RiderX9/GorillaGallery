@@ -45,12 +45,29 @@ fun exportAsZip(context: Context, items: List<MediaItem>, albumName: String) {
     android.widget.Toast.makeText(context, context.getString(R.string.share_zipping_status, items.size), android.widget.Toast.LENGTH_SHORT).show()
     Thread {
         try {
-            val zipFile = File(context.cacheDir, "${albumName.replace(" ", "_")}_export.zip")
+            val safeAlbumName = albumName
+                .trim()
+                .replace(Regex("[^a-zA-Z0-9._-]+"), "_")
+                .trim('_')
+                .ifEmpty { "album" }
+            val zipFile = File(context.cacheDir, "${safeAlbumName}_export.zip")
+            val usedNames = HashSet<String>()
             java.util.zip.ZipOutputStream(java.io.FileOutputStream(zipFile)).use { zos ->
-                items.forEach { item ->
+                items.forEachIndexed { index, item ->
                     val uri = item.uri
-                    val name = item.displayName
-                    zos.putNextEntry(java.util.zip.ZipEntry(name))
+                    val rawName = item.displayName
+                        .substringAfterLast('/')
+                        .ifBlank { "item_${index + 1}" }
+                    val dotIdx = rawName.lastIndexOf('.')
+                    val base = if (dotIdx > 0) rawName.substring(0, dotIdx) else rawName
+                    val ext = if (dotIdx > 0) rawName.substring(dotIdx) else ""
+                    var entryName = rawName
+                    var suffix = 1
+                    while (!usedNames.add(entryName.lowercase())) {
+                        entryName = "$base ($suffix)$ext"
+                        suffix++
+                    }
+                    zos.putNextEntry(java.util.zip.ZipEntry(entryName))
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         input.copyTo(zos)
                     }

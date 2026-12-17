@@ -6,10 +6,10 @@
     <string name="nav_search">Search</string>
     <string name="nav_settings">Settings</string>
     <string name="notification_channel_name">New Media Alerts</string>
-    <string name="notification_title_single">New Photo Added</string>
-    <string name="notification_title_multi">New Photos Added</string>
-    <string name="notification_added_single">A new photo was added to your gallery.</string>
-    <string name="notification_added_multi">%1$d new photos were added to your gallery.</string>
+    <string name="notification_title_single">New Item Added</string>
+    <string name="notification_title_multi">New Items Added</string>
+    <string name="notification_added_single">A new item was added to your gallery.</string>
+    <string name="notification_added_multi">%1$d new items were added to your gallery.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Unlock Secure Folder</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Move 1 item to the Secure Folder? It will be hidden from the main timeline and albums.</string>
     <string name="dialog_secure_prompt_multi">Move %1$d items to the Secure Folder? They will be hidden from the main timeline and albums.</string>
     <string name="dialog_secure_confirm">Move</string>
+    <string name="dialog_unsecure_title">Move out of Secure Folder?</string>
+    <string name="dialog_unsecure_prompt_single">Move 1 item out of the Secure Folder? It will be visible in your main gallery and albums.</string>
+    <string name="dialog_unsecure_prompt_multi">Move %1$d items out of the Secure Folder? They will be visible in your main gallery and albums.</string>
     <string name="date_today">Today</string>
     <string name="date_yesterday">Yesterday</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Picture in Picture</string>
     <string name="action_set_wallpaper">Set Wallpaper</string>
     <string name="toast_moved_to_trash">Moved to Trash</string>
+    <string name="toast_moved_to_trash_single">1 item moved to Trash</string>
+    <string name="toast_moved_to_trash_multi">%1$d items moved to Trash</string>
     <string name="toast_deleted_permanently">Deleted permanently</string>
+    <string name="toast_deleted_permanently_single">1 item deleted permanently</string>
+    <string name="toast_deleted_permanently_multi">%1$d items deleted permanently</string>
     <string name="toast_copied_clipboard">Copied to clipboard</string>
     <string name="toast_copy_failed">Failed to copy</string>
     <string name="toast_wallpaper_opening">Opening Wallpaper picker...</string>
     <string name="toast_wallpaper_set_home">Wallpaper set on Home Screen</string>
     <string name="toast_wallpaper_failed">Failed to set wallpaper</string>
     <string name="toast_moved_to_secure">Moved to Secure Folder</string>
+    <string name="toast_moved_to_secure_single">1 item moved to Secure Folder</string>
+    <string name="toast_moved_to_secure_multi">%1$d items moved to Secure Folder</string>
     <string name="toast_restored_from_secure">Restored to gallery</string>
     <string name="toast_metadata_updated">Metadata updated</string>
     <string name="toast_metadata_failed">Failed to update metadata</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Overwrite</string>
     <string name="dialog_overwrite_title">Overwrite Original?</string>
     <string name="dialog_overwrite_message">This will permanently replace the original photo with your edited version.</string>
+    <string name="dialog_overwrite_video_message">This will permanently replace the original video with your edited version.</string>
     <string name="text_settings_title">Text Settings</string>
     <string name="font_style">Font Style</string>
     <string name="font_weight">Font Weight</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Accent Color</string>
     <string name="accent_adaptive">Adaptive</string>
+    <string name="accent_monochrome">Monochrome</string>
     <string name="accent_red">Red</string>
     <string name="accent_crimson">Crimson</string>
     <string name="accent_rose">Rose</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Unpin</string>
     <string name="toast_pin_limit">You can pin up to 4 albums</string>
     <string name="toast_added_to_favorites">Added to favorites</string>
+    <string name="toast_added_to_favorites_single">1 item added to favorites</string>
+    <string name="toast_added_to_favorites_multi">%1$d items added to favorites</string>
+    <string name="toast_removed_from_favorites_single">1 item removed from favorites</string>
+    <string name="toast_removed_from_favorites_multi">%1$d items removed from favorites</string>
     <string name="action_select_all">Select All</string>
     <string name="action_deselect_all">Deselect All</string>
     <string name="selection_count">%1$d Selected</string>

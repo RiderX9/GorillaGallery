@@ -201,7 +201,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 kotlinx.coroutines.delay(delayPaletteMs)
             }
             if (_focusedItem.value?.uri != item.uri) return@launch
-            val accent = settings.value.accent.resolve(isDark)
+            val accent = settings.value.accent.resolve(isDark, container.context)
             val bmp = loadBitmap(item.uri)
             if (_focusedItem.value?.uri != item.uri) return@launch
             _dynamicColors.value = paletteColorsFrom(bmp, accent)
@@ -211,7 +211,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     /** Reset to the default muted fallback (e.g. when leaving the viewer). */
     fun resetPalette() {
         if (settings.value.accent != com.gorilla.gallery.data.settings.AccentChoice.ADAPTIVE) return
-        val defaultDynamic = DynamicColors(accent = settings.value.accent.resolve(isDark))
+        val defaultDynamic = DynamicColors(accent = settings.value.accent.resolve(isDark, container.context))
         if (_dynamicColors.value != defaultDynamic) {
             _dynamicColors.value = defaultDynamic
         }
@@ -238,9 +238,23 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     fun favoriteSelection(items: List<MediaItem>) {
         if (items.isEmpty()) return
         viewModelScope.launch {
-            items.forEach { favoritesRepo.toggle(it) }
-            if (!settings.value.skipConfirmationsAndToasts) {
-                showSnackbar.tryEmit(container.context.getString(com.gorilla.gallery.R.string.toast_added_to_favorites))
+            val allFavorited = items.all { it.isFavorite }
+            var changedCount = 0
+            for (item in items) {
+                if (allFavorited || !item.isFavorite) {
+                    favoritesRepo.toggle(item)
+                    changedCount++
+                }
+            }
+            if (changedCount > 0 && !settings.value.skipConfirmationsAndToasts) {
+                val msg = if (allFavorited) {
+                    if (changedCount == 1) container.context.getString(R.string.toast_removed_from_favorites_single)
+                    else container.context.getString(R.string.toast_removed_from_favorites_multi, changedCount)
+                } else {
+                    if (changedCount == 1) container.context.getString(R.string.toast_added_to_favorites_single)
+                    else container.context.getString(R.string.toast_added_to_favorites_multi, changedCount)
+                }
+                showSnackbar.tryEmit(msg)
             }
         }
     }
@@ -263,7 +277,14 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 if (canDirect) {
                     onResult?.invoke(true)
                     trashRepo.directTrash(items)
-                    if (!skipToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_moved_to_trash))
+                    if (!skipToasts) {
+                        val msg = if (items.size == 1) {
+                            container.context.getString(R.string.toast_moved_to_trash_single)
+                        } else {
+                            container.context.getString(R.string.toast_moved_to_trash_multi, items.size)
+                        }
+                        showSnackbar.tryEmit(msg)
+                    }
                 } else {
                     try {
                         val prep = trashRepo.prepareTrash(items)
@@ -279,7 +300,14 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 if (canDirect) {
                     onResult?.invoke(true)
                     trashRepo.directDeleteForeverOriginals(items)
-                    if (!skipToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_deleted_permanently))
+                    if (!skipToasts) {
+                        val msg = if (items.size == 1) {
+                            container.context.getString(R.string.toast_deleted_permanently_single)
+                        } else {
+                            container.context.getString(R.string.toast_deleted_permanently_multi, items.size)
+                        }
+                        showSnackbar.tryEmit(msg)
+                    }
                 } else {
                     try {
                         val prep = trashRepo.prepareDeleteForeverOriginals(items)
@@ -326,7 +354,14 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             
             if (canDirect) {
                 secureRepo.directMoveIn(items)
-                if (!skipToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_moved_to_secure))
+                if (!skipToasts) {
+                    val msg = if (items.size == 1) {
+                        container.context.getString(R.string.toast_moved_to_secure_single)
+                    } else {
+                        container.context.getString(R.string.toast_moved_to_secure_multi, items.size)
+                    }
+                    showSnackbar.tryEmit(msg)
+                }
             } else {
                 try {
                     val prep = secureRepo.prepareMoveIn(items)
@@ -349,7 +384,6 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     fun restoreFromTrash(trashId: String) {
         viewModelScope.launch {
             trashRepo.restore(trashId)
-            showSnackbar.tryEmit(container.context.getString(R.string.action_restore))
         }
     }
 
@@ -364,7 +398,6 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         val id = item.secureId ?: return
         viewModelScope.launch {
             secureRepo.moveOut(id)
-            showSnackbar.tryEmit(container.context.getString(R.string.toast_restored_from_secure))
         }
     }
     
@@ -374,46 +407,45 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         if (uris.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
             val contentResolver = container.context.contentResolver
-            val picturesDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES)
-            val importDir = java.io.File(picturesDir, "GorillaGallery").apply { mkdirs() }
+            val importTempDir = java.io.File(container.context.cacheDir, "import_temp").apply { mkdirs() }
             
             var importedCount = 0
             for (uri in uris) {
+                var tempFile: java.io.File? = null
                 try {
-                    val cursor = contentResolver.query(uri, null, null, null, null)
                     var displayName = "imported_${System.currentTimeMillis()}.jpg"
                     var originalDateMs: Long? = null
                     
-                    if (cursor != null && cursor.moveToFirst()) {
-                        val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                        if (nameIndex != -1) {
-                            val name = cursor.getString(nameIndex)
-                            if (!name.isNullOrEmpty()) displayName = name
+                    contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (nameIndex != -1) {
+                                val name = cursor.getString(nameIndex)
+                                if (!name.isNullOrEmpty()) displayName = name
+                            }
+                            
+                            // Try to extract any date metadata the provider is willing to share
+                            val dateTakenIdx = cursor.getColumnIndex("datetaken")
+                            val dateModifiedIdx = cursor.getColumnIndex("date_modified")
+                            
+                            if (dateTakenIdx != -1 && !cursor.isNull(dateTakenIdx)) {
+                                val dt = cursor.getLong(dateTakenIdx)
+                                if (dt > 0) originalDateMs = dt
+                            }
+                            if (originalDateMs == null && dateModifiedIdx != -1 && !cursor.isNull(dateModifiedIdx)) {
+                                val dm = cursor.getLong(dateModifiedIdx)
+                                if (dm > 0) originalDateMs = dm * 1000L // date_modified is usually in seconds
+                            }
                         }
-                        
-                        // Try to extract any date metadata the provider is willing to share
-                        val dateTakenIdx = cursor.getColumnIndex("datetaken")
-                        val dateModifiedIdx = cursor.getColumnIndex("date_modified")
-                        
-                        if (dateTakenIdx != -1 && !cursor.isNull(dateTakenIdx)) {
-                            val dt = cursor.getLong(dateTakenIdx)
-                            if (dt > 0) originalDateMs = dt
-                        }
-                        if (originalDateMs == null && dateModifiedIdx != -1 && !cursor.isNull(dateModifiedIdx)) {
-                            val dm = cursor.getLong(dateModifiedIdx)
-                            if (dm > 0) originalDateMs = dm * 1000L // date_modified is usually in seconds
-                        }
-                        cursor.close()
                     }
-                    val importDirObj = java.io.File(importDir, ".temp")
-                    importDirObj.mkdirs()
-                    val tempFile = java.io.File(importDirObj, displayName)
+                    val safeTempName = "${System.nanoTime()}_${displayName.substringAfterLast('/')}"
+                    tempFile = java.io.File(importTempDir, safeTempName)
                     
                     contentResolver.openInputStream(uri)?.use { input ->
                         java.io.FileOutputStream(tempFile).use { output ->
                             input.copyTo(output)
                         }
-                    }
+                    } ?: continue
                     
                     // If we didn't get an original date from the cursor, try to extract it from the file itself
                     if (originalDateMs == null || originalDateMs == 0L) {
@@ -421,13 +453,16 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                             val lowerName = displayName.lowercase(java.util.Locale.US)
                             if (lowerName.endsWith(".mp4") || lowerName.endsWith(".mkv") || lowerName.endsWith(".webm") || lowerName.endsWith(".avi")) {
                                 val mmr = android.media.MediaMetadataRetriever()
-                                mmr.setDataSource(tempFile.absolutePath)
-                                val dateStr = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DATE)
-                                mmr.release()
-                                if (dateStr != null) {
-                                    val sdf = java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss.SSS'Z'", java.util.Locale.US)
-                                    sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
-                                    originalDateMs = sdf.parse(dateStr)?.time
+                                try {
+                                    mmr.setDataSource(tempFile.absolutePath)
+                                    val dateStr = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DATE)
+                                    if (dateStr != null) {
+                                        val sdf = java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss.SSS'Z'", java.util.Locale.US)
+                                        sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                                        originalDateMs = sdf.parse(dateStr)?.time
+                                    }
+                                } finally {
+                                    mmr.release()
                                 }
                             } else {
                                 val exif = androidx.exifinterface.media.ExifInterface(tempFile.absolutePath)
@@ -453,37 +488,51 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                         displayName = displayName,
                         mimeType = mimeType,
                         type = if (isVideo) com.gorilla.gallery.data.model.MediaType.VIDEO else com.gorilla.gallery.data.model.MediaType.IMAGE,
-                        relativePath = "Pictures/GorillaGallery/",
+                        relativePath = if (isVideo) "Movies/GorillaGallery/" else "Pictures/GorillaGallery/",
                         dateTakenMs = originalDateMs
                     )
-                    
-                    tempFile.delete()
                     
                     importedCount++
                 } catch (e: Exception) {
                     e.printStackTrace()
+                } finally {
+                    tempFile?.delete()
                 }
             }
             if (importedCount > 0) {
                 mediaRepo.refreshNow()
-                val msg = if (importedCount == 1) {
-                    container.context.getString(R.string.notification_added_single, 1)
-                } else {
-                    container.context.getString(R.string.notification_added_multi, importedCount)
-                }
-                showSnackbar.tryEmit(msg)
             }
         }
     }
 
     fun deleteInternalItem(item: MediaItem) {
+        deleteInternalItems(listOf(item))
+    }
+
+    fun deleteInternalItems(items: List<MediaItem>) {
+        if (items.isEmpty()) return
         viewModelScope.launch {
-            when {
-                item.trashId != null -> trashRepo.deleteForever(item.trashId)
-                item.secureId != null -> secureRepo.deleteForever(item.secureId)
-                else -> return@launch
+            var deletedCount = 0
+            for (item in items) {
+                when {
+                    item.trashId != null -> {
+                        trashRepo.deleteForever(item.trashId)
+                        deletedCount++
+                    }
+                    item.secureId != null -> {
+                        secureRepo.deleteForever(item.secureId)
+                        deletedCount++
+                    }
+                }
             }
-            if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_deleted_permanently))
+            if (deletedCount > 0 && !settings.value.skipConfirmationsAndToasts) {
+                val msg = if (deletedCount == 1) {
+                    container.context.getString(R.string.toast_deleted_permanently_single)
+                } else {
+                    container.context.getString(R.string.toast_deleted_permanently_multi, deletedCount)
+                }
+                showSnackbar.tryEmit(msg)
+            }
         }
     }
 
@@ -498,7 +547,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             val newName = mediaRepo.renamedDisplayName(item, newBaseName)
             performWrite(
-                okMsg = container.context.getString(R.string.toast_album_renamed),
+                okMsg = container.context.getString(R.string.toast_album_renamed, newName),
                 failMsg = container.context.getString(R.string.toast_rename_unsupported),
                 op = { mediaRepo.tryRename(item.uri, newName) },
                 onSuccess = { mediaRepo.updateCachedItemMetadata(item.id, newName, null) },
@@ -516,7 +565,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             
             performWrite(
                 okMsg = container.context.getString(R.string.toast_metadata_updated),
-                failMsg = container.context.getString(R.string.toast_rename_unsupported),
+                failMsg = container.context.getString(R.string.toast_metadata_failed),
                 op = { 
                     // rename if needed
                     var result: com.gorilla.gallery.data.repo.WriteResult = com.gorilla.gallery.data.repo.WriteResult.Ok
@@ -552,7 +601,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                     1,
                     targetRelativePath.trimEnd('/').substringAfterLast('/'),
                 ),
-                failMsg = container.context.getString(R.string.toast_rename_unsupported), 
+                failMsg = container.context.getString(R.string.toast_move_failed), 
                 op = { mediaRepo.tryMove(item.uri, targetRelativePath) },
                 onSuccess = { mediaRepo.refreshItem(item.id) }
             )
@@ -661,7 +710,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                     clipboard?.setPrimaryClip(clip)
                     showSnackbar.tryEmit(context.getString(R.string.toast_copied_clipboard))
                 } else {
-                    showSnackbar.tryEmit("Failed to copy")
+                    showSnackbar.tryEmit(context.getString(R.string.toast_copy_failed))
                 }
             }
         }
@@ -737,7 +786,17 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                     pendingTrashCallback = null
                     if (approved) {
                         trashRepo.onTrashConfirmed(request.mediaIds)
-                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(if (request.trashIds.isEmpty()) container.context.getString(R.string.toast_deleted_permanently) else container.context.getString(R.string.toast_moved_to_trash))
+                        if (!settings.value.skipConfirmationsAndToasts) {
+                            val count = request.mediaIds.size
+                            val msg = if (request.trashIds.isEmpty()) {
+                                if (count == 1) container.context.getString(R.string.toast_deleted_permanently_single)
+                                else container.context.getString(R.string.toast_deleted_permanently_multi, count)
+                            } else {
+                                if (count == 1) container.context.getString(R.string.toast_moved_to_trash_single)
+                                else container.context.getString(R.string.toast_moved_to_trash_multi, count)
+                            }
+                            showSnackbar.tryEmit(msg)
+                        }
                     } else trashRepo.rollback(request.trashIds)
                     cb?.invoke(approved)
                 }
@@ -745,13 +804,23 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 is ConsentRequest.Delete ->
                     if (approved) {
                         mediaRepo.dropCached(request.mediaIds)
-                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_deleted_permanently))
+                        if (!settings.value.skipConfirmationsAndToasts) {
+                            val count = request.mediaIds.size
+                            val msg = if (count == 1) container.context.getString(R.string.toast_deleted_permanently_single)
+                            else container.context.getString(R.string.toast_deleted_permanently_multi, count)
+                            showSnackbar.tryEmit(msg)
+                        }
                     }
 
                 is ConsentRequest.SecureIn ->
                     if (approved) {
                         secureRepo.onMoveInConfirmed(request.mediaIds, request.originalUris)
-                        if (!settings.value.skipConfirmationsAndToasts) showSnackbar.tryEmit(container.context.getString(R.string.toast_moved_to_secure))
+                        if (!settings.value.skipConfirmationsAndToasts) {
+                            val count = request.mediaIds.size
+                            val msg = if (count == 1) container.context.getString(R.string.toast_moved_to_secure_single)
+                            else container.context.getString(R.string.toast_moved_to_secure_multi, count)
+                            showSnackbar.tryEmit(msg)
+                        }
                     } else secureRepo.rollback(request.secureIds)
 
                 is ConsentRequest.Overwrite -> {

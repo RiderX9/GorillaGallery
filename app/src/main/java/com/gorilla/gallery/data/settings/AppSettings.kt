@@ -34,6 +34,7 @@ enum class BottomBarStyle(val label: String, @StringRes val labelRes: Int) {
  */
 enum class AccentChoice(val color: Color, @StringRes val labelRes: Int) {
     ADAPTIVE(Color.White, R.string.accent_adaptive),
+    MONOCHROME(Color.White, R.string.accent_monochrome),
     RED(Color(0xFFC62828), R.string.accent_red),
     CRIMSON(Color(0xFFEC5464), R.string.accent_crimson),
     ROSE(Color(0xFFD81B60), R.string.accent_rose),
@@ -41,7 +42,6 @@ enum class AccentChoice(val color: Color, @StringRes val labelRes: Int) {
     DEEP_PURPLE(Color(0xFF5E35B1), R.string.accent_deep_purple),
     INDIGO(Color(0xFF3949AB), R.string.accent_indigo),
     BLUE(Color(0xFF1E88E5), R.string.accent_blue),
-    SKY_BLUE(Color(0xFF039BE5), R.string.accent_sky_blue),
     CYAN(Color(0xFF00ACC1), R.string.accent_cyan),
     ELECTRIC_CYAN(Color(0xFF00E5FF), R.string.accent_electric_cyan),
     TEAL(Color(0xFF00897B), R.string.accent_teal),
@@ -57,8 +57,19 @@ enum class AccentChoice(val color: Color, @StringRes val labelRes: Int) {
     @StringRes
     fun labelRes(): Int = labelRes
 
-    fun resolve(isDark: Boolean): Color = when (this) {
-        ADAPTIVE -> if (isDark) Color.White else Color.Black
+    fun resolve(isDark: Boolean, context: android.content.Context? = null): Color = when (this) {
+        ADAPTIVE -> {
+            if (context != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                if (isDark) {
+                    androidx.compose.material3.dynamicDarkColorScheme(context).primary
+                } else {
+                    androidx.compose.material3.dynamicLightColorScheme(context).primary
+                }
+            } else {
+                if (isDark) Color.White else Color.Black
+            }
+        }
+        MONOCHROME -> if (isDark) Color.White else Color.Black
         else -> color
     }
 }

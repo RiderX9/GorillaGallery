@@ -110,7 +110,15 @@ fun AlbumDetailScreen(
     var showSecureConfirm by remember { mutableStateOf<List<com.gorilla.gallery.data.model.MediaItem>?>(null) }
     val selectionMode = isSelecting || selected.isNotEmpty()
     fun clear() { selected = emptySet(); isSelecting = false }
-    val selectedItems = remember(selected, items) { items.filter { it.id in selected } }
+    val selectedItems = remember(selected, filteredItems) { filteredItems.filter { it.id in selected } }
+    androidx.compose.runtime.LaunchedEffect(filteredItems) {
+        if (selected.isNotEmpty()) {
+            val visibleIds = filteredItems.mapTo(HashSet()) { it.id }
+            if (selected.any { it !in visibleIds }) {
+                selected = selected.filterTo(LinkedHashSet()) { it in visibleIds }
+            }
+        }
+    }
     BackHandler(enabled = selectionMode) { clear() }
     
     var headerHeightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -166,7 +174,7 @@ fun AlbumDetailScreen(
                 onColumnsChange = { app.setGridColumns(it) },
                 onClick = { item, bounds ->
                     if (selectionMode) selected = if (item.id in selected) selected - item.id else selected + item.id
-                    else onOpenViewer(items, item.uri, bounds)
+                    else onOpenViewer(currentItems, item.uri, bounds)
                 },
                 onLongClick = { item -> selected = selected + item.id },
                 dragSelectionEnabled = true,
@@ -195,10 +203,13 @@ fun AlbumDetailScreen(
             onFilterSelected = { selectedFilter = it },
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
-            onSelectAll = { selected = filteredItems.map { it.id }.toSet(); isSelecting = true },
-            onRenameAlbum = { app.container.albumRepository.renameAlbum(bucketId, it) },
-            onShareAlbum = { com.gorilla.gallery.ui.components.shareItems(context, filteredItems) },
-            onExportAlbum = { com.gorilla.gallery.ui.components.exportAsZip(context, filteredItems, name) },
+            onSelectAll = if (filteredItems.isEmpty()) null else { { selected = filteredItems.map { it.id }.toSet(); isSelecting = true } },
+            onRenameAlbum = { newName ->
+                app.container.albumRepository.renameAlbum(bucketId, newName)
+                app.showSnackbar.tryEmit(context.getString(R.string.toast_album_renamed, newName))
+            },
+            onShareAlbum = if (filteredItems.isEmpty()) null else { { com.gorilla.gallery.ui.components.shareItems(context, filteredItems) } },
+            onExportAlbum = if (filteredItems.isEmpty()) null else { { com.gorilla.gallery.ui.components.exportAsZip(context, filteredItems, name) } },
             sortMode = sortMode,
             onSortModeChange = { sortMode = it },
             sortAscending = sortAscending,
@@ -209,8 +220,32 @@ fun AlbumDetailScreen(
                 .onSizeChanged { headerHeightPx = it.height }
         )
 
+        val hasSelectionDock = com.gorilla.gallery.ui.components.BindSelectionDockEffect(
+            selectionMode = selectionMode,
+            selected,
+            filteredItems.size,
+        ) {
+            com.gorilla.gallery.ui.components.SelectionDockData(
+                count = selected.size,
+                allSelected = filteredItems.isNotEmpty() && selected.size == filteredItems.size,
+                allFavorited = selectedItems.isNotEmpty() && selectedItems.all { it.isFavorite },
+                onCancel = { clear() },
+                onSelectAll = {
+                    if (selected.size == filteredItems.size) {
+                        clear()
+                    } else {
+                        selected = filteredItems.map { it.id }.toSet()
+                    }
+                },
+                onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
+            )
+        }
+
         AnimatedVisibility(
-            visible = selectionMode,
+            visible = selectionMode && !hasSelectionDock,
             enter = slideInVertically(SpringSpecs.OffsetSpring) { it } + fadeIn(SpringSpecs.Standard),
             exit = slideOutVertically(SpringSpecs.OffsetSpring) { it } + fadeOut(SpringSpecs.Standard),
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 82.dp),
@@ -225,10 +260,10 @@ fun AlbumDetailScreen(
                         selected = filteredItems.map { it.id }.toSet()
                     }
                 },
-                onFavorite = { app.favoriteSelection(selectedItems); clear() },
-                onShare = { shareItems(context, selectedItems) },
-                onSecure = { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } },
-                onDelete = { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } },
+                onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
                 backdrop = gridBackdrop,
             )
         }

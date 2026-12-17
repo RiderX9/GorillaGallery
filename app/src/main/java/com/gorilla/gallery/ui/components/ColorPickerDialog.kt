@@ -47,10 +47,19 @@ fun ColorPickerDialog(
         currentColor = Color(android.graphics.Color.HSVToColor(hsv))
     }
 
+    var pendingColor by remember { mutableStateOf<Color?>(null) }
+
     GlassCustomDialog(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = {
+            val picked = pendingColor
+            pendingColor = null
+            if (picked != null) onColorSelected(picked)
+            onDismissRequest()
+        },
         modifier = Modifier.wrapContentSize()
     ) {
+        val dismissDialog = LocalAnimatedDialogDismiss.current
+        val textPrimary = com.gorilla.gallery.ui.theme.LocalAppColors.current.textPrimary
         val configuration = LocalConfiguration.current
             val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             
@@ -116,7 +125,7 @@ fun ColorPickerDialog(
                             Text(
                                 text = stringResource(R.string.color_picker_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
+                                color = textPrimary,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
@@ -213,17 +222,20 @@ fun ColorPickerDialog(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DialogPillButton(
                                     text = stringResource(R.string.dialog_cancel),
-                                    onClick = onDismissRequest,
-                                    textColor = Color.White,
+                                    onClick = { dismissDialog?.invoke() ?: onDismissRequest() },
+                                    textColor = textPrimary,
                                     modifier = Modifier.height(32.dp),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
                                 )
                                 DialogPillButton(
                                     text = stringResource(R.string.action_ok),
                                     isPrimary = true,
-                                    onClick = { 
-                                        onColorSelected(currentColor)
-                                        onDismissRequest()
+                                    onClick = {
+                                        pendingColor = currentColor
+                                        dismissDialog?.invoke() ?: run {
+                                            onColorSelected(currentColor)
+                                            onDismissRequest()
+                                        }
                                     },
                                     modifier = Modifier.height(32.dp),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
@@ -246,7 +258,7 @@ fun ColorPickerDialog(
                     Text(
                         text = stringResource(R.string.color_picker_title),
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = textPrimary,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
@@ -384,17 +396,20 @@ fun ColorPickerDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DialogPillButton(
                             text = stringResource(R.string.dialog_cancel),
-                            onClick = onDismissRequest,
-                            textColor = Color.White,
+                            onClick = { dismissDialog?.invoke() ?: onDismissRequest() },
+                            textColor = textPrimary,
                             modifier = Modifier.height(32.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
                         )
                         DialogPillButton(
                             text = stringResource(R.string.action_ok),
                             isPrimary = true,
-                            onClick = { 
-                                onColorSelected(currentColor)
-                                onDismissRequest()
+                            onClick = {
+                                pendingColor = currentColor
+                                dismissDialog?.invoke() ?: run {
+                                    onColorSelected(currentColor)
+                                    onDismissRequest()
+                                }
                             },
                             modifier = Modifier.height(32.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)

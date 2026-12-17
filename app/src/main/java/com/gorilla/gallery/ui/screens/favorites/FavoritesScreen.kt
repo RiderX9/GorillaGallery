@@ -88,6 +88,9 @@ fun FavoritesScreen(
     val selectionMode = isSelecting || selected.isNotEmpty()
     fun clear() { selected = emptySet(); isSelecting = false }
     val selectedItems = remember(selected, favorites) { favorites.filter { it.id in selected } }
+    val skipConfirm = com.gorilla.gallery.ui.theme.LocalAppSettings.current.skipConfirmationsAndToasts
+    var showDeleteConfirm by remember { mutableStateOf<List<MediaItem>?>(null) }
+    var showSecureConfirm by remember { mutableStateOf<List<MediaItem>?>(null) }
     BackHandler(enabled = selectionMode) { clear() }
     
     var headerHeightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -187,16 +190,40 @@ fun FavoritesScreen(
             onSortModeChange = { sortMode = it },
             sortAscending = sortAscending,
             onSortAscendingChange = { sortAscending = it },
-            onSelectAll = if (allFavorites.isEmpty()) null else { { selected = favorites.map { it.id }.toSet(); isSelecting = true } },
-            onRenameAlbum = { android.widget.Toast.makeText(context, context.getString(R.string.toast_rename_unsupported), android.widget.Toast.LENGTH_SHORT).show() },
-            onShareAlbum = { com.gorilla.gallery.ui.components.shareItems(context, favorites) },
-            onExportAlbum = { com.gorilla.gallery.ui.components.exportAsZip(context, favorites, favoritesTitle) },
+            onSelectAll = if (favorites.isEmpty()) null else { { selected = favorites.map { it.id }.toSet(); isSelecting = true } },
+            onRenameAlbum = null,
+            onShareAlbum = if (favorites.isEmpty()) null else { { com.gorilla.gallery.ui.components.shareItems(context, favorites) } },
+            onExportAlbum = if (favorites.isEmpty()) null else { { com.gorilla.gallery.ui.components.exportAsZip(context, favorites, favoritesTitle) } },
             backdrop = gridBackdrop,
             modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height }
         )
         
+        val hasSelectionDock = com.gorilla.gallery.ui.components.BindSelectionDockEffect(
+            selectionMode = selectionMode,
+            selected,
+            favorites.size,
+        ) {
+            com.gorilla.gallery.ui.components.SelectionDockData(
+                count = selected.size,
+                allSelected = favorites.isNotEmpty() && selected.size == favorites.size,
+                allFavorited = true,
+                onCancel = { clear() },
+                onSelectAll = {
+                    if (selected.size == favorites.size) {
+                        clear()
+                    } else {
+                        selected = favorites.map { it.id }.toSet()
+                    }
+                },
+                onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
+            )
+        }
+
         AnimatedVisibility(
-            visible = selectionMode,
+            visible = selectionMode && !hasSelectionDock,
             enter = slideInVertically(SpringSpecs.OffsetSpring) { it } + fadeIn(SpringSpecs.Standard),
             exit = slideOutVertically(SpringSpecs.OffsetSpring) { it } + fadeOut(SpringSpecs.Standard),
             modifier = Modifier
@@ -214,11 +241,44 @@ fun FavoritesScreen(
                         selected = favorites.map { it.id }.toSet()
                     }
                 },
-                onFavorite = { selectedItems.forEach { app.toggleFavorite(it) }; clear() },
-                onShare = { shareItems(context, selectedItems) },
-                onSecure = { app.moveToSecure(selectedItems); clear() },
-                onDelete = { app.moveToTrash(selectedItems); clear() },
+                onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
+                onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
+                onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
                 backdrop = gridBackdrop,
+            )
+        }
+
+        showDeleteConfirm?.let { itemsToDelete ->
+            val moveToTrash = com.gorilla.gallery.ui.theme.LocalAppSettings.current.moveToTrashByDefaultForDelete
+            com.gorilla.gallery.ui.components.GlassAlertDialog(
+                onDismissRequest = { showDeleteConfirm = null },
+                title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
+                text = if (moveToTrash) stringResource(R.string.dialog_delete_trash_prompt) else stringResource(R.string.dialog_delete_permanent_prompt),
+                confirmLabel = stringResource(R.string.dialog_delete_confirm),
+                onConfirm = {
+                    showDeleteConfirm = null
+                    app.moveToTrash(itemsToDelete)
+                    clear()
+                },
+                dismissLabel = stringResource(R.string.dialog_cancel),
+                onDismiss = { showDeleteConfirm = null }
+            )
+        }
+
+        showSecureConfirm?.let { itemsToSecure ->
+            com.gorilla.gallery.ui.components.GlassAlertDialog(
+                onDismissRequest = { showSecureConfirm = null },
+                title = stringResource(R.string.dialog_secure_title),
+                text = if (itemsToSecure.size == 1) stringResource(R.string.dialog_secure_prompt_single) else stringResource(R.string.dialog_secure_prompt_multi, itemsToSecure.size),
+                confirmLabel = stringResource(R.string.dialog_secure_confirm),
+                onConfirm = {
+                    showSecureConfirm = null
+                    app.moveToSecure(itemsToSecure)
+                    clear()
+                },
+                dismissLabel = stringResource(R.string.dialog_cancel),
+                onDismiss = { showSecureConfirm = null }
             )
         }
     }

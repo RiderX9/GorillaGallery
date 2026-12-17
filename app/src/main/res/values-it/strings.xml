@@ -6,10 +6,10 @@
     <string name="nav_search">Cerca</string>
     <string name="nav_settings">Impostazioni</string>
     <string name="notification_channel_name">Avvisi nuovi file multimediali</string>
-    <string name="notification_title_single">Nuova foto aggiunta</string>
-    <string name="notification_title_multi">Nuove foto aggiunte</string>
-    <string name="notification_added_single">Una nuova foto è stata aggiunta alla tua galleria.</string>
-    <string name="notification_added_multi">%1$d nuove foto sono state aggiunte alla tua galleria.</string>
+    <string name="notification_title_single">Nuovo elemento aggiunto</string>
+    <string name="notification_title_multi">Nuovi elementi aggiunti</string>
+    <string name="notification_added_single">Un nuovo elemento è stato aggiunto alla tua galleria.</string>
+    <string name="notification_added_multi">%1$d nuovi elementi sono stati aggiunti alla tua galleria.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Sblocca Cartella Sicura</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Spostare 1 elemento nella Cartella Sicura? Verrà nascosto dalla cronologia principale e dagli album.</string>
     <string name="dialog_secure_prompt_multi">Spostare %1$d elementi nella Cartella Sicura? Verranno nascosti dalla cronologia principale e dagli album.</string>
     <string name="dialog_secure_confirm">Sposta</string>
+    <string name="dialog_unsecure_title">Spostare fuori dalla Cartella sicura?</string>
+    <string name="dialog_unsecure_prompt_single">Spostare 1 elemento fuori dalla Cartella sicura? Sarà visibile nella galleria principale e negli album.</string>
+    <string name="dialog_unsecure_prompt_multi">Spostare %1$d elementi fuori dalla Cartella sicura? Saranno visibili nella galleria principale e negli album.</string>
     <string name="date_today">Oggi</string>
     <string name="date_yesterday">Ieri</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Picture in Picture</string>
     <string name="action_set_wallpaper">Imposta sfondo</string>
     <string name="toast_moved_to_trash">Spostato nel Cestino</string>
+    <string name="toast_moved_to_trash_single">1 elemento spostato nel Cestino</string>
+    <string name="toast_moved_to_trash_multi">%1$d elementi spostati nel Cestino</string>
     <string name="toast_deleted_permanently">Eliminato definitivamente</string>
+    <string name="toast_deleted_permanently_single">1 elemento eliminato definitivamente</string>
+    <string name="toast_deleted_permanently_multi">%1$d elementi eliminati definitivamente</string>
     <string name="toast_copied_clipboard">Copiato negli appunti</string>
     <string name="toast_copy_failed">Copia non riuscita</string>
     <string name="toast_wallpaper_opening">Apertura selettore sfondo…</string>
     <string name="toast_wallpaper_set_home">Sfondo impostato sulla schermata Home</string>
     <string name="toast_wallpaper_failed">Impossibile impostare lo sfondo</string>
     <string name="toast_moved_to_secure">Spostato nella Cartella Sicura</string>
+    <string name="toast_moved_to_secure_single">1 elemento spostato nella Cartella sicura</string>
+    <string name="toast_moved_to_secure_multi">%1$d elementi spostati nella Cartella sicura</string>
     <string name="toast_restored_from_secure">Ripristinato nella galleria</string>
     <string name="toast_metadata_updated">Metadati aggiornati</string>
     <string name="toast_metadata_failed">Impossibile aggiornare i metadati</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Sovrascrivi</string>
     <string name="dialog_overwrite_title">Sovrascrivere l\'originale?</string>
     <string name="dialog_overwrite_message">Questo sostituirà definitivamente la foto originale con la versione modificata.</string>
+    <string name="dialog_overwrite_video_message">Questo sostituirà definitivamente il video originale con la tua versione modificata.</string>
     <string name="text_settings_title">Impostazioni testo</string>
     <string name="font_style">Stile carattere</string>
     <string name="font_weight">Spessore carattere</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Colore di accento</string>
     <string name="accent_adaptive">Adattivo</string>
+    <string name="accent_monochrome">Monocromatico</string>
     <string name="accent_red">Rosso</string>
     <string name="accent_crimson">Cremisi</string>
     <string name="accent_rose">Rosa</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Rimuovi</string>
     <string name="toast_pin_limit">Puoi fissare fino a 4 album</string>
     <string name="toast_added_to_favorites">Aggiunto ai preferiti</string>
+    <string name="toast_added_to_favorites_single">1 elemento aggiunto ai preferiti</string>
+    <string name="toast_added_to_favorites_multi">%1$d elementi aggiunti ai preferiti</string>
+    <string name="toast_removed_from_favorites_single">1 elemento rimosso dai preferiti</string>
+    <string name="toast_removed_from_favorites_multi">%1$d elementi rimossi dai preferiti</string>
     <string name="action_select_all">Seleziona tutto</string>
     <string name="action_deselect_all">Deseleziona tutto</string>
     <string name="selection_count">%1$d selezionati</string>

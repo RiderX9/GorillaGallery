@@ -6,10 +6,10 @@
     <string name="nav_search">بحث</string>
     <string name="nav_settings">الإعدادات</string>
     <string name="notification_channel_name">تنبيهات الوسائط الجديدة</string>
-    <string name="notification_title_single">تمت إضافة صورة جديدة</string>
-    <string name="notification_title_multi">تمت إضافة صور جديدة</string>
-    <string name="notification_added_single">تمت إضافة صورة جديدة إلى معرضك.</string>
-    <string name="notification_added_multi">تمت إضافة %1$d صور جديدة إلى معرضك.</string>
+    <string name="notification_title_single">تمت إضافة عنصر جديد</string>
+    <string name="notification_title_multi">تمت إضافة عناصر جديدة</string>
+    <string name="notification_added_single">تمت إضافة عنصر جديد إلى معرضك.</string>
+    <string name="notification_added_multi">تمت إضافة %1$d عناصر جديدة إلى معرضك.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">فتح المجلد الآمن</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">نقل عنصر واحد إلى المجلد الآمن؟ سيتم إخفاؤه من الجدول الزمني الرئيسي والألبومات.</string>
     <string name="dialog_secure_prompt_multi">نقل %1$d عناصر إلى المجلد الآمن؟ سيتم إخفاؤها من الجدول الزمني الرئيسي والألبومات.</string>
     <string name="dialog_secure_confirm">نقل</string>
+    <string name="dialog_unsecure_title">نقل خارج المجلد الآمن؟</string>
+    <string name="dialog_unsecure_prompt_single">هل تريد نقل عنصر واحد خارج المجلد الآمن؟ سيصبح مرئيًا في المعرض الرئيسي والألبومات.</string>
+    <string name="dialog_unsecure_prompt_multi">هل تريد نقل %1$d عناصر خارج المجلد الآمن؟ ستصبح مرئية في المعرض الرئيسي والألبومات.</string>
     <string name="date_today">اليوم</string>
     <string name="date_yesterday">أمس</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">صورة داخل صورة</string>
     <string name="action_set_wallpaper">تعيين كخلفية</string>
     <string name="toast_moved_to_trash">تم النقل إلى سلة المحذوفات</string>
+    <string name="toast_moved_to_trash_single">تم نقل عنصر واحد إلى سلة المهملات</string>
+    <string name="toast_moved_to_trash_multi">تم نقل %1$d عناصر إلى سلة المهملات</string>
     <string name="toast_deleted_permanently">تم الحذف نهائيًا</string>
+    <string name="toast_deleted_permanently_single">تم حذف عنصر واحد نهائيًا</string>
+    <string name="toast_deleted_permanently_multi">تم حذف %1$d عناصر نهائيًا</string>
     <string name="toast_copied_clipboard">تم النسخ إلى الحافظة</string>
     <string name="toast_copy_failed">فشل النسخ</string>
     <string name="toast_wallpaper_opening">جارٍ فتح محدد الخلفية…</string>
     <string name="toast_wallpaper_set_home">تم تعيين الخلفية على الشاشة الرئيسية</string>
     <string name="toast_wallpaper_failed">فشل تعيين الخلفية</string>
     <string name="toast_moved_to_secure">تم النقل إلى المجلد الآمن</string>
+    <string name="toast_moved_to_secure_single">تم نقل عنصر واحد إلى المجلد الآمن</string>
+    <string name="toast_moved_to_secure_multi">تم نقل %1$d عناصر إلى المجلد الآمن</string>
     <string name="toast_restored_from_secure">تمت الاستعادة إلى المعرض</string>
     <string name="toast_metadata_updated">تم تحديث البيانات الوصفية</string>
     <string name="toast_metadata_failed">فشل تحديث البيانات الوصفية</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">الكتابة فوق الأصل</string>
     <string name="dialog_overwrite_title">الكتابة فوق الصورة الأصلية؟</string>
     <string name="dialog_overwrite_message">سيؤدي هذا إلى استبدال الصورة الأصلية نهائيًا بالنسخة المعدّلة.</string>
+    <string name="dialog_overwrite_video_message">سيؤدي هذا إلى استبدال الفيديو الأصلي نهائيًا بنسختك المعدلة.</string>
     <string name="text_settings_title">إعدادات النص</string>
     <string name="font_style">نمط الخط</string>
     <string name="font_weight">سُمك الخط</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">لون التمييز</string>
     <string name="accent_adaptive">تكيفي</string>
+    <string name="accent_monochrome">أحادي اللون</string>
     <string name="accent_red">أحمر</string>
     <string name="accent_crimson">قرمزي</string>
     <string name="accent_rose">وردي</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">إلغاء التثبيت</string>
     <string name="toast_pin_limit">يمكنك تثبيت ما يصل إلى 4 ألبومات</string>
     <string name="toast_added_to_favorites">تمت الإضافة إلى المفضلة</string>
+    <string name="toast_added_to_favorites_single">تمت إضافة عنصر واحد إلى المفضلة</string>
+    <string name="toast_added_to_favorites_multi">تمت إضافة %1$d عناصر إلى المفضلة</string>
+    <string name="toast_removed_from_favorites_single">تمت إزالة عنصر واحد من المفضلة</string>
+    <string name="toast_removed_from_favorites_multi">تمت إزالة %1$d عناصر من المفضلة</string>
     <string name="action_select_all">تحديد الكل</string>
     <string name="action_deselect_all">إلغاء تحديد الكل</string>
     <string name="selection_count">تم تحديد %1$d</string>

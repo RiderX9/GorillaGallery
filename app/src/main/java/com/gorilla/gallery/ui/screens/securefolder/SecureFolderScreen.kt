@@ -73,6 +73,13 @@ fun SecureFolderScreen(
     fun clearSelection() { selected = emptySet(); isSelecting = false }
     val selectedItems = remember(selected, items) { items.filter { it.id in selected } }
     var showDeleteConfirm by remember { mutableStateOf<List<MediaItem>?>(null) }
+    var showMoveOutConfirm by remember { mutableStateOf<List<MediaItem>?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(unlocked) {
+        if (!unlocked) {
+            clearSelection()
+        }
+    }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(unlocked, context) {
@@ -111,6 +118,14 @@ fun SecureFolderScreen(
             SortMode.FILE_SIZE -> searched.sortedBy { it.sizeBytes }
         }
         if (sortAscending) sorted else sorted.reversed()
+    }
+    androidx.compose.runtime.LaunchedEffect(filteredItems) {
+        if (selected.isNotEmpty()) {
+            val visibleIds = filteredItems.mapTo(HashSet()) { it.id }
+            if (selected.any { it !in visibleIds }) {
+                selected = selected.filterTo(LinkedHashSet()) { it in visibleIds }
+            }
+        }
     }
 
     androidx.activity.compose.BackHandler(enabled = !viewerOpen, onBack = onClose)
@@ -207,8 +222,52 @@ fun SecureFolderScreen(
                 
                 BackHeader(onClose, count = filteredItems.size, onLock = { app.lockSecure() }, sortMode = sortMode, onSortModeChange = { sortMode = it }, sortAscending = sortAscending, onSortAscendingChange = { sortAscending = it }, selectedFilter = selectedFilter, onFilterSelected = { selectedFilter = it }, searchQuery = searchQuery, onSearchQueryChange = { searchQuery = it }, backdrop = gridBackdrop, modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height })
                 
+                val moveOutLabel = stringResource(R.string.action_move_out)
+                val hasSelectionDock = com.gorilla.gallery.ui.components.BindSelectionDockEffect(
+                    selectionMode = selectionMode,
+                    selected,
+                    filteredItems.size,
+                ) {
+                    com.gorilla.gallery.ui.components.SelectionDockData(
+                        count = selected.size,
+                        allSelected = filteredItems.isNotEmpty() && selected.size == filteredItems.size,
+                        onCancel = { clearSelection() },
+                        onSelectAll = {
+                            if (selected.size == filteredItems.size) {
+                                clearSelection()
+                            } else {
+                                selected = filteredItems.map { it.id }.toSet()
+                            }
+                        },
+                        onShare = {
+                            if (selectedItems.isNotEmpty()) com.gorilla.gallery.ui.components.shareItems(context, selectedItems)
+                        },
+                        onRestore = {
+                            if (selectedItems.isNotEmpty()) {
+                                if (settings.skipConfirmationsAndToasts) {
+                                    selectedItems.forEach { app.moveOutOfSecure(it) }
+                                    clearSelection()
+                                } else {
+                                    showMoveOutConfirm = selectedItems
+                                }
+                            }
+                        },
+                        restoreLabel = moveOutLabel,
+                        onDelete = {
+                            if (selectedItems.isNotEmpty()) {
+                                if (settings.skipConfirmationsAndToasts) {
+                                    app.deleteInternalItems(selectedItems)
+                                    clearSelection()
+                                } else {
+                                    showDeleteConfirm = selectedItems
+                                }
+                            }
+                        },
+                    )
+                }
+
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = selectionMode,
+                    visible = selectionMode && !hasSelectionDock,
                     enter = androidx.compose.animation.slideInVertically(com.gorilla.gallery.ui.theme.SpringSpecs.OffsetSpring) { it } + androidx.compose.animation.fadeIn(com.gorilla.gallery.ui.theme.SpringSpecs.Standard),
                     exit = androidx.compose.animation.slideOutVertically(com.gorilla.gallery.ui.theme.SpringSpecs.OffsetSpring) { it } + androidx.compose.animation.fadeOut(com.gorilla.gallery.ui.theme.SpringSpecs.Standard),
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 82.dp),
@@ -224,19 +283,27 @@ fun SecureFolderScreen(
                             }
                         },
                         onShare = {
-                            com.gorilla.gallery.ui.components.shareItems(context, selectedItems)
+                            if (selectedItems.isNotEmpty()) com.gorilla.gallery.ui.components.shareItems(context, selectedItems)
                         },
                         onRestore = {
-                            selectedItems.forEach { app.moveOutOfSecure(it) }
-                            clearSelection()
+                            if (selectedItems.isNotEmpty()) {
+                                if (settings.skipConfirmationsAndToasts) {
+                                    selectedItems.forEach { app.moveOutOfSecure(it) }
+                                    clearSelection()
+                                } else {
+                                    showMoveOutConfirm = selectedItems
+                                }
+                            }
                         },
                         restoreLabel = stringResource(R.string.action_move_out),
                         onDelete = {
-                            if (settings.skipConfirmationsAndToasts) {
-                                selectedItems.forEach { app.deleteInternalItem(it) }
-                                clearSelection()
-                            } else {
-                                showDeleteConfirm = selectedItems
+                            if (selectedItems.isNotEmpty()) {
+                                if (settings.skipConfirmationsAndToasts) {
+                                    app.deleteInternalItems(selectedItems)
+                                    clearSelection()
+                                } else {
+                                    showDeleteConfirm = selectedItems
+                                }
                             }
                         },
                         backdrop = gridBackdrop,
@@ -252,15 +319,31 @@ fun SecureFolderScreen(
         com.gorilla.gallery.ui.components.GlassAlertDialog(
             onDismissRequest = { showDeleteConfirm = null },
             title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
-            text = stringResource(R.string.dialog_secure_delete_title),
+            text = if (itemsToDelete.size == 1) stringResource(R.string.dialog_secure_delete_single) else stringResource(R.string.dialog_secure_delete_multi, itemsToDelete.size),
             confirmLabel = stringResource(R.string.dialog_delete_confirm),
             onConfirm = {
                 showDeleteConfirm = null
-                itemsToDelete.forEach { app.deleteInternalItem(it) }
+                app.deleteInternalItems(itemsToDelete)
                 clearSelection()
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
             onDismiss = { showDeleteConfirm = null }
+        )
+    }
+
+    showMoveOutConfirm?.let { itemsToMoveOut ->
+        com.gorilla.gallery.ui.components.GlassAlertDialog(
+            onDismissRequest = { showMoveOutConfirm = null },
+            title = stringResource(R.string.dialog_unsecure_title),
+            text = if (itemsToMoveOut.size == 1) stringResource(R.string.dialog_unsecure_prompt_single) else stringResource(R.string.dialog_unsecure_prompt_multi, itemsToMoveOut.size),
+            confirmLabel = stringResource(R.string.action_move_out),
+            onConfirm = {
+                showMoveOutConfirm = null
+                itemsToMoveOut.forEach { app.moveOutOfSecure(it) }
+                clearSelection()
+            },
+            dismissLabel = stringResource(R.string.dialog_cancel),
+            onDismiss = { showMoveOutConfirm = null }
         )
     }
 }

@@ -6,10 +6,10 @@
     <string name="nav_search">جستجو</string>
     <string name="nav_settings">تنظیمات</string>
     <string name="notification_channel_name">هشدارهای رسانه جدید</string>
-    <string name="notification_title_single">عکس جدید اضافه شد</string>
-    <string name="notification_title_multi">عکس‌های جدید اضافه شدند</string>
-    <string name="notification_added_single">یک عکس جدید به گالری شما اضافه شد.</string>
-    <string name="notification_added_multi">%1$d عکس جدید به گالری شما اضافه شد.</string>
+    <string name="notification_title_single">مورد جدید اضافه شد</string>
+    <string name="notification_title_multi">موارد جدید اضافه شدند</string>
+    <string name="notification_added_single">یک مورد جدید به گالری شما اضافه شد.</string>
+    <string name="notification_added_multi">%1$d مورد جدید به گالری شما اضافه شد.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">باز کردن قفل پوشه امن</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">۱ مورد به پوشه امن منتقل شود؟ این مورد از خط زمانی اصلی و آلبوم‌ها پنهان خواهد شد.</string>
     <string name="dialog_secure_prompt_multi">%1$d مورد به پوشه امن منتقل شوند؟ آن‌ها از خط زمانی اصلی و آلبوم‌ها پنهان خواهند شد.</string>
     <string name="dialog_secure_confirm">انتقال</string>
+    <string name="dialog_unsecure_title">خارج کردن از پوشه امن؟</string>
+    <string name="dialog_unsecure_prompt_single">۱ مورد از پوشه امن خارج شود؟ این مورد در گالری اصلی و آلبوم‌ها قابل مشاهده خواهد بود.</string>
+    <string name="dialog_unsecure_prompt_multi">%1$d مورد از پوشه امن خارج شوند؟ این موارد در گالری اصلی و آلبوم‌ها قابل مشاهده خواهند بود.</string>
     <string name="date_today">امروز</string>
     <string name="date_yesterday">دیروز</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">تصویر در تصویر</string>
     <string name="action_set_wallpaper">تنظیم به‌عنوان تصویر زمینه</string>
     <string name="toast_moved_to_trash">به سطل زباله منتقل شد</string>
+    <string name="toast_moved_to_trash_single">۱ مورد به سطل زباله منتقل شد</string>
+    <string name="toast_moved_to_trash_multi">%1$d مورد به سطل زباله منتقل شدند</string>
     <string name="toast_deleted_permanently">برای همیشه حذف شد</string>
+    <string name="toast_deleted_permanently_single">۱ مورد برای همیشه حذف شد</string>
+    <string name="toast_deleted_permanently_multi">%1$d مورد برای همیشه حذف شدند</string>
     <string name="toast_copied_clipboard">در کلیپ‌بورد کپی شد</string>
     <string name="toast_copy_failed">کپی ناموفق بود</string>
     <string name="toast_wallpaper_opening">در حال باز کردن انتخابگر تصویر زمینه…</string>
     <string name="toast_wallpaper_set_home">تصویر زمینه روی صفحه اصلی تنظیم شد</string>
     <string name="toast_wallpaper_failed">تنظیم تصویر زمینه ناموفق بود</string>
     <string name="toast_moved_to_secure">به پوشه امن منتقل شد</string>
+    <string name="toast_moved_to_secure_single">۱ مورد به پوشه امن منتقل شد</string>
+    <string name="toast_moved_to_secure_multi">%1$d مورد به پوشه امن منتقل شدند</string>
     <string name="toast_restored_from_secure">به گالری بازگردانده شد</string>
     <string name="toast_metadata_updated">فراداده به‌روزرسانی شد</string>
     <string name="toast_metadata_failed">به‌روزرسانی فراداده ناموفق بود</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">جایگزینی</string>
     <string name="dialog_overwrite_title">جایگزینی نسخه اصلی؟</string>
     <string name="dialog_overwrite_message">این کار عکس اصلی را برای همیشه با نسخه ویرایش‌شده شما جایگزین می‌کند.</string>
+    <string name="dialog_overwrite_video_message">این کار ویدیوی اصلی را برای همیشه با نسخه ویرایش‌شده شما جایگزین می‌کند.</string>
     <string name="text_settings_title">تنظیمات متن</string>
     <string name="font_style">سبک قلم</string>
     <string name="font_weight">ضخامت قلم</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">رنگ تاکیدی</string>
     <string name="accent_adaptive">تطبیقی</string>
+    <string name="accent_monochrome">تک‌رنگ</string>
     <string name="accent_red">قرمز</string>
     <string name="accent_crimson">زرشکی</string>
     <string name="accent_rose">گلی</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">برداشتن سنجاق</string>
     <string name="toast_pin_limit">حداکثر ۴ آلبوم را می‌توانید سنجاق کنید</string>
     <string name="toast_added_to_favorites">به علاقه‌مندی‌ها اضافه شد</string>
+    <string name="toast_added_to_favorites_single">۱ مورد به علاقه‌مندی‌ها اضافه شد</string>
+    <string name="toast_added_to_favorites_multi">%1$d مورد به علاقه‌مندی‌ها اضافه شدند</string>
+    <string name="toast_removed_from_favorites_single">۱ مورد از علاقه‌مندی‌ها حذف شد</string>
+    <string name="toast_removed_from_favorites_multi">%1$d مورد از علاقه‌مندی‌ها حذف شدند</string>
     <string name="action_select_all">انتخاب همه</string>
     <string name="action_deselect_all">لغو انتخاب همه</string>
     <string name="selection_count">%1$d مورد انتخاب شد</string>

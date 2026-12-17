@@ -89,13 +89,16 @@ class ImageLabelDao(private val db: AppDatabase) {
         }
     }
 
-    /** All image paths whose tags contain any of the given pet-related terms. */
+    /** All image paths whose tags contain any of the given pet-related whole-word terms. */
     suspend fun petImagePaths(): Set<String> = withContext(Dispatchers.IO) {
         if (!ensureTable()) return@withContext emptySet()
         val readable = db.openHelper.readableDatabase
-        val likeClauses = PET_TERMS.joinToString(" OR ") { "tags LIKE '%$it%'" }
+        val matchExpr = PET_TERMS.joinToString(" OR ") { ftsPhrase(it) }
         readable.query(
-            SimpleSQLiteQuery("SELECT imagePath FROM image_label_fts WHERE $likeClauses"),
+            SimpleSQLiteQuery(
+                "SELECT imagePath FROM image_label_fts WHERE tags MATCH ?",
+                arrayOf(matchExpr),
+            ),
         ).use { cursor ->
             buildSet {
                 val pathIndex = cursor.getColumnIndexOrThrow("imagePath")

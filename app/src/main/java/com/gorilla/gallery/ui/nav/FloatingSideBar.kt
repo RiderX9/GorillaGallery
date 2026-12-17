@@ -5,25 +5,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -108,9 +113,30 @@ fun FloatingSideBar(
     tabsCount: Int,
     isBlurEnabled: Boolean = true,
     showHighlight: Boolean = true,
+    selectionDock: com.gorilla.gallery.ui.components.SelectionDockData? = null,
+    expandedMaxHeight: androidx.compose.ui.unit.Dp? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val isInLightTheme = !isSystemInDarkTheme()
+    var lastDock by remember { mutableStateOf(selectionDock) }
+    if (selectionDock != null) lastDock = selectionDock
+    val isExpanded = selectionDock != null
+    val morphAnim = remember { Animatable(if (isExpanded) 1f else 0f) }
+    LaunchedEffect(isExpanded) {
+        if (isExpanded) {
+            morphAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 460, easing = CubicBezierEasing(0.3f, 1.3f, 0.45f, 1f)),
+            )
+        } else {
+            morphAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 360, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+            )
+        }
+    }
+    val morphP = morphAnim.value
+    var collapsedHeightPx by remember(tabsCount, expandedMaxHeight) { mutableFloatStateOf(0f) }
+    val isInLightTheme = !com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark
     val accentColor = MaterialTheme.colorScheme.primary
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
@@ -221,21 +247,41 @@ fun FloatingSideBar(
         )
     }
 
+    val clampedMorph = morphP.coerceIn(0f, 1f)
+    val collapsedHeightDp = with(density) { collapsedHeightPx.toDp() }
+    val targetExpandedHeightDp = if (expandedMaxHeight != null) {
+        336.dp.coerceAtMost(expandedMaxHeight)
+    } else {
+        336.dp
+    }
+    val dockWidthDp = (64f + (196f - 64f) * morphP).coerceAtLeast(64f).dp
+    val dockHeightModifier = if (collapsedHeightPx > 0f) {
+        val targetH = collapsedHeightDp + (targetExpandedHeightDp.coerceAtLeast(collapsedHeightDp) - collapsedHeightDp) * morphP
+        Modifier.height(targetH.coerceAtLeast(collapsedHeightDp))
+    } else {
+        Modifier.height(IntrinsicSize.Min)
+    }
+    val dockCornerDp = lerp(32f, 28f, clampedMorph).dp
+    val appColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
+    val expandedSurfaceColor = appColors.bgSurface.copy(alpha = 0.90f)
+    val morphedSurfaceColor = androidx.compose.ui.graphics.lerp(containerColor, expandedSurfaceColor, clampedMorph)
+    val expandedHighlightAlpha = if (appColors.isDark) 0.55f else 0.30f
+    val morphedHighlightAlpha = lerp(1f, expandedHighlightAlpha, clampedMorph)
+
     Box(
-        modifier = modifier.height(IntrinsicSize.Min),
-        contentAlignment = Alignment.TopCenter
+        modifier = modifier
+            .width(dockWidthDp)
+            .then(dockHeightModifier)
+            .graphicsLayer { translationY = panelOffset },
+        contentAlignment = Alignment.TopStart,
     ) {
-        Column(
-            Modifier
-                .onGloballyPositioned { coords ->
-                    totalHeightPx = coords.size.height.toFloat()
-                    val contentHeightPx = totalHeightPx - with(density) { 8.dp.toPx() }
-                    tabHeightPx = contentHeightPx / tabsCount
-                }
-                .graphicsLayer { translationY = panelOffset }
+        // Glass background layer as a sibling so drawBackdrop never clips the draggable side-rail pill
+        Box(
+            modifier = Modifier
+                .matchParentSize()
                 .drawBackdrop(
                     backdrop = backdrop,
-                    shape = { CircleShape },
+                    shape = { RoundedCornerShape(dockCornerDp) },
                     effects = {
                         if (isBlurEnabled) {
                             val scale = when (intensity) {
@@ -244,136 +290,180 @@ fun FloatingSideBar(
                                 BlurIntensity.HIGH -> 1f // 8dp
                             }
                             vibrancy()
-                            blur(8f.dp.toPx() * scale)
+                            blur(lerp(8f, 18f, clampedMorph).dp.toPx() * scale)
                             lens(24f.dp.toPx(), 24f.dp.toPx(), depthEffect = true, chromaticAberration = true)
                         }
                     },
                     highlight = {
-                        Highlight.Default.copy(alpha = if (isBlurEnabled) 1f else 0f)
+                        Highlight.Default.copy(alpha = if (isBlurEnabled) morphedHighlightAlpha else 0f)
                     },
                     shadow = { null },
                     layerBlock = {
-                        if (isBlurEnabled) {
+                        if (isBlurEnabled && morphP <= 0.01f) {
                             val progress = dampedDragAnimation.pressProgress
                             val scale = lerp(1f, 1f + 16f.dp.toPx() / size.height, progress)
                             scaleX = scale
                             scaleY = scale
                         }
                     },
-                    onDrawSurface = { drawRect(containerColor) }
+                    onDrawSurface = { drawRect(morphedSurfaceColor) }
                 )
-                .then(if (isBlurEnabled) interactiveHighlight.modifier else Modifier)
-                .width(64.dp)
-                .padding(4.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = content
+                .then(if (isBlurEnabled && !isExpanded) interactiveHighlight.modifier else Modifier),
         )
 
-        CompositionLocalProvider(
-            LocalFloatingSideBarTabScale provides {
-                if (isBlurEnabled) lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
-                else 1f
-            }
+        // Normal Nav Rail Tabs + Highlight (slides left & fades out during selection morph)
+        Box(
+            modifier = Modifier
+                .width(64.dp)
+                .then(if (collapsedHeightPx > 0f) Modifier.height(collapsedHeightDp) else Modifier)
+                .graphicsLayer {
+                    alpha = (1f - clampedMorph * 2.5f).coerceIn(0f, 1f)
+                    translationX = -24.dp.toPx() * clampedMorph
+                },
+            contentAlignment = Alignment.TopCenter,
         ) {
             Column(
                 Modifier
-                    .clearAndSetSemantics {}
-                    .alpha(0f)
-                    .graphicsLayer { translationY = panelOffset }
-                    .layerBackdrop(tabsBackdrop)
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { CircleShape },
-                        effects = {
-                            if (isBlurEnabled) {
-                                val progress = dampedDragAnimation.pressProgress
-                                vibrancy()
-                                blur(8f.dp.toPx())
-                                lens(24f.dp.toPx() * progress, 24f.dp.toPx() * progress, depthEffect = true, chromaticAberration = true)
-                            }
-                        },
-                        highlight = {
-                            Highlight.Default.copy(alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f)
-                        },
-                        onDrawSurface = { drawRect(containerColor) }
-                    )
-                    .then(if (isBlurEnabled) interactiveHighlight.modifier else Modifier)
-                    .width(56.dp)
-                    .padding(vertical = 4.dp)
-                    .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .onGloballyPositioned { coords ->
+                        totalHeightPx = coords.size.height.toFloat()
+                        if (morphP <= 0.01f && coords.size.height > 0) {
+                            collapsedHeightPx = coords.size.height.toFloat()
+                        }
+                        val contentHeightPx = totalHeightPx - with(density) { 8.dp.toPx() }
+                        tabHeightPx = contentHeightPx / tabsCount
+                    }
+                    .width(64.dp)
+                    .padding(4.dp),
                 verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
                 content = content
             )
+
+            CompositionLocalProvider(
+                LocalFloatingSideBarTabScale provides {
+                    if (isBlurEnabled) lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
+                    else 1f
+                }
+            ) {
+                Column(
+                    Modifier
+                        .clearAndSetSemantics {}
+                        .alpha(0f)
+                        .layerBackdrop(tabsBackdrop)
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { CircleShape },
+                            effects = {
+                                if (isBlurEnabled) {
+                                    val progress = dampedDragAnimation.pressProgress
+                                    vibrancy()
+                                    blur(8f.dp.toPx())
+                                    lens(24f.dp.toPx() * progress, 24f.dp.toPx() * progress, depthEffect = true, chromaticAberration = true)
+                                }
+                            },
+                            highlight = {
+                                Highlight.Default.copy(alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f)
+                            },
+                            onDrawSurface = { drawRect(containerColor) }
+                        )
+                        .then(if (isBlurEnabled) interactiveHighlight.modifier else Modifier)
+                        .width(56.dp)
+                        .padding(vertical = 4.dp)
+                        .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    content = content
+                )
+            }
+
+            if (tabHeightPx > 0f) {
+                Box(
+                    Modifier
+                        .padding(vertical = 4.dp)
+                        .alpha(highlightAlphaState)
+                        .graphicsLayer {
+                            val contentHeight = totalHeightPx - with(density) { 8.dp.toPx() }
+                            val singleTabHeight = contentHeight / tabsCount
+
+                            val progressOffset = dampedDragAnimation.value * singleTabHeight
+
+                            translationY = if (isLtr) {
+                                progressOffset
+                            } else {
+                                -progressOffset
+                            }
+                        }
+                        .then(if (isBlurEnabled && showHighlight && !isExpanded) interactiveHighlight.gestureModifier else Modifier)
+                        .then(if (showHighlight && !isExpanded) dampedDragAnimation.modifier else Modifier)
+                        .drawBackdrop(
+                            backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                            shape = { CircleShape },
+                            effects = {
+                                if (isBlurEnabled) {
+                                    val progress = dampedDragAnimation.pressProgress
+                                    lens(14f.dp.toPx() * progress, 10f.dp.toPx() * progress, true)
+                                }
+                            },
+                            highlight = {
+                                Highlight.Default.copy(alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f)
+                            },
+                            shadow = { Shadow(alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f) },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = 8f.dp * dampedDragAnimation.pressProgress,
+                                    alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f
+                                )
+                            },
+                            layerBlock = {
+                                if (isBlurEnabled) {
+                                    val progress = dampedDragAnimation.pressProgress
+                                    scaleX = dampedDragAnimation.scaleX
+                                    scaleY = dampedDragAnimation.scaleY * (1f + 0.12f * progress)
+                                    val velocity = dampedDragAnimation.velocity / 10f
+                                    scaleX *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                                    scaleY /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                                }
+                            },
+                            onDrawSurface = {
+                                val progress = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f
+                                drawRect(
+                                    color = if (isInLightTheme) {
+                                        Color.Black.copy(0.1f)
+                                    } else {
+                                        Color.White.copy(0.1f)
+                                    },
+                                    alpha = 1f - progress
+                                )
+                                drawRect(
+                                    Color.Black.copy(alpha = 0.03f * progress)
+                                )
+                            }
+                        )
+                        .width(56.dp)
+                        .height(with(density) { ((totalHeightPx - 8.dp.toPx()) / tabsCount).toDp() })
+                )
+            }
         }
 
-        if (tabHeightPx > 0f) {
-            Box(
-                Modifier
-                    .padding(vertical = 4.dp)
-                    .alpha(highlightAlphaState)
-                    .graphicsLayer {
-                        val contentHeight = totalHeightPx - with(density) { 8.dp.toPx() }
-                        val singleTabHeight = contentHeight / tabsCount
-
-                        val progressOffset = dampedDragAnimation.value * singleTabHeight
-
-                        translationY = if (isLtr) {
-                            progressOffset + panelOffset
-                        } else {
-                            -progressOffset + panelOffset
-                        }
-                    }
-                    .then(if (isBlurEnabled && showHighlight) interactiveHighlight.gestureModifier else Modifier)
-                    .then(if (showHighlight) dampedDragAnimation.modifier else Modifier)
-                    .drawBackdrop(
-                        backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
-                        shape = { CircleShape },
-                        effects = {
-                            if (isBlurEnabled) {
-                                val progress = dampedDragAnimation.pressProgress
-                                lens(14f.dp.toPx() * progress, 10f.dp.toPx() * progress, true)
-                            }
+        // Morphing Vertical Selection Dock Panel (slides in from left & fades in)
+        if (morphP > 0.001f) {
+            lastDock?.let { dockData ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(dockCornerDp))
+                        .graphicsLayer {
+                            alpha = ((clampedMorph - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                            translationX = -24.dp.toPx() * (1f - clampedMorph)
                         },
-                        highlight = {
-                            Highlight.Default.copy(alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f)
-                        },
-                        shadow = { Shadow(alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f) },
-                        innerShadow = {
-                            InnerShadow(
-                                radius = 8f.dp * dampedDragAnimation.pressProgress,
-                                alpha = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f
-                            )
-                        },
-                        layerBlock = {
-                            if (isBlurEnabled) {
-                                val progress = dampedDragAnimation.pressProgress
-                                scaleX = dampedDragAnimation.scaleX
-                                scaleY = dampedDragAnimation.scaleY * (1f + 0.12f * progress)
-                                val velocity = dampedDragAnimation.velocity / 10f
-                                scaleX *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                                scaleY /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                            }
-                        },
-                        onDrawSurface = {
-                            val progress = if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f
-                            drawRect(
-                                color = if (isInLightTheme) {
-                                    Color.Black.copy(0.1f)
-                                } else {
-                                    Color.White.copy(0.1f)
-                                },
-                                alpha = 1f - progress
-                            )
-                            drawRect(
-                                Color.Black.copy(alpha = 0.03f * progress)
-                            )
-                        }
+                    contentAlignment = Alignment.TopStart,
+                ) {
+                    com.gorilla.gallery.ui.components.SelectionDockPanel(
+                        data = dockData,
+                        vertical = true,
                     )
-                    .width(56.dp)
-                    .height(with(density) { ((totalHeightPx - 8.dp.toPx()) / tabsCount).toDp() })
-            )
+                }
+            }
         }
     }
 }

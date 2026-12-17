@@ -6,10 +6,10 @@
     <string name="nav_search">Recherche</string>
     <string name="nav_settings">Paramètres</string>
     <string name="notification_channel_name">Alertes nouveaux médias</string>
-    <string name="notification_title_single">Nouvelle photo ajoutée</string>
-    <string name="notification_title_multi">Nouvelles photos ajoutées</string>
-    <string name="notification_added_single">Une nouvelle photo a été ajoutée à votre galerie.</string>
-    <string name="notification_added_multi">%1$d nouvelles photos ont été ajoutées à votre galerie.</string>
+    <string name="notification_title_single">Nouvel élément ajouté</string>
+    <string name="notification_title_multi">Nouveaux éléments ajoutés</string>
+    <string name="notification_added_single">Un nouvel élément a été ajouté à votre galerie.</string>
+    <string name="notification_added_multi">%1$d nouveaux éléments ont été ajoutés à votre galerie.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Déverrouiller le Dossier Sécurisé</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Déplacer 1 élément vers le Dossier Sécurisé ? Il sera masqué de la chronologie principale et des albums.</string>
     <string name="dialog_secure_prompt_multi">Déplacer %1$d éléments vers le Dossier Sécurisé ? Ils seront masqués de la chronologie principale et des albums.</string>
     <string name="dialog_secure_confirm">Déplacer</string>
+    <string name="dialog_unsecure_title">Retirer du Dossier sécurisé ?</string>
+    <string name="dialog_unsecure_prompt_single">Retirer 1 élément du Dossier sécurisé ? Il sera visible dans votre galerie principale et vos albums.</string>
+    <string name="dialog_unsecure_prompt_multi">Retirer %1$d éléments du Dossier sécurisé ? Ils seront visibles dans votre galerie principale et vos albums.</string>
     <string name="date_today">Aujourd\'hui</string>
     <string name="date_yesterday">Hier</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Image dans l\'image</string>
     <string name="action_set_wallpaper">Définir comme fond d\'écran</string>
     <string name="toast_moved_to_trash">Déplacé vers la corbeille</string>
+    <string name="toast_moved_to_trash_single">1 élément déplacé vers la Corbeille</string>
+    <string name="toast_moved_to_trash_multi">%1$d éléments déplacés vers la Corbeille</string>
     <string name="toast_deleted_permanently">Supprimé définitivement</string>
+    <string name="toast_deleted_permanently_single">1 élément supprimé définitivement</string>
+    <string name="toast_deleted_permanently_multi">%1$d éléments supprimés définitivement</string>
     <string name="toast_copied_clipboard">Copié dans le presse-papiers</string>
     <string name="toast_copy_failed">Échec de la copie</string>
     <string name="toast_wallpaper_opening">Ouverture du sélecteur de fond d\'écran…</string>
     <string name="toast_wallpaper_set_home">Fond d\'écran défini sur l\'écran d\'accueil</string>
     <string name="toast_wallpaper_failed">Échec de la définition du fond d\'écran</string>
     <string name="toast_moved_to_secure">Déplacé vers le Dossier Sécurisé</string>
+    <string name="toast_moved_to_secure_single">1 élément déplacé vers le Dossier sécurisé</string>
+    <string name="toast_moved_to_secure_multi">%1$d éléments déplacés vers le Dossier sécurisé</string>
     <string name="toast_restored_from_secure">Restauré dans la galerie</string>
     <string name="toast_metadata_updated">Métadonnées mises à jour</string>
     <string name="toast_metadata_failed">Échec de la mise à jour des métadonnées</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Écraser</string>
     <string name="dialog_overwrite_title">Écraser l\'original ?</string>
     <string name="dialog_overwrite_message">Cela remplacera définitivement la photo originale par votre version modifiée.</string>
+    <string name="dialog_overwrite_video_message">Cela remplacera définitivement la vidéo originale par votre version modifiée.</string>
     <string name="text_settings_title">Paramètres du texte</string>
     <string name="font_style">Style de police</string>
     <string name="font_weight">Graisse de police</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Couleur d\'accentuation</string>
     <string name="accent_adaptive">Adaptative</string>
+    <string name="accent_monochrome">Monochrome</string>
     <string name="accent_red">Rouge</string>
     <string name="accent_crimson">Cramoisi</string>
     <string name="accent_rose">Rose</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Désépingler</string>
     <string name="toast_pin_limit">Vous pouvez épingler jusqu\'à 4 albums</string>
     <string name="toast_added_to_favorites">Ajouté aux favoris</string>
+    <string name="toast_added_to_favorites_single">1 élément ajouté aux favoris</string>
+    <string name="toast_added_to_favorites_multi">%1$d éléments ajoutés aux favoris</string>
+    <string name="toast_removed_from_favorites_single">1 élément retiré des favoris</string>
+    <string name="toast_removed_from_favorites_multi">%1$d éléments retirés des favoris</string>
     <string name="action_select_all">Tout sélectionner</string>
     <string name="action_deselect_all">Tout désélectionner</string>
     <string name="selection_count">%1$d sélectionné(s)</string>

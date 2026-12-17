@@ -34,8 +34,9 @@ class VideoEditorRepository(
         overwrite: Boolean = false,
     ): Uri = suspendCancellableCoroutine { cont ->
         val durationMs = item.durationMs.coerceAtLeast(1L)
-        val safeStartMs = startMs.coerceIn(0L, durationMs - 1L)
-        val safeEndMs = endMs.coerceIn(safeStartMs + 500L, durationMs)
+        val minSpanMs = minOf(500L, durationMs)
+        val safeStartMs = startMs.coerceIn(0L, (durationMs - minSpanMs).coerceAtLeast(0L))
+        val safeEndMs = endMs.coerceIn((safeStartMs + minSpanMs).coerceAtMost(durationMs), durationMs)
         val tmp = File(context.cacheDir, "video_edit_${System.currentTimeMillis()}.mp4")
 
         val mediaItem = androidx.media3.common.MediaItem.Builder()

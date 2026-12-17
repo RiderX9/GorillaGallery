@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -198,8 +199,7 @@ fun EditorScreen(
     vm: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
 ) {
     val editorContext = androidx.compose.ui.platform.LocalContext.current
-    val restoreLightBars = !LocalAppColors.current.isDark
-    androidx.compose.runtime.DisposableEffect(editorContext, restoreLightBars) {
+    androidx.compose.runtime.DisposableEffect(editorContext) {
         var ctx: android.content.Context = editorContext
         while (ctx is android.content.ContextWrapper && ctx !is androidx.activity.ComponentActivity) {
             ctx = ctx.baseContext
@@ -208,10 +208,7 @@ fun EditorScreen(
         val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
         controller?.isAppearanceLightStatusBars = false
         controller?.isAppearanceLightNavigationBars = false
-        onDispose {
-            controller?.isAppearanceLightStatusBars = restoreLightBars
-            controller?.isAppearanceLightNavigationBars = restoreLightBars
-        }
+        onDispose {}
     }
     var edit by remember { mutableStateOf(EditState()) }
     var tool by remember { mutableStateOf<Tool?>(null) }
@@ -401,8 +398,8 @@ fun EditorScreen(
     val itemRotated = item.orientation == 90 || item.orientation == 270
     val rawBaseWidth = if (itemRotated) item.height else item.width
     val rawBaseHeight = if (itemRotated) item.width else item.height
-    val baseWidth = workingBmp?.width ?: rawBaseWidth
-    val baseHeight = workingBmp?.height ?: rawBaseHeight
+    val baseWidth = (workingBmp?.width ?: rawBaseWidth).coerceAtLeast(1)
+    val baseHeight = (workingBmp?.height ?: rawBaseHeight).coerceAtLeast(1)
     val imageRatio = if (isRotatedOdd) {
         baseHeight.toFloat() / baseWidth.toFloat()
     } else {
@@ -1292,9 +1289,16 @@ fun EditorScreen(
     }
 
     if (showSaveOptions) {
+        var pendingSaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
         GlassCustomDialog(
-            onDismissRequest = { showSaveOptions = false }
+            onDismissRequest = {
+                val action = pendingSaveAction
+                pendingSaveAction = null
+                showSaveOptions = false
+                action?.invoke()
+            }
         ) {
+            val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.dialog_save_photo_title), style = MaterialTheme.typography.titleLarge, color = DesignTokens.TextPrimary)
                 Text(stringResource(R.string.dialog_save_photo_message), style = MaterialTheme.typography.bodyMedium, color = DesignTokens.TextSecondary, textAlign = TextAlign.Center)
@@ -1302,8 +1306,11 @@ fun EditorScreen(
                 Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     androidx.compose.material3.Button(
                         onClick = {
-                            showSaveOptions = false
-                            vm.saveCopy(app, item, edit) { onClose() }
+                            pendingSaveAction = { vm.saveCopy(app, item, edit) { onClose() } }
+                            dismissDialog?.invoke() ?: run {
+                                showSaveOptions = false
+                                vm.saveCopy(app, item, edit) { onClose() }
+                            }
                         },
                         modifier = Modifier.weight(1f).fillMaxHeight().pressScale(scale = 0.92f)
                     ) {
@@ -1312,8 +1319,11 @@ fun EditorScreen(
 
                     androidx.compose.material3.Button(
                         onClick = {
-                            showSaveOptions = false
-                            confirmOverwrite = true
+                            pendingSaveAction = { confirmOverwrite = true }
+                            dismissDialog?.invoke() ?: run {
+                                showSaveOptions = false
+                                confirmOverwrite = true
+                            }
                         },
                         modifier = Modifier.weight(1f).fillMaxHeight().pressScale(scale = 0.92f),
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha=0.2f), contentColor = Color.Red)
@@ -2488,9 +2498,10 @@ private fun DoodleCanvas(
                                     Modifier
                                         .border(1.dp, Color.White, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
                                         .padding(8.dp)
-                                        .pointerInput(Unit) {
+                                        .pointerInput(index, vm.floatingTexts.size) {
                                             detectDragGestures { change, dragAmount ->
                                                 change.consume()
+                                                if (index !in vm.floatingTexts.indices) return@detectDragGestures
                                                 val old = vm.floatingTexts[index]
                                                 val angleRad = Math.toRadians(old.rotation.toDouble())
                                                 val cos = kotlin.math.cos(angleRad).toFloat()
@@ -2521,10 +2532,12 @@ private fun DoodleCanvas(
                                     Modifier
                                         .padding(8.dp)
                                         .then(if (isInteractive) {
-                                            Modifier.pointerInput(Unit) {
+                                            Modifier.pointerInput(index, vm.floatingTexts.size) {
                                                 detectTapGestures {
-                                                    vm.isTextMode.value = true
-                                                    vm.activeTextIndex.intValue = index
+                                                    if (index in vm.floatingTexts.indices) {
+                                                        vm.isTextMode.value = true
+                                                        vm.activeTextIndex.intValue = index
+                                                    }
                                                 }
                                             }
                                         } else Modifier)
@@ -2577,9 +2590,10 @@ private fun DoodleCanvas(
                                 .align(Alignment.BottomEnd)
                                 .size(24.dp)
                                 .background(Color.White, androidx.compose.foundation.shape.CircleShape)
-                                .pointerInput(Unit) {
+                                .pointerInput(index, vm.floatingTexts.size) {
                                     detectDragGestures { change, dragAmount ->
                                         change.consume()
+                                        if (index !in vm.floatingTexts.indices) return@detectDragGestures
                                         val old = vm.floatingTexts[index]
                                         val scaleChange = 1f + (dragAmount.x / 100f)
                                         val newScale = (old.scale * scaleChange).coerceIn(0.5f, 10f)
@@ -2600,14 +2614,17 @@ private fun DoodleCanvas(
                                 .align(Alignment.BottomStart)
                                 .size(24.dp)
                                 .background(Color.White, androidx.compose.foundation.shape.CircleShape)
-                                .pointerInput(Unit) {
+                                .pointerInput(index, vm.floatingTexts.size) {
                                     var accumulateRotation = 0f
                                     detectDragGestures(
-                                        onDragStart = { 
-                                            accumulateRotation = vm.floatingTexts[index].rotation 
+                                        onDragStart = {
+                                            if (index in vm.floatingTexts.indices) {
+                                                accumulateRotation = vm.floatingTexts[index].rotation
+                                            }
                                         }
                                     ) { change, dragAmount ->
                                         change.consume()
+                                        if (index !in vm.floatingTexts.indices) return@detectDragGestures
                                         val rotationChange = -(dragAmount.y / 2f) - (dragAmount.x / 2f)
                                         accumulateRotation = (accumulateRotation + rotationChange) % 360f
                                         if (accumulateRotation < 0f) accumulateRotation += 360f
@@ -2734,6 +2751,8 @@ private fun DoodleControls(
 
     if (showTextSettings) {
         val ft = vm.floatingText.value
+        val appColors = LocalAppColors.current
+        val unselectedChipBg = if (appColors.isDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.07f)
         GlassCustomDialog(
             onDismissRequest = { showTextSettings = false }
         ) {
@@ -2744,9 +2763,9 @@ private fun DoodleControls(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(stringResource(R.string.text_settings_title), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Text(stringResource(R.string.text_settings_title), style = MaterialTheme.typography.titleMedium, color = appColors.textPrimary)
                 
-                Text(stringResource(R.string.font_style), style = MaterialTheme.typography.labelMedium, color = if (LocalAppColors.current.isDark) DesignTokens.TextSecondary else Color.White.copy(alpha = 0.6f))
+                Text(stringResource(R.string.font_style), style = MaterialTheme.typography.labelMedium, color = appColors.textSecondary)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -2763,7 +2782,7 @@ private fun DoodleControls(
                                 .weight(1f)
                                 .height(40.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) LocalDynamicColors.current.accent else Color.White.copy(alpha = 0.1f))
+                                .background(if (selected) LocalDynamicColors.current.accent else unselectedChipBg)
                                 .clickable {
                                     ft?.let { vm.floatingText.value = it.copy(fontFamily = family) }
                                 }
@@ -2772,7 +2791,9 @@ private fun DoodleControls(
                         ) {
                             Text(
                                 name,
-                                color = if (selected) Color.Black else Color.White,
+                                color = if (selected) {
+                                    if (LocalDynamicColors.current.accent.luminance() > 0.5f) Color.Black else Color.White
+                                } else appColors.textPrimary,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 softWrap = false,
@@ -2782,7 +2803,7 @@ private fun DoodleControls(
                     }
                 }
 
-                Text(stringResource(R.string.font_weight), style = MaterialTheme.typography.labelMedium, color = DesignTokens.TextSecondary)
+                Text(stringResource(R.string.font_weight), style = MaterialTheme.typography.labelMedium, color = appColors.textSecondary)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -2799,7 +2820,7 @@ private fun DoodleControls(
                                 .weight(1f)
                                 .height(40.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) LocalDynamicColors.current.accent else Color.White.copy(alpha = 0.1f))
+                                .background(if (selected) LocalDynamicColors.current.accent else unselectedChipBg)
                                 .clickable {
                                     ft?.let { vm.floatingText.value = it.copy(fontWeight = weight) }
                                 }
@@ -2808,7 +2829,9 @@ private fun DoodleControls(
                         ) {
                             Text(
                                 name,
-                                color = if (selected) Color.Black else Color.White,
+                                color = if (selected) {
+                                    if (LocalDynamicColors.current.accent.luminance() > 0.5f) Color.Black else Color.White
+                                } else appColors.textPrimary,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 softWrap = false,

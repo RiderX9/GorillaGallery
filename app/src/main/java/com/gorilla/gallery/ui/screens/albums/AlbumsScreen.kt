@@ -126,16 +126,22 @@ fun AlbumsScreen(
 
     var showCreateAlbum by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
-    var sortAnchorCenter by remember { mutableStateOf<Offset?>(null) }
+    var hideSortPill by remember { mutableStateOf(false) }
+    var sortAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     var newAlbumAnchorCenter by remember { mutableStateOf<Offset?>(null) }
     val showAllAlbums by app.albumsExpanded.collectAsStateWithLifecycle()
-    var actionAlbum by remember { mutableStateOf<Album?>(null) }
-    var actionAlbumAnchor by remember { mutableStateOf<Offset?>(null) }
-    var moveAlbum by remember { mutableStateOf<Album?>(null) }
+    var selectedAlbumId by remember { mutableStateOf<Long?>(null) }
+    var isMoveMode by remember { mutableStateOf(false) }
     var hideAlbum by remember { mutableStateOf<Album?>(null) }
     var deleteAlbum by remember { mutableStateOf<Album?>(null) }
     val showSecure = settings.secureFolderEnabled && settings.showSecureInAlbums
     val visibleAlbums = if (showAllAlbums) albums else albums.take(4)
+    val selectedAlbum = remember(selectedAlbumId, visibleAlbums) {
+        visibleAlbums.firstOrNull { it.bucketId == selectedAlbumId }
+    }
+    androidx.activity.compose.BackHandler(enabled = selectedAlbum != null) {
+        if (isMoveMode) isMoveMode = false else selectedAlbumId = null
+    }
     val hasHiddenAlbums = albums.size > 4
     val albumPreviewSizePx = remember(density, configuration.screenWidthDp, settings.highQualityThumbnails) {
         with(density) {
@@ -193,21 +199,31 @@ fun AlbumsScreen(
 
             if (!isLoading) {
                 items(visibleAlbums, key = { it.bucketId }, contentType = { "album" }) { album ->
-                    var cardCenter by remember { mutableStateOf<Offset?>(null) }
                     AlbumCard(
                         album = album,
                         thumbnailSizePx = albumPreviewSizePx,
                         highQualityThumbnails = settings.highQualityThumbnails,
                         pinned = album.bucketId.toString() in settings.pinnedAlbumIds,
-                        onClick = { onOpenAlbum(album.bucketId) },
+                        selected = selectedAlbum?.bucketId == album.bucketId,
+                        dimmed = selectedAlbum != null && selectedAlbum.bucketId != album.bucketId,
+                        onClick = {
+                            if (selectedAlbum != null) {
+                                if (selectedAlbum.bucketId == album.bucketId) {
+                                    selectedAlbumId = null
+                                    isMoveMode = false
+                                } else {
+                                    selectedAlbumId = album.bucketId
+                                    isMoveMode = false
+                                }
+                            } else {
+                                onOpenAlbum(album.bucketId)
+                            }
+                        },
                         onLongClick = {
-                            actionAlbumAnchor = cardCenter
-                            actionAlbum = album
+                            selectedAlbumId = album.bucketId
+                            isMoveMode = false
                         },
                         modifier = Modifier
-                            .onGloballyPositioned { coords ->
-                                cardCenter = coords.boundsInWindow().center
-                            }
                             .animateItem(
                                 fadeInSpec = androidx.compose.animation.core.tween(220),
                                 placementSpec = SpringSpecs.OffsetSpring,
@@ -328,62 +344,110 @@ fun AlbumsScreen(
                         app.showSnackbar.tryEmit(context.getString(R.string.toast_album_created, name.trim()))
                     }
                     showCreateAlbum = false
+                    hideSortPill = false
                 },
-                onDismiss = { showCreateAlbum = false },
+                onDismiss = { showCreateAlbum = false; hideSortPill = false },
                 anchorCenter = newAlbumAnchorCenter,
+                anchorBounds = sortAnchorBounds,
+                pillContent = {
+                    AlbumsToolsPillContent(
+                        onSortClick = {},
+                        onAdd = {},
+                        onAddPositioned = {},
+                    )
+                },
+                onPillHiddenChange = { hideSortPill = it },
             )
         }
 
-        actionAlbum?.let { album ->
-            val isPinned = album.bucketId.toString() in settings.pinnedAlbumIds
-            AlbumActionDialog(
-                album = album,
-                isPinned = isPinned,
-                onTogglePin = {
-                    actionAlbum = null
-                    if (!vm.togglePinAlbum(album, settings.pinnedAlbumIds)) {
-                        app.showSnackbar.tryEmit(context.getString(R.string.toast_pin_limit))
-                    }
-                },
-                onMove = {
-                    actionAlbum = null
-                    moveAlbum = album
-                },
-                onHide = {
-                    actionAlbum = null
-                    hideAlbum = album
-                },
-                onDelete = {
-                    actionAlbum = null
-                    deleteAlbum = album
-                },
-                onDismiss = { actionAlbum = null },
-                anchorCenter = actionAlbumAnchor,
-            )
-        }
+        val pinLabel = stringResource(R.string.action_pin)
+        val unpinLabel = stringResource(R.string.action_unpin)
+        val moveLabel = stringResource(R.string.dialog_secure_confirm)
+        val hideLabel = stringResource(R.string.action_hide)
+        val deleteLabel = stringResource(R.string.action_delete)
+        val moveUpLabel = stringResource(R.string.action_move_up)
+        val moveDownLabel = stringResource(R.string.action_move_down)
+        val moveTitle = selectedAlbum?.let { stringResource(R.string.action_move_album) }
 
-        moveAlbum?.let { album ->
-            val idx = albums.indexOfFirst { it.bucketId == album.bucketId }
-            val isPinned = album.bucketId.toString() in settings.pinnedAlbumIds
-            val pinnedCount = albums.count { it.bucketId.toString() in settings.pinnedAlbumIds }
-            val canMoveUp = if (isPinned) idx > 0 else idx > (if (pinnedCount >= 4) 4 else 0)
-            val canMoveDown = if (isPinned) {
-                idx in 0 until albums.lastIndex.coerceAtMost(3)
+        com.gorilla.gallery.ui.components.BindSelectionDockEffect(
+            selectionMode = selectedAlbum != null,
+            selectedAlbum?.bucketId,
+            isMoveMode,
+            albums,
+            settings.pinnedAlbumIds,
+        ) {
+            val album = selectedAlbum
+            if (album == null) {
+                com.gorilla.gallery.ui.components.SelectionDockData(onCancel = {})
+            } else if (isMoveMode) {
+                val idx = albums.indexOfFirst { it.bucketId == album.bucketId }
+                val isPinned = album.bucketId.toString() in settings.pinnedAlbumIds
+                val pinnedCount = albums.count { it.bucketId.toString() in settings.pinnedAlbumIds }
+                val canMoveUp = if (isPinned) idx > 0 else idx > (if (pinnedCount >= 4) 4 else 0)
+                val canMoveDown = if (isPinned) {
+                    idx in 0 until visibleAlbums.lastIndex.coerceAtMost(3)
+                } else {
+                    idx in 0 until visibleAlbums.lastIndex
+                }
+                com.gorilla.gallery.ui.components.SelectionDockData(
+                    titleOverride = moveTitle ?: album.name,
+                    showBackIcon = true,
+                    onCancel = { isMoveMode = false },
+                    customTiles = listOf(
+                        com.gorilla.gallery.ui.components.DockCustomTile(
+                            icon = Icons.Rounded.ArrowUpward,
+                            label = moveUpLabel,
+                            enabled = canMoveUp,
+                            onClick = { vm.moveAlbum(album, albums, -1) },
+                        ),
+                        com.gorilla.gallery.ui.components.DockCustomTile(
+                            icon = Icons.Rounded.ArrowDownward,
+                            label = moveDownLabel,
+                            enabled = canMoveDown,
+                            onClick = { vm.moveAlbum(album, albums, 1) },
+                        ),
+                    ),
+                )
             } else {
-                idx in 0 until albums.lastIndex
+                val isPinned = album.bucketId.toString() in settings.pinnedAlbumIds
+                com.gorilla.gallery.ui.components.SelectionDockData(
+                    titleOverride = album.name,
+                    showBackIcon = false,
+                    onCancel = {
+                        selectedAlbumId = null
+                        isMoveMode = false
+                    },
+                    customTiles = listOf(
+                        com.gorilla.gallery.ui.components.DockCustomTile(
+                            icon = androidx.compose.material.icons.Icons.Rounded.PushPin,
+                            label = if (isPinned) unpinLabel else pinLabel,
+                            isHighlighted = isPinned,
+                            onClick = {
+                                selectedAlbumId = null
+                                if (!vm.togglePinAlbum(album, settings.pinnedAlbumIds)) {
+                                    app.showSnackbar.tryEmit(context.getString(R.string.toast_pin_limit))
+                                }
+                            },
+                        ),
+                        com.gorilla.gallery.ui.components.DockCustomTile(
+                            icon = Icons.Rounded.SwapVert,
+                            label = moveLabel,
+                            onClick = { isMoveMode = true },
+                        ),
+                        com.gorilla.gallery.ui.components.DockCustomTile(
+                            icon = androidx.compose.material.icons.Icons.Rounded.VisibilityOff,
+                            label = hideLabel,
+                            onClick = { hideAlbum = album },
+                        ),
+                        com.gorilla.gallery.ui.components.DockCustomTile(
+                            icon = Icons.Rounded.Delete,
+                            label = deleteLabel,
+                            isDestructive = true,
+                            onClick = { deleteAlbum = album },
+                        ),
+                    ),
+                )
             }
-            AlbumMoveDialog(
-                album = album,
-                canMoveUp = canMoveUp,
-                canMoveDown = canMoveDown,
-                onMove = { direction ->
-                    if (vm.moveAlbum(album, albums, direction)) {
-                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_reordered))
-                    }
-                    moveAlbum = null
-                },
-                onDismiss = { moveAlbum = null },
-            )
         }
 
         hideAlbum?.let { album ->
@@ -396,6 +460,7 @@ fun AlbumsScreen(
                     vm.hideAlbumEntry(album)
                     app.showSnackbar.tryEmit(context.getString(R.string.toast_album_hidden, album.name))
                     hideAlbum = null
+                    selectedAlbumId = null
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { hideAlbum = null },
@@ -413,6 +478,7 @@ fun AlbumsScreen(
                     vm.deleteAlbumEntry(album)
                     app.showSnackbar.tryEmit(context.getString(R.string.toast_album_deleted, album.name))
                     deleteAlbum = null
+                    selectedAlbumId = null
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { deleteAlbum = null },
@@ -426,7 +492,7 @@ fun AlbumsScreen(
             com.gorilla.gallery.ui.components.AlbumSortAndOrderDialog(
                 sortMode = pendingMode,
                 sortAscending = pendingAsc,
-                onDismissRequest = { showSortDialog = false },
+                onDismissRequest = { showSortDialog = false; hideSortPill = false },
                 onSortModeChange = {
                     pendingMode = it
                     vm.setAlbumSortMode(it)
@@ -435,7 +501,15 @@ fun AlbumsScreen(
                     pendingAsc = it
                     vm.setAlbumSortAscending(it)
                 },
-                anchorCenter = sortAnchorCenter,
+                anchorBounds = sortAnchorBounds,
+                pillContent = {
+                    AlbumsToolsPillContent(
+                        onSortClick = {},
+                        onAdd = {},
+                        onAddPositioned = {},
+                    )
+                },
+                onPillHiddenChange = { hideSortPill = it },
             )
         }
 
@@ -447,223 +521,10 @@ fun AlbumsScreen(
         ) {
             AlbumsTitle(
                 onSortClick = { showSortDialog = true },
-                onSortPositioned = { sortAnchorCenter = it },
+                isSortOpen = hideSortPill,
+                onSortPositioned = { sortAnchorBounds = it },
                 onAdd = { showCreateAlbum = true },
                 onAddPositioned = { newAlbumAnchorCenter = it },
-            )
-        }
-    }
-}
-
-@Composable
-private fun AlbumActionDialog(
-    album: Album,
-    isPinned: Boolean,
-    onTogglePin: () -> Unit,
-    onMove: () -> Unit,
-    onHide: () -> Unit,
-    onDelete: () -> Unit,
-    onDismiss: () -> Unit,
-    anchorCenter: Offset? = null,
-) {
-    val accent = LocalDynamicColors.current.accent
-    val deleteTint = Color(0xFFFF453A)
-    AlbumOptionsDialog(title = album.name, onDismiss = onDismiss, anchorCenter = anchorCenter) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AlbumOptionRow(
-                icon = androidx.compose.material.icons.Icons.Rounded.PushPin,
-                iconColor = accent,
-                label = stringResource(if (isPinned) R.string.action_unpin else R.string.action_pin),
-                showChevron = false,
-                onClick = onTogglePin,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-            AlbumOptionRow(
-                icon = Icons.Rounded.SwapVert,
-                iconColor = accent,
-                label = stringResource(R.string.dialog_secure_confirm),
-                showChevron = false,
-                onClick = onMove,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-        }
-        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AlbumOptionRow(
-                icon = androidx.compose.material.icons.Icons.Rounded.VisibilityOff,
-                iconColor = accent,
-                label = stringResource(R.string.action_hide),
-                showChevron = false,
-                onClick = onHide,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-            AlbumOptionRow(
-                icon = Icons.Rounded.Delete,
-                iconColor = deleteTint,
-                label = stringResource(R.string.action_delete),
-                showChevron = false,
-                onClick = onDelete,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun AlbumMoveDialog(
-    album: Album,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onMove: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlbumOptionsDialog(title = stringResource(R.string.action_move_album, album.name), onDismiss = onDismiss) {
-        AlbumOptionRow(
-            icon = Icons.Rounded.ArrowUpward,
-            iconColor = LocalDynamicColors.current.accent,
-            label = stringResource(R.string.action_move_up),
-            enabled = canMoveUp,
-            hasCard = true,
-            onClick = { onMove(-1) },
-        )
-        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-        AlbumOptionRow(
-            icon = Icons.Rounded.ArrowDownward,
-            iconColor = LocalDynamicColors.current.accent,
-            label = stringResource(R.string.action_move_down),
-            enabled = canMoveDown,
-            hasCard = true,
-            onClick = { onMove(1) },
-        )
-    }
-}
-
-@Composable
-private fun AlbumOptionsDialog(
-    title: String,
-    onDismiss: () -> Unit,
-    anchorCenter: Offset? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val currentBackdrop = LocalLiquidGlassContentBackdrop.current ?: LocalLiquidGlassBackdrop.current
-    val dialogContent: @Composable (Modifier) -> Unit = { transformModifier ->
-        LiquidGlassSurface(
-            depth = GlassDepth.MID,
-            shape = RoundedCornerShape(28.dp),
-            backdrop = currentBackdrop,
-            surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
-            saturationOverride = 1.55f,
-            tintAlphaOverride = 0.07f,
-            modifier = Modifier
-                .width(300.dp)
-                .then(transformModifier)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = DesignTokens.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
-                )
-                content()
-            }
-        }
-    }
-
-    if (anchorCenter != null) {
-        com.gorilla.gallery.ui.components.GenieGlassDialog(
-            anchorCenter = anchorCenter,
-            onDismissRequest = onDismiss,
-        ) { genieModifier, _ ->
-            dialogContent(genieModifier)
-        }
-    } else {
-        com.gorilla.gallery.ui.components.AnimatedGlassDialog(
-            onDismissRequest = onDismiss
-        ) { scale ->
-            dialogContent(Modifier.scale(scale))
-        }
-    }
-}
-
-@Composable
-private fun AlbumOptionRow(
-    icon: ImageVector,
-    iconColor: Color,
-    label: String,
-    enabled: Boolean = true,
-    showChevron: Boolean = true,
-    hasCard: Boolean = !showChevron,
-    modifier: Modifier = Modifier.fillMaxWidth(),
-    onClick: () -> Unit,
-) {
-    val haptic = rememberHaptic()
-    val appColors = LocalAppColors.current
-    val alpha = if (enabled) 1f else 0.42f
-    val cardModifier = if (hasCard) {
-        Modifier.background(
-            if (appColors.isDark) Color.White.copy(alpha = 0.07f)
-            else Color.Black.copy(alpha = 0.05f)
-        )
-    } else {
-        Modifier
-    }
-    Row(
-        modifier = modifier
-            .then(if (enabled) Modifier.pressScale(scale = 0.94f) else Modifier)
-            .clip(RoundedCornerShape(14.dp))
-            .then(cardModifier)
-            .clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { haptic(); onClick() },
-            )
-            .padding(horizontal = if (showChevron) 10.dp else 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(iconColor.copy(alpha = 0.18f * alpha)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = iconColor.copy(alpha = alpha), modifier = Modifier.size(19.dp))
-        }
-        Text(
-            text = label,
-            fontSize = if (showChevron) 17.sp else 13.5.sp,
-            lineHeight = if (showChevron) 22.sp else 16.sp,
-            fontWeight = if (showChevron) FontWeight.Normal else FontWeight.Medium,
-            color = appColors.textPrimary.copy(alpha = alpha),
-            maxLines = if (showChevron) 1 else 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = if (showChevron) 10.dp else 8.dp).weight(1f),
-        )
-        if (showChevron) {
-            Icon(
-                Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = appColors.textSecondary.copy(alpha = alpha),
-                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -674,6 +535,9 @@ private fun NewAlbumDialog(
     onCreate: (String) -> Unit,
     onDismiss: () -> Unit,
     anchorCenter: Offset? = null,
+    anchorBounds: Rect? = null,
+    pillContent: (@Composable () -> Unit)? = null,
+    onPillHiddenChange: ((Boolean) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf("") }
     var pendingCreateName by remember { mutableStateOf<String?>(null) }
@@ -691,82 +555,109 @@ private fun NewAlbumDialog(
         }
     }
 
-    val dialogContent: @Composable (Modifier, () -> Unit) -> Unit = { transformModifier, dismiss ->
-        LiquidGlassSurface(
-            depth = GlassDepth.MID,
-            shape = RoundedCornerShape(28.dp),
-            backdrop = currentBackdrop,
-            surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
-            saturationOverride = 1.55f,
-            tintAlphaOverride = 0.07f,
+    val innerContent: @Composable (() -> Unit) -> Unit = { dismiss ->
+        Column(
             modifier = Modifier
                 .width(300.dp)
-                .then(transformModifier)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
+                .padding(28.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(28.dp),
+            Text(
+                text = stringResource(R.string.dialog_new_album_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = DesignTokens.TextPrimary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Box(Modifier.height(18.dp))
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.dialog_album_name_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Box(Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.dialog_new_album_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = DesignTokens.TextPrimary,
-                    modifier = Modifier.fillMaxWidth(),
+                com.gorilla.gallery.ui.components.DialogPillButton(
+                    text = stringResource(R.string.dialog_cancel),
+                    onClick = dismiss
                 )
-
-                Box(Modifier.height(18.dp))
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.dialog_album_name_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
+                Box(Modifier.width(8.dp))
+                com.gorilla.gallery.ui.components.DialogPillButton(
+                    text = stringResource(R.string.action_create),
+                    enabled = canCreate,
+                    onClick = {
+                        pendingCreateName = name
+                        dismiss()
+                    },
+                    isPrimary = true,
+                    textColor = accent
                 )
-
-                Box(Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    com.gorilla.gallery.ui.components.DialogPillButton(
-                        text = stringResource(R.string.dialog_cancel),
-                        onClick = dismiss
-                    )
-                    Box(Modifier.width(8.dp))
-                    com.gorilla.gallery.ui.components.DialogPillButton(
-                        text = stringResource(R.string.action_create),
-                        enabled = canCreate,
-                        onClick = {
-                            pendingCreateName = name
-                            dismiss()
-                        },
-                        isPrimary = true,
-                        textColor = accent
-                    )
-                }
             }
         }
     }
 
-    if (anchorCenter != null) {
+    if (anchorBounds != null) {
+        com.gorilla.gallery.ui.components.MorphingGlassDialog(
+            anchorBounds = anchorBounds,
+            onDismissRequest = handleDismiss,
+            backdrop = currentBackdrop,
+            surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
+            pillContent = pillContent,
+            onPillHiddenChange = onPillHiddenChange,
+            content = innerContent,
+        )
+    } else if (anchorCenter != null) {
         com.gorilla.gallery.ui.components.GenieGlassDialog(
             anchorCenter = anchorCenter,
             onDismissRequest = handleDismiss,
         ) { genieModifier, dismiss ->
-            dialogContent(genieModifier, dismiss)
+            LiquidGlassSurface(
+                depth = GlassDepth.MID,
+                shape = RoundedCornerShape(28.dp),
+                backdrop = currentBackdrop,
+                surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
+                saturationOverride = 1.55f,
+                tintAlphaOverride = 0.07f,
+                modifier = Modifier
+                    .then(genieModifier)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                innerContent(dismiss)
+            }
         }
     } else {
         com.gorilla.gallery.ui.components.AnimatedGlassDialog(
             onDismissRequest = handleDismiss
         ) { scale ->
-            dialogContent(Modifier.scale(scale), handleDismiss)
+            LiquidGlassSurface(
+                depth = GlassDepth.MID,
+                shape = RoundedCornerShape(28.dp),
+                backdrop = currentBackdrop,
+                surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
+                saturationOverride = 1.55f,
+                tintAlphaOverride = 0.07f,
+                modifier = Modifier
+                    .scale(scale)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                innerContent(handleDismiss)
+            }
         }
     }
 }
@@ -774,7 +665,8 @@ private fun NewAlbumDialog(
 @Composable
 private fun AlbumsTitle(
     onSortClick: () -> Unit,
-    onSortPositioned: (Offset) -> Unit,
+    isSortOpen: Boolean,
+    onSortPositioned: (Rect) -> Unit,
     onAdd: () -> Unit,
     onAddPositioned: (Offset) -> Unit,
 ) {
@@ -801,73 +693,92 @@ private fun AlbumsTitle(
         Row(
             modifier = Modifier
                 .padding(bottom = 4.dp)
+                .onGloballyPositioned { coords ->
+                    onSortPositioned(coords.boundsInWindow())
+                }
+                .graphicsLayer { alpha = if (isSortOpen) 0f else 1f }
                 .background(appColors.bgSurface.copy(alpha = 0.9f), RoundedCornerShape(25.dp))
-                .border(1.dp, appColors.borderGlass, RoundedCornerShape(25.dp))
-                .padding(2.5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .border(1.dp, appColors.borderGlass, RoundedCornerShape(25.dp)),
         ) {
-            // Sort Icon
-            Box(
-                modifier = Modifier
-                    .onGloballyPositioned { coords ->
-                        onSortPositioned(coords.boundsInWindow().center)
-                    }
-                    .pressScale(0.94f)
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp))
-                    .background(appColors.textPrimary.copy(alpha = 0.08f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onSortClick,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = R.drawable.ic_sort_custom),
-                    contentDescription = stringResource(R.string.header_sort),
-                    tint = appColors.textPrimary.copy(alpha = 0.85f),
-                    modifier = Modifier.size(14.dp),
-                )
-            }
+            AlbumsToolsPillContent(
+                onSortClick = onSortClick,
+                onAdd = onAdd,
+                onAddPositioned = onAddPositioned,
+            )
+        }
+    }
+}
 
-            // New Album Button
-            Row(
-                modifier = Modifier
-                    .onGloballyPositioned { coords ->
-                        onAddPositioned(coords.boundsInWindow().center)
-                    }
-                    .pressScale(0.94f)
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
-                    .background(accent.copy(alpha = 0.15f))
-                    .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onAdd,
-                    )
-                    .padding(start = 9.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.dialog_new_album_title),
-                    tint = accent,
-                    modifier = Modifier.size(14.dp),
+@Composable
+private fun AlbumsToolsPillContent(
+    onSortClick: () -> Unit,
+    onAdd: () -> Unit,
+    onAddPositioned: (Offset) -> Unit,
+) {
+    val appColors = LocalAppColors.current
+    val accent = LocalDynamicColors.current.accent
+    Row(
+        modifier = Modifier.padding(2.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        // Sort Icon
+        Box(
+            modifier = Modifier
+                .pressScale(0.94f)
+                .size(32.dp)
+                .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                .background(appColors.textPrimary.copy(alpha = 0.08f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onSortClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = R.drawable.ic_sort_custom),
+                contentDescription = stringResource(R.string.header_sort),
+                tint = appColors.textPrimary.copy(alpha = 0.85f),
+                modifier = Modifier.size(14.dp),
+            )
+        }
+
+        // New Album Button
+        Row(
+            modifier = Modifier
+                .onGloballyPositioned { coords ->
+                    onAddPositioned(coords.boundsInWindow().center)
+                }
+                .pressScale(0.94f)
+                .height(32.dp)
+                .clip(RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
+                .background(accent.copy(alpha = 0.15f))
+                .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onAdd,
                 )
-                Text(
-                    text = stringResource(R.string.action_new),
-                    color = accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.01.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+                .padding(start = 9.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.dialog_new_album_title),
+                tint = accent,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = stringResource(R.string.action_new),
+                color = accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.01.sp,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }

@@ -158,16 +158,24 @@ class MediaStoreRepository(
         val recent = queryRecent(RECENT_WINDOW)
         if (recent.isEmpty() && mediaDao.count() > 0) return@withContext emptyList()
 
-        val stamps = mediaDao.getStamps().associate { it.id to it.dateModifiedSec }
-        val changed = recent.filter { stamps[it.id] != it.dateModifiedSec }
+        val rawStamps = mediaDao.getStamps()
+        val stamps = rawStamps.associateBy { it.id }
+        val hasBrokenCachedDates = rawStamps.any { it.dateTakenMs < MIN_VALID_DATE_MS }
+        val changed = recent.filter {
+            val prev = stamps[it.id]
+            prev == null || prev.dateModifiedSec != it.dateModifiedSec || (prev.dateTakenMs < MIN_VALID_DATE_MS && it.dateTakenMs >= MIN_VALID_DATE_MS)
+        }
 
-        // If EVERY row in the window is unknown, a bulk import may extend past the window — fall
-        // back to a full scan so nothing is missed. The common single-capture case never hits this.
-        if (changed.isNotEmpty() && changed.size == recent.size && recent.isNotEmpty()) {
+        // If EVERY row in the window is unknown, or cached rows have pre-1980/0 dates to heal,
+        // fall back to a full scan so nothing is missed.
+        if (hasBrokenCachedDates || (changed.isNotEmpty() && changed.size == recent.size && recent.isNotEmpty())) {
             val fresh = queryAll()
             if (fresh.isEmpty() && mediaDao.count() > 0) return@withContext emptyList()
-            val freshStamps = mediaDao.getStamps().associate { it.id to it.dateModifiedSec }
-            val fullChanged = fresh.filter { freshStamps[it.id] != it.dateModifiedSec }
+            val freshStamps = mediaDao.getStamps().associateBy { it.id }
+            val fullChanged = fresh.filter {
+                val prev = freshStamps[it.id]
+                prev == null || prev.dateModifiedSec != it.dateModifiedSec || (prev.dateTakenMs < MIN_VALID_DATE_MS && it.dateTakenMs >= MIN_VALID_DATE_MS)
+            }
             if (fullChanged.isNotEmpty()) mediaDao.upsertAll(fullChanged.map { MediaEntity.from(it) })
             val freshIds = fresh.map { it.id }.toHashSet()
             val removed = freshStamps.keys.filter { it !in freshIds }
@@ -192,8 +200,11 @@ class MediaStoreRepository(
     private suspend fun fullReconcile(): Int {
         val fresh = queryAll()
         if (fresh.isEmpty() && mediaDao.count() > 0) return 0
-        val stamps = mediaDao.getStamps().associate { it.id to it.dateModifiedSec }
-        val changed = fresh.filter { stamps[it.id] != it.dateModifiedSec }
+        val stamps = mediaDao.getStamps().associateBy { it.id }
+        val changed = fresh.filter {
+            val prev = stamps[it.id]
+            prev == null || prev.dateModifiedSec != it.dateModifiedSec || (prev.dateTakenMs < MIN_VALID_DATE_MS && it.dateTakenMs >= MIN_VALID_DATE_MS)
+        }
         if (changed.isNotEmpty()) mediaDao.upsertAll(changed.map { MediaEntity.from(it) })
         val freshIds = fresh.map { it.id }.toHashSet()
         val removed = stamps.keys.filter { it !in freshIds }
@@ -268,15 +279,29 @@ class MediaStoreRepository(
                 }
                 val dateAdded = c.getLong(addedC)
                 val dateModified = c.getLong(modC)
-                val fallbackDate = if (dateModified > 0 && dateModified < dateAdded) dateModified else dateAdded
-                val dateTaken = c.getLong(takenC).takeIf { it > 0 } ?: (fallbackDate * 1000)
+                val absPath = c.getString(dataC) ?: ""
+                val rawTaken = c.getLong(takenC)
+                val normalizedTaken = when {
+                    rawTaken >= MIN_VALID_DATE_MS -> rawTaken
+                    rawTaken in 315_532_800L..9_999_999_999L -> rawTaken * 1000L
+                    else -> 0L
+                }
+                val dateAddedMs = (dateAdded * 1000L).takeIf { it >= MIN_VALID_DATE_MS } ?: 0L
+                val dateModifiedMs = (dateModified * 1000L).takeIf { it >= MIN_VALID_DATE_MS } ?: 0L
+                val fallbackDateMs = when {
+                    dateAddedMs > 0L -> dateAddedMs
+                    dateModifiedMs > 0L -> dateModifiedMs
+                    else -> absPath.takeIf { it.isNotBlank() }?.let {
+                        java.io.File(it).lastModified().takeIf { lm -> lm >= MIN_VALID_DATE_MS }
+                    } ?: 0L
+                }
+                val dateTaken = if (normalizedTaken > 0L) normalizedTaken else fallbackDateMs
                 val sizeBytes = c.getLong(sizeC)
                 val rawDuration = if (isVideo) c.getLong(durC) else 0L
                 // Heuristic to fix corrupt MediaStore durations (e.g. 1-frame MP4s incorrectly tagged as 13 hours)
                 // A video under 1MB claiming to be over 1 minute is mathematically impossible with standard codecs.
                 val durationMs = if (isVideo && sizeBytes < 1_000_000 && rawDuration > 60_000) 0L else rawDuration
                 val itemUri = ContentUris.withAppendedId(collectionUri, id)
-                val absPath = c.getString(dataC) ?: ""
                 val displayNameStr = c.getString(nameC) ?: "Unknown"
                 val mimeStr = c.getString(mimeC) ?: if (isVideo) "video/*" else "image/*"
                 val isSvgRow = displayNameStr.endsWith(".svg", ignoreCase = true) || mimeStr.equals("image/svg+xml", ignoreCase = true)
@@ -643,6 +668,8 @@ class MediaStoreRepository(
     }
 
     companion object {
+        // Dates before Jan 1, 1980 (e.g. 0L / 1970 epoch) are treated as missing so downloads fall back to dateAdded/dateModified.
+        private const val MIN_VALID_DATE_MS = 315_532_800_000L
         // How many most-recently-modified rows the incremental scan reads. Comfortably covers any
         // realistic single-capture/burst; larger bulk imports trigger a full-scan fallback.
         private const val RECENT_WINDOW = 200

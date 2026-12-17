@@ -6,10 +6,10 @@
     <string name="nav_search">Szukaj</string>
     <string name="nav_settings">Ustawienia</string>
     <string name="notification_channel_name">Powiadomienia o nowych multimediach</string>
-    <string name="notification_title_single">Dodano nowe zdjęcie</string>
-    <string name="notification_title_multi">Dodano nowe zdjęcia</string>
-    <string name="notification_added_single">Nowe zdjęcie zostało dodane do galerii.</string>
-    <string name="notification_added_multi">Dodano %1$d nowych zdjęć do galerii.</string>
+    <string name="notification_title_single">Dodano nowy element</string>
+    <string name="notification_title_multi">Dodano nowe elementy</string>
+    <string name="notification_added_single">Nowy element został dodany do galerii.</string>
+    <string name="notification_added_multi">%1$d nowych elementów zostało dodanych do galerii.</string>
 
     <!-- Biometrics -->
     <string name="biometric_unlock_title">Odblokuj Bezpieczny Folder</string>
@@ -31,6 +31,9 @@
     <string name="dialog_secure_prompt_single">Przenieść 1 element do Bezpiecznego Folderu? Zostanie ukryty z głównej osi czasu i albumów.</string>
     <string name="dialog_secure_prompt_multi">Przenieść %1$d elementów do Bezpiecznego Folderu? Zostaną ukryte z głównej osi czasu i albumów.</string>
     <string name="dialog_secure_confirm">Przenieś</string>
+    <string name="dialog_unsecure_title">Przenieść z Bezpiecznego folderu?</string>
+    <string name="dialog_unsecure_prompt_single">Przenieść 1 element z Bezpiecznego folderu? Będzie widoczny w głównej galerii i albumach.</string>
+    <string name="dialog_unsecure_prompt_multi">Przenieść %1$d elementów z Bezpiecznego folderu? Będą widoczne w głównej galerii i albumach.</string>
     <string name="date_today">Dzisiaj</string>
     <string name="date_yesterday">Wczoraj</string>
 
@@ -150,13 +153,19 @@
     <string name="action_pip">Obraz w obrazie</string>
     <string name="action_set_wallpaper">Ustaw tapetę</string>
     <string name="toast_moved_to_trash">Przeniesiono do Kosza</string>
+    <string name="toast_moved_to_trash_single">Przeniesiono 1 element do Kosza</string>
+    <string name="toast_moved_to_trash_multi">Przeniesiono %1$d elementów do Kosza</string>
     <string name="toast_deleted_permanently">Usunięto trwale</string>
+    <string name="toast_deleted_permanently_single">Trwale usunięto 1 element</string>
+    <string name="toast_deleted_permanently_multi">Trwale usunięto %1$d elementów</string>
     <string name="toast_copied_clipboard">Skopiowano do schowka</string>
     <string name="toast_copy_failed">Nie udało się skopiować</string>
     <string name="toast_wallpaper_opening">Otwieranie wyboru tapety…</string>
     <string name="toast_wallpaper_set_home">Ustawiono tapetę na ekranie głównym</string>
     <string name="toast_wallpaper_failed">Nie udało się ustawić tapety</string>
     <string name="toast_moved_to_secure">Przeniesiono do Bezpiecznego Folderu</string>
+    <string name="toast_moved_to_secure_single">Przeniesiono 1 element do Bezpiecznego folderu</string>
+    <string name="toast_moved_to_secure_multi">Przeniesiono %1$d elementów do Bezpiecznego folderu</string>
     <string name="toast_restored_from_secure">Przywrócono do galerii</string>
     <string name="toast_metadata_updated">Zaktualizowano metadane</string>
     <string name="toast_metadata_failed">Nie udało się zaktualizować metadanych</string>
@@ -257,6 +266,7 @@
     <string name="action_overwrite">Nadpisz</string>
     <string name="dialog_overwrite_title">Nadpisać oryginał?</string>
     <string name="dialog_overwrite_message">Spowoduje to trwałe zastąpienie oryginalnego zdjęcia wersją edytowaną.</string>
+    <string name="dialog_overwrite_video_message">Spowoduje to trwałe zastąpienie oryginalnego filmu edytowaną wersją.</string>
     <string name="text_settings_title">Ustawienia tekstu</string>
     <string name="font_style">Styl czcionki</string>
     <string name="font_weight">Grubość czcionki</string>
@@ -318,6 +328,7 @@
     <string name="theme_amoled">AMOLED</string>
     <string name="accent_color_title">Kolor akcentu</string>
     <string name="accent_adaptive">Adaptacyjny</string>
+    <string name="accent_monochrome">Monochromatyczny</string>
     <string name="accent_red">Czerwony</string>
     <string name="accent_crimson">Karmazynowy</string>
     <string name="accent_rose">Różany</string>
@@ -444,6 +455,10 @@
     <string name="action_unpin">Odepnij</string>
     <string name="toast_pin_limit">Możesz przypiąć maksymalnie 4 albumy</string>
     <string name="toast_added_to_favorites">Dodano do ulubionych</string>
+    <string name="toast_added_to_favorites_single">Dodano 1 element do ulubionych</string>
+    <string name="toast_added_to_favorites_multi">Dodano %1$d elementów do ulubionych</string>
+    <string name="toast_removed_from_favorites_single">Usunięto 1 element z ulubionych</string>
+    <string name="toast_removed_from_favorites_multi">Usunięto %1$d elementów z ulubionych</string>
     <string name="action_select_all">Zaznacz wszystko</string>
     <string name="action_deselect_all">Odznacz wszystko</string>
     <string name="selection_count">Zaznaczono: %1$d</string>

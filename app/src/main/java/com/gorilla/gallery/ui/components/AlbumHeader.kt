@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -85,10 +86,113 @@ fun AlbumHeader(
     var isMenuOpen by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
-    var sortAnchorCenter by remember { mutableStateOf<Offset?>(null) }
+    var hideSortPill by remember { mutableStateOf(false) }
+    var sortAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     var moreAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     val showAlbumFilterRow = com.gorilla.gallery.ui.theme.LocalAppSettings.current.showAlbumFilterRow
-    
+
+    val pillInnerContent: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .height(42.dp)
+                .padding(horizontal = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.5.dp)
+        ) {
+            if (onCustomAction != null && customActionText != null) {
+                Box(
+                    modifier = Modifier
+                        .pressScale(0.94f)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                        .background(accentColor.copy(alpha = 0.15f))
+                        .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onCustomAction() }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = customActionText,
+                        color = accentColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.01.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+            } else if (onSelectToggle != null) {
+                Box(
+                    modifier = Modifier
+                        .pressScale(0.94f)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                        .background(accentColor.copy(alpha = 0.15f))
+                        .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onSelectToggle() }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isSelectionMode) stringResource(R.string.dialog_cancel) else stringResource(R.string.action_select),
+                        color = accentColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.01.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            val hasStartAction = (onCustomAction != null && customActionText != null) || (onSelectToggle != null)
+            Box(
+                modifier = Modifier
+                    .pressScale(0.94f)
+                    .size(36.dp)
+                    .clip(if (hasStartAction) RoundedCornerShape(6.dp) else RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
+                    .background(appColors.textPrimary.copy(alpha = 0.08f))
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSortDialog = true },
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = com.gorilla.gallery.R.drawable.ic_sort_custom),
+                    contentDescription = stringResource(R.string.header_sort),
+                    tint = appColors.textPrimary.copy(alpha = 0.85f),
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+
+            if (headerActions != null) {
+                headerActions()
+            }
+
+            if (showMoreMenu) {
+                Box(
+                    modifier = Modifier
+                        .onGloballyPositioned { coords ->
+                            moreAnchorBounds = coords.boundsInWindow()
+                        }
+                        .pressScale(0.94f)
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp))
+                        .background(appColors.textPrimary.copy(alpha = 0.08f))
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { isMenuOpen = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = stringResource(R.string.header_more),
+                        tint = appColors.textPrimary.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -164,119 +268,35 @@ fun AlbumHeader(
                 }
             }
             
-            Row(
+            Box(
                 modifier = Modifier
-                    .height(42.dp)
+                    .onGloballyPositioned { coords ->
+                        sortAnchorBounds = coords.boundsInWindow()
+                    }
+                    .graphicsLayer { alpha = if (hideSortPill) 0f else 1f }
                     .background(appColors.bgSurface.copy(alpha = 0.9f), RoundedCornerShape(21.dp))
-                    .border(1.dp, appColors.borderGlass, RoundedCornerShape(21.dp))
-                    .padding(horizontal = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.5.dp)
+                    .border(1.dp, appColors.borderGlass, RoundedCornerShape(21.dp)),
             ) {
-                if (onCustomAction != null && customActionText != null) {
-                    Box(
-                        modifier = Modifier
-                            .pressScale(0.94f)
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
-                            .background(accentColor.copy(alpha = 0.15f))
-                            .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
-                            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onCustomAction() }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = customActionText,
-                            color = accentColor,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.01.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                    }
-                } else if (onSelectToggle != null) {
-                    Box(
-                        modifier = Modifier
-                            .pressScale(0.94f)
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
-                            .background(accentColor.copy(alpha = 0.15f))
-                            .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
-                            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onSelectToggle() }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (isSelectionMode) stringResource(R.string.dialog_cancel) else stringResource(R.string.action_select),
-                            color = accentColor,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.01.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                
-                val hasStartAction = (onCustomAction != null && customActionText != null) || (onSelectToggle != null)
-                Box(
-                    modifier = Modifier
-                        .onGloballyPositioned { coords ->
-                            sortAnchorCenter = coords.boundsInWindow().center
-                        }
-                        .pressScale(0.94f)
-                        .size(36.dp)
-                        .clip(if (hasStartAction) RoundedCornerShape(6.dp) else RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp))
-                        .background(appColors.textPrimary.copy(alpha = 0.08f))
-                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSortDialog = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = com.gorilla.gallery.R.drawable.ic_sort_custom),
-                        contentDescription = stringResource(R.string.header_sort),
-                        tint = appColors.textPrimary.copy(alpha = 0.85f),
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                
-                if (headerActions != null) {
-                    headerActions()
-                }
-
-                if (showMoreMenu) {
-                    Box(
-                        modifier = Modifier
-                            .onGloballyPositioned { coords ->
-                                moreAnchorBounds = coords.boundsInWindow()
-                            }
-                            .pressScale(0.94f)
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp))
-                            .background(appColors.textPrimary.copy(alpha = 0.08f))
-                            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { isMenuOpen = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = stringResource(R.string.header_more),
-                            tint = appColors.textPrimary.copy(alpha = 0.85f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
+                pillInnerContent()
             }
         }
         
         val context = androidx.compose.ui.platform.LocalContext.current
         if (showRenameDialog) {
             var newName by remember { mutableStateOf(title) }
+            var pendingRename by remember { mutableStateOf<String?>(null) }
             val canCreate = newName.isNotBlank()
             com.gorilla.gallery.ui.components.AnimatedGlassDialog(
-                onDismissRequest = { showRenameDialog = false }
+                onDismissRequest = {
+                    val toRename = pendingRename
+                    pendingRename = null
+                    showRenameDialog = false
+                    if (toRename != null) {
+                        onRenameAlbum?.invoke(toRename)
+                    }
+                }
             ) { scale ->
+                val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
                 com.gorilla.gallery.ui.theme.LiquidGlassSurface(
                     depth = com.gorilla.gallery.ui.theme.GlassDepth.MID,
                     shape = RoundedCornerShape(28.dp),
@@ -300,13 +320,19 @@ fun AlbumHeader(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                                 com.gorilla.gallery.ui.components.DialogPillButton(
                                     text = stringResource(R.string.dialog_cancel),
-                                    onClick = { showRenameDialog = false }
+                                    onClick = { dismissDialog?.invoke() ?: run { showRenameDialog = false } }
                                 )
                                 Box(Modifier.width(8.dp))
                                 com.gorilla.gallery.ui.components.DialogPillButton(
                                     text = stringResource(R.string.action_rename),
                                     enabled = canCreate,
-                                    onClick = { showRenameDialog = false; android.widget.Toast.makeText(context, context.getString(R.string.toast_album_renamed, newName), android.widget.Toast.LENGTH_SHORT).show(); onRenameAlbum?.invoke(newName) },
+                                    onClick = {
+                                        pendingRename = newName
+                                        dismissDialog?.invoke() ?: run {
+                                            showRenameDialog = false
+                                            onRenameAlbum?.invoke(newName)
+                                        }
+                                    },
                                     isPrimary = true,
                                     textColor = accentColor
                                 )
@@ -320,11 +346,13 @@ fun AlbumHeader(
             com.gorilla.gallery.ui.components.SortAndOrderDialog(
                 sortMode = sortMode,
                 sortAscending = sortAscending,
-                onDismissRequest = { showSortDialog = false },
+                onDismissRequest = { showSortDialog = false; hideSortPill = false },
                 onSortModeChange = { mode -> onSortModeChange?.invoke(mode) },
                 onSortAscendingChange = { asc -> onSortAscendingChange?.invoke(asc) },
                 backdrop = backdrop,
-                anchorCenter = sortAnchorCenter,
+                anchorBounds = sortAnchorBounds,
+                pillContent = pillInnerContent,
+                onPillHiddenChange = { hideSortPill = it },
             )
         }
 

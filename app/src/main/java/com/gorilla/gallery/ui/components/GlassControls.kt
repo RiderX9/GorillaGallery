@@ -26,6 +26,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -308,11 +309,12 @@ fun GlassSwitchRow(
                         Text(subtitle, fontSize = 13.sp, color = LocalAppColors.current.textSecondary, modifier = Modifier.padding(top = 2.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                val thumbOffset by animateFloatAsState(if (checked) 20f else 0f, SpringSpecs.Standard, label = "thumb")
+                val thumbOffset by animateFloatAsState(if (checked) 18f else 0f, SpringSpecs.Standard, label = "thumb")
                 val trackColor by animateColorAsState(
                     if (checked) accent.copy(alpha = 0.9f) else if (LocalAppColors.current.isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f),
                     SpringSpecs.ColorSpring, label = "track",
                 )
+                val thumbColor = if (checked && accent.luminance() > 0.7f) Color(0xFF141418) else Color.White
                 Box(
                     Modifier
                         .size(width = 46.dp, height = 28.dp)
@@ -325,7 +327,7 @@ fun GlassSwitchRow(
                             .offset { androidx.compose.ui.unit.IntOffset(thumbOffset.dp.roundToPx(), 0) }
                             .size(20.dp)
                             .clip(CircleShape)
-                            .background(Color.White),
+                            .background(thumbColor),
                     )
                 }
             }
