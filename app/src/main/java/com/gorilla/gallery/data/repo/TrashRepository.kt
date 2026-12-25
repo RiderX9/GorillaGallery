@@ -39,34 +39,44 @@ class TrashRepository(
     suspend fun prepareTrash(items: List<MediaItem>): TrashPrep = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val trashIds = ArrayList<String>()
-        for (item in items) {
-            val id = UUID.randomUUID().toString()
-            val ext = MediaIo.extOf(item.mimeType, if (item.isVideo) "mp4" else "jpg")
-            val file = File(dir, "$id.$ext")
-            MediaIo.copyUriToFile(context.contentResolver, item.uri, file)
-            dao.insert(
-                TrashEntity(
-                    id = id,
-                    internalPath = file.absolutePath,
-                    displayName = item.displayName,
-                    mimeType = item.mimeType,
-                    type = item.type.name,
-                    originalRelativePath = item.relativePath,
-                    dateTakenMs = item.dateTakenMs,
-                    sizeBytes = item.sizeBytes,
-                    width = item.width,
-                    height = item.height,
-                    durationMs = item.durationMs,
-                    deletedAtMs = System.currentTimeMillis(),
-                ),
+        try {
+            for (item in items) {
+                val id = UUID.randomUUID().toString()
+                val ext = MediaIo.extOf(item.mimeType, if (item.isVideo) "mp4" else "jpg")
+                val file = File(dir, "$id.$ext")
+                try {
+                    MediaIo.copyUriToFile(context.contentResolver, item.uri, file)
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
+                }
+                dao.insert(
+                    TrashEntity(
+                        id = id,
+                        internalPath = file.absolutePath,
+                        displayName = item.displayName,
+                        mimeType = item.mimeType,
+                        type = item.type.name,
+                        originalRelativePath = item.relativePath,
+                        dateTakenMs = item.dateTakenMs,
+                        sizeBytes = item.sizeBytes,
+                        width = item.width,
+                        height = item.height,
+                        durationMs = item.durationMs,
+                        deletedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+                trashIds += id
+            }
+            TrashPrep(
+                sender = mediaRepo.createDeleteRequest(items.map { it.uri }),
+                mediaIds = items.map { it.id },
+                trashIds = trashIds,
             )
-            trashIds += id
+        } catch (e: Exception) {
+            rollback(trashIds)
+            throw e
         }
-        TrashPrep(
-            sender = mediaRepo.createDeleteRequest(items.map { it.uri }),
-            mediaIds = items.map { it.id },
-            trashIds = trashIds,
-        )
     }
 
     /** User approved deletion: drop the now-gone originals from the media cache. */
@@ -103,7 +113,12 @@ class TrashRepository(
                     ),
                 )
                 try {
-                    java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName).delete()
+                    val targetFile = if (item.absolutePath.isNotBlank()) {
+                        File(item.absolutePath)
+                    } else {
+                        java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName)
+                    }
+                    targetFile.delete()
                     context.contentResolver.delete(item.uri, null, null)
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -127,7 +142,12 @@ class TrashRepository(
     suspend fun directDeleteForeverOriginals(items: List<MediaItem>) = withContext(Dispatchers.IO) {
         for (item in items) {
             try {
-                java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName).delete()
+                val targetFile = if (item.absolutePath.isNotBlank()) {
+                    File(item.absolutePath)
+                } else {
+                    java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName)
+                }
+                targetFile.delete()
                 context.contentResolver.delete(item.uri, null, null)
                 
             } catch (e: Exception) {

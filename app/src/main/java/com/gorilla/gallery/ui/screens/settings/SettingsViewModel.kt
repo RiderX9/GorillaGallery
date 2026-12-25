@@ -55,6 +55,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setShowScrollbar(v: Boolean) = viewModelScope.launch { repo.setShowScrollbar(v) }
     fun setAutoHideBottomBar(v: Boolean) = viewModelScope.launch { repo.setAutoHideBottomBar(v) }
     fun setShowAlbumFilterRow(v: Boolean) = viewModelScope.launch { repo.setShowAlbumFilterRow(v) }
+    fun setFrostedTopHeader(v: Boolean) = viewModelScope.launch { repo.setFrostedTopHeader(v) }
 
     fun setSecureEnabled(v: Boolean) = viewModelScope.launch { repo.setSecureFolderEnabled(v) }
     fun setBiometricUnlock(v: Boolean) = viewModelScope.launch { repo.setBiometricUnlock(v) }

@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Photos</string>
+    <string name="nav_photos">Library</string>
     <string name="nav_albums">Albums</string>
     <string name="nav_search">Search</string>
     <string name="nav_settings">Settings</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">No photos yet</string>
     <string name="timeline_no_photos_subtitle">Take a picture or import media to see your timeline come alive.</string>
-    <string name="timeline_header_photos">Photos</string>
+    <string name="timeline_header_photos">Library</string>
     <string name="timeline_count_photos_videos">%1$s Photos, %2$s Videos</string>
     <string name="action_import">Import</string>
     <string name="dialog_delete_title_single">Delete Item?</string>
@@ -60,16 +60,21 @@
     <string name="action_create">Create</string>
     <string name="dialog_delete_album_title">Delete Album</string>
     <string name="dialog_delete_album_message">Are you sure you want to remove \"%1$s\" from Albums? Your photos and videos will not be deleted.</string>
-    <string name="action_move_album">Move to Album</string>
+    <string name="dialog_delete_album_empty_message">Are you sure you want to delete the empty album \"%1$s\"?</string>
+    <string name="dialog_delete_album_trash_one">Delete \"%1$s\" and move its 1 item to the Trash Bin?</string>
+    <string name="dialog_delete_album_trash_many">Delete \"%1$s\" and move its %2$d items to the Trash Bin?</string>
+    <string name="dialog_delete_album_permanent_one">Permanently delete \"%1$s\" and its 1 item? This cannot be undone.</string>
+    <string name="dialog_delete_album_permanent_many">Permanently delete \"%1$s\" and its %2$d items? This cannot be undone.</string>
+    <string name="action_move_album">Move %1$s</string>
     <string name="action_move_up">Move Up</string>
     <string name="action_move_down">Move Down</string>
     <string name="action_rename">Rename</string>
     <string name="dialog_rename_album_title">Rename Album</string>
     <string name="dialog_new_name_hint">New Name</string>
     <string name="dialog_name_hint">Name</string>
-    <string name="toast_album_created">Created "%1$s"</string>
-    <string name="toast_album_deleted">Deleted "%1$s"</string>
-    <string name="toast_album_moved">Moved %1$d item(s) to %2$s</string>
+    <string name="toast_album_created">Created \"%1$s\"</string>
+    <string name="toast_album_deleted">Deleted \"%1$s\"</string>
+    <string name="toast_album_moved">Moved %1$d items to %2$s</string>
     <string name="toast_album_reordered">Album moved</string>
     <string name="toast_album_renamed">Renamed to %1$s</string>
     <string name="album_empty_title">Empty album</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">RECYCLE BIN</string>
     <string name="action_empty_trash">Empty Trash</string>
     <string name="dialog_empty_trash_title">Empty Trash?</string>
-    <string name="dialog_empty_trash_message">Permanently delete %1$d item(s)? This action cannot be undone.</string>
+    <string name="dialog_empty_trash_message">Permanently delete %1$d items? This action cannot be undone.</string>
     <string name="dialog_empty_trash_confirm">Empty Trash</string>
 
     <!-- Favorites Screen -->
@@ -103,7 +108,7 @@
     <string name="search_title">Search</string>
     <string name="action_clear">Clear</string>
     <string name="search_no_results_title">No matches</string>
-    <string name="search_no_results_message">Nothing matched "%1$s". Try a file name, folder, date, or type like "video".</string>
+    <string name="search_no_results_message">Nothing matched \"%1$s\". Try a file name, folder, date, or type like \"video\".</string>
     <string name="search_categories_eyebrow">BROWSE</string>
     <string name="search_categories_title">Categories</string>
     <string name="search_subjects_eyebrow">ON-DEVICE AI</string>
@@ -194,7 +199,7 @@
     <string name="metadata_time">Time</string>
     <string name="metadata_pick_date">Pick Date</string>
     <string name="metadata_pick_time">Pick Time</string>
-    <string name="metadata_search_loc_hint">Search Location (e.g. Paris, Eiffel Tower)</string>
+    <string name="metadata_search_loc_hint">Search Location</string>
     <string name="metadata_selected_coords">Selected: %1$s, %2$s</string>
     <string name="metadata_no_results">No results found.</string>
     <string name="metadata_search_failed">Search failed. Check connection.</string>
@@ -215,7 +220,7 @@
     <string name="exif_iso">ISO</string>
     <string name="exif_focal">Focal Length</string>
     <string name="exif_adjust_date">Adjust Date &amp; Time</string>
-    <string name="action_google_lens">Google Lens</string>
+    <string name="action_google_lens">Search with Google Lens</string>
 
     <!-- Photo Editor -->
     <string name="editor_header">EDIT</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Slide bottom bar out of view when scrolling down in photo grids</string>
     <string name="setting_album_filter_row">Show Album Filter Row</string>
     <string name="setting_album_filter_row_desc">Show the All Media, Photos, and Videos filter row inside albums</string>
+    <string name="setting_frosted_top_header">Frosted Top Header</string>
+    <string name="setting_frosted_top_header_desc">Blur scrolling photos softly behind gallery and album headers</string>
     <string name="setting_secure_folder">Secure Folder</string>
     <string name="setting_secure_folder_desc">Hide photos behind biometrics or a PIN</string>
     <string name="setting_change_pin">Change Secure Folder PIN</string>
@@ -472,11 +479,33 @@
     <string name="share_zipping_status">Zipping %1$d items…</string>
     <string name="share_export_title">Export Album</string>
     <string name="dialog_hide_album_title">Hide Folder</string>
-    <string name="dialog_hide_album_message">Hide "%1$s" and its contents from the gallery? No files will be deleted. You can unhide it anytime in Settings → Hidden Folders.</string>
-    <string name="toast_album_hidden">Hidden "%1$s"</string>
+    <string name="dialog_hide_album_message">Hide \"%1$s\" and its contents from the gallery? No files will be deleted. You can unhide it anytime in Settings → Hidden Folders.</string>
+    <string name="toast_album_hidden">Hidden \"%1$s\"</string>
     <string name="setting_hidden_folders">Hidden Folders</string>
     <string name="setting_hidden_folders_desc">Hide folders and their contents from the gallery</string>
     <string name="setting_hidden_folders_count_one">1 folder hidden</string>
     <string name="setting_hidden_folders_count_other">%1$d folders hidden</string>
     <string name="hidden_folders_empty">No folders found on this device</string>
+    <string name="metadata_search_loc_placeholder">e.g. Paris, Eiffel Tower</string>
+    <string name="info_path">Path</string>
+    <string name="info_date">Date</string>
+    <string name="info_file_info">File info</string>
+    <string name="info_picture_info">Picture info</string>
+    <string name="info_location">Location</string>
+    <string name="info_copy_path">Copy path</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Move</string>
+    <string name="move_title_single">Move 1 item</string>
+    <string name="move_title_multi">Move %1$d items</string>
+    <string name="move_subtitle">Choose a destination</string>
+    <string name="move_new_album">New album</string>
+    <string name="move_album_name_hint">Album name</string>
+    <string name="move_album_current">Current</string>
+    <string name="move_item_count_single">1 item</string>
+    <string name="move_item_count_multi">%1$d items</string>
+    <string name="move_select_album">Select an album</string>
+    <string name="move_confirm_single">Move to %1$s</string>
+    <string name="move_confirm_multi">Move %1$d to %2$s</string>
+    <string name="toast_album_moved_one">Moved 1 item to %1$s</string>
+    <string name="dialog_empty_trash_message_one">Permanently delete 1 item? This action cannot be undone.</string>
 </resources>

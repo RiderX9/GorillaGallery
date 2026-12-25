@@ -19,21 +19,24 @@ fun groupByDate(
     context: Context? = null,
     todayLabel: String = context?.getString(R.string.date_today) ?: "Today",
     yesterdayLabel: String = context?.getString(R.string.date_yesterday) ?: "Yesterday",
+    useDateModified: Boolean = false,
 ): List<MediaSection> {
     if (items.isEmpty()) return emptyList()
     if (granularity == DateGranularity.ALL) {
         return listOf(MediaSection(key = "all", label = "", items = items))
     }
     val locale = Locale.getDefault()
-    val dayFmt = DateTimeFormatter.ofPattern("EEEE, MMM d", locale)
-    val dayFmtYear = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+    val dayFmt = DateTimeFormatter.ofPattern("d MMMM", locale)
+    val dayFmtYear = DateTimeFormatter.ofPattern("d MMMM yyyy", locale)
     val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
+    fun timestampOf(item: MediaItem): Long =
+        if (useDateModified && item.dateModifiedSec > 0L) item.dateModifiedSec * 1000L else item.dateTakenMs
 
     return items
         .groupBy { item ->
-            val date = Instant.ofEpochMilli(item.dateTakenMs).atZone(zone).toLocalDate()
+            val date = Instant.ofEpochMilli(timestampOf(item)).atZone(zone).toLocalDate()
             when (granularity) {
                 DateGranularity.DAY -> date.toString()           // yyyy-MM-dd key
                 DateGranularity.MONTH -> "${date.year}-${date.monthValue}"
@@ -42,7 +45,7 @@ fun groupByDate(
             }
         }
         .map { (key, groupItems) ->
-            val date = Instant.ofEpochMilli(groupItems.first().dateTakenMs).atZone(zone).toLocalDate()
+            val date = Instant.ofEpochMilli(timestampOf(groupItems.first())).atZone(zone).toLocalDate()
             val label = when (granularity) {
                 DateGranularity.DAY -> when {
                     date == today -> todayLabel
@@ -58,9 +61,9 @@ fun groupByDate(
         }
         .let { groups ->
             if (ascending) {
-                groups.sortedBy { it.items.first().dateTakenMs }
+                groups.sortedBy { timestampOf(it.items.first()) }
             } else {
-                groups.sortedByDescending { it.items.first().dateTakenMs }
+                groups.sortedByDescending { timestampOf(it.items.first()) }
             }
         }
 }

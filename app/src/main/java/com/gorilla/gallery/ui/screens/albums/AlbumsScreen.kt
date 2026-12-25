@@ -3,6 +3,8 @@ package com.gorilla.gallery.ui.screens.albums
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.getValue
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,7 +173,22 @@ fun AlbumsScreen(
         }
     }
 
+    val albumsBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(appColors.bgBase)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (settings.frostedTopHeader) {
+                        Modifier
+                            .graphicsLayer {}
+                            .layerBackdrop(albumsBackdrop)
+                            .background(appColors.bgBase)
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
@@ -242,19 +259,36 @@ fun AlbumsScreen(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "mediaTypesHeader", contentType = "header") {
+                val sectionAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (selectedAlbum != null) 0.45f else 1f,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    label = "mediaTypesHeaderAlpha",
+                )
                 SectionHeader(
                     title = stringResource(R.string.albums_header_media_types),
-                    modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring),
+                    modifier = Modifier
+                        .animateItem(placementSpec = SpringSpecs.OffsetSpring)
+                        .graphicsLayer { alpha = sectionAlpha },
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "mediaTypes", contentType = "section") {
-                AlbumsListSection(modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring)) {
+                val sectionAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (selectedAlbum != null) 0.45f else 1f,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    label = "mediaTypesSectionAlpha",
+                )
+                val clearSelection = { selectedAlbumId = null; isMoveMode = false }
+                AlbumsListSection(
+                    modifier = Modifier
+                        .animateItem(placementSpec = SpringSpecs.OffsetSpring)
+                        .graphicsLayer { alpha = sectionAlpha },
+                ) {
                     AlbumListRow(
                         icon = Icons.Rounded.Photo,
                         iconColor = Color(0xFF00C7BE),
                         label = stringResource(R.string.album_photos),
                         count = photoCount,
-                        onClick = onOpenPhotos,
+                        onClick = { if (selectedAlbum != null) clearSelection() else onOpenPhotos() },
                     )
                     AlbumListRow(
                         icon = Icons.Rounded.PlayArrow,
@@ -262,7 +296,7 @@ fun AlbumsScreen(
                         label = stringResource(R.string.album_videos),
                         count = videoCount,
                         dividerBefore = true,
-                        onClick = onOpenVideos,
+                        onClick = { if (selectedAlbum != null) clearSelection() else onOpenVideos() },
                     )
                     AlbumListRow(
                         icon = Icons.Rounded.Face,
@@ -270,7 +304,7 @@ fun AlbumsScreen(
                         label = stringResource(R.string.album_selfies),
                         count = selfieCount,
                         dividerBefore = true,
-                        onClick = onOpenSelfies,
+                        onClick = { if (selectedAlbum != null) clearSelection() else onOpenSelfies() },
                     )
                     AlbumListRow(
                         icon = Icons.Rounded.Screenshot,
@@ -278,7 +312,7 @@ fun AlbumsScreen(
                         label = stringResource(R.string.album_screenshots),
                         count = screenshotCount,
                         dividerBefore = true,
-                        onClick = onOpenScreenshots,
+                        onClick = { if (selectedAlbum != null) clearSelection() else onOpenScreenshots() },
                     )
                     AlbumListRow(
                         icon = Icons.Rounded.Favorite,
@@ -286,25 +320,42 @@ fun AlbumsScreen(
                         label = stringResource(R.string.album_favorites),
                         count = favoriteCount,
                         dividerBefore = true,
-                        onClick = onOpenFavorites,
+                        onClick = { if (selectedAlbum != null) clearSelection() else onOpenFavorites() },
                     )
                 }
             }
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "utilitiesHeader", contentType = "header") {
+                val sectionAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (selectedAlbum != null) 0.45f else 1f,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    label = "utilitiesHeaderAlpha",
+                )
                 SectionHeader(
                     title = stringResource(R.string.albums_header_utilities),
-                    modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring),
+                    modifier = Modifier
+                        .animateItem(placementSpec = SpringSpecs.OffsetSpring)
+                        .graphicsLayer { alpha = sectionAlpha },
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "utilities", contentType = "section") {
-                AlbumsListSection(modifier = Modifier.animateItem(placementSpec = SpringSpecs.OffsetSpring)) {
+                val sectionAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (selectedAlbum != null) 0.45f else 1f,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    label = "utilitiesSectionAlpha",
+                )
+                val clearSelection = { selectedAlbumId = null; isMoveMode = false }
+                AlbumsListSection(
+                    modifier = Modifier
+                        .animateItem(placementSpec = SpringSpecs.OffsetSpring)
+                        .graphicsLayer { alpha = sectionAlpha },
+                ) {
                     AlbumListRow(
                         icon = Icons.Rounded.Edit,
                         iconColor = Color(0xFF30D158),
                         label = stringResource(R.string.album_edited),
                         count = editedCount,
-                        onClick = onOpenEdited,
+                        onClick = { if (selectedAlbum != null) clearSelection() else onOpenEdited() },
                     )
                     if (showSecure) {
                         AlbumListRow(
@@ -320,7 +371,7 @@ fun AlbumsScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                             },
-                            onClick = onOpenSecure,
+                            onClick = { if (selectedAlbum != null) clearSelection() else onOpenSecure() },
                         )
                     }
                     AlbumListRow(
@@ -329,10 +380,11 @@ fun AlbumsScreen(
                         label = stringResource(R.string.album_trash),
                         count = trashItems.size,
                         dividerBefore = true,
-                        onClick = onOpenTrash,
+                        onClick = { if (selectedAlbum != null) clearSelection() else onOpenTrash() },
                     )
                 }
             }
+        }
         }
 
 
@@ -367,7 +419,7 @@ fun AlbumsScreen(
         val deleteLabel = stringResource(R.string.action_delete)
         val moveUpLabel = stringResource(R.string.action_move_up)
         val moveDownLabel = stringResource(R.string.action_move_down)
-        val moveTitle = selectedAlbum?.let { stringResource(R.string.action_move_album) }
+        val moveTitle = selectedAlbum?.let { stringResource(R.string.action_move_album, it.name) }
 
         com.gorilla.gallery.ui.components.BindSelectionDockEffect(
             selectionMode = selectedAlbum != null,
@@ -451,6 +503,7 @@ fun AlbumsScreen(
         }
 
         hideAlbum?.let { album ->
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
             GlassAlertDialog(
                 onDismissRequest = { hideAlbum = null },
                 title = stringResource(R.string.dialog_hide_album_title),
@@ -464,25 +517,50 @@ fun AlbumsScreen(
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { hideAlbum = null },
-                icon = androidx.compose.material.icons.Icons.Rounded.VisibilityOff,
+                anchorBounds = dockAnchor,
             )
         }
 
         deleteAlbum?.let { album ->
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
+            val normalizedTarget = album.relativePath.trim().trimEnd('/').lowercase()
+            val albumItems = app.allMediaItems.value.filter { item ->
+                item.bucketId == album.bucketId ||
+                    (normalizedTarget.isNotEmpty() && item.relativePath.trim().trimEnd('/').lowercase() == normalizedTarget)
+            }
+            val deleteText = when {
+                albumItems.isEmpty() -> stringResource(R.string.dialog_delete_album_empty_message, album.name)
+                settings.moveToTrashByDefaultForDelete -> {
+                    if (albumItems.size == 1) stringResource(R.string.dialog_delete_album_trash_one, album.name)
+                    else stringResource(R.string.dialog_delete_album_trash_many, album.name, albumItems.size)
+                }
+                else -> {
+                    if (albumItems.size == 1) stringResource(R.string.dialog_delete_album_permanent_one, album.name)
+                    else stringResource(R.string.dialog_delete_album_permanent_many, album.name, albumItems.size)
+                }
+            }
             GlassAlertDialog(
                 onDismissRequest = { deleteAlbum = null },
                 title = stringResource(R.string.dialog_delete_album_title),
-                text = stringResource(R.string.dialog_delete_album_message, album.name),
+                text = deleteText,
                 confirmLabel = stringResource(R.string.action_delete),
                 onConfirm = {
-                    vm.deleteAlbumEntry(album)
-                    app.showSnackbar.tryEmit(context.getString(R.string.toast_album_deleted, album.name))
+                    if (albumItems.isEmpty()) {
+                        vm.deleteAlbumEntry(album)
+                        app.showSnackbar.tryEmit(context.getString(R.string.toast_album_deleted, album.name))
+                    } else {
+                        app.moveToTrash(albumItems) { deleted ->
+                            if (deleted) {
+                                vm.deleteAlbumEntry(album)
+                            }
+                        }
+                    }
                     deleteAlbum = null
                     selectedAlbumId = null
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
                 onDismiss = { deleteAlbum = null },
-                icon = Icons.Rounded.Delete,
+                anchorBounds = dockAnchor,
             )
         }
 
@@ -501,6 +579,7 @@ fun AlbumsScreen(
                     pendingAsc = it
                     vm.setAlbumSortAscending(it)
                 },
+                backdrop = if (settings.frostedTopHeader) albumsBackdrop else null,
                 anchorBounds = sortAnchorBounds,
                 pillContent = {
                     AlbumsToolsPillContent(
@@ -513,11 +592,10 @@ fun AlbumsScreen(
             )
         }
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(appColors.bgBase)
-                .onSizeChanged { headerHeight = it.height }
+        com.gorilla.gallery.ui.components.FrostedTopHeaderContainer(
+            enabled = settings.frostedTopHeader,
+            backdrop = albumsBackdrop,
+            modifier = Modifier.onSizeChanged { headerHeight = it.height },
         ) {
             AlbumsTitle(
                 onSortClick = { showSortDialog = true },

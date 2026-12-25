@@ -2,6 +2,8 @@ package com.gorilla.gallery.ui.screens.viewer
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.input.pointer.changedToUp
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,15 +13,28 @@ import androidx.activity.ComponentActivity
 import com.gorilla.gallery.data.repo.TrashPrep
 import com.gorilla.gallery.ui.components.GlassAlertDialog
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
+import com.gorilla.gallery.data.model.PhotoExif
+import com.gorilla.gallery.ui.theme.DesignTokens
+import com.gorilla.gallery.ui.theme.GlassDepth
+import com.gorilla.gallery.ui.theme.LiquidGlassSurface
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -28,6 +43,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,10 +59,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -83,7 +102,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Outline
@@ -186,17 +207,27 @@ fun ViewerScreen(
     val dragReset = remember { Animatable(0f) }
     val dragXReset = remember { Animatable(0f) }
     val minimizeProgress = remember { Animatable(if (sourceBounds != null && !skipEnterAnimation) 1f else 0f) }
+    var enterAnimationFinished by remember { mutableStateOf(skipEnterAnimation || sourceBounds == null) }
     var enableAdjacentPreload by remember { mutableStateOf(skipEnterAnimation || sourceBounds == null) }
-    
+
     LaunchedEffect(Unit) {
-        if (minimizeProgress.value > 0f) {
-            minimizeProgress.animateTo(0f, tween(durationMillis = animationDurationMs, easing = FastOutSlowInEasing))
+        try {
+            if (minimizeProgress.value > 0f) {
+                minimizeProgress.animateTo(0f, tween(durationMillis = animationDurationMs, easing = FastOutSlowInEasing))
+            }
+        } finally {
+            enterAnimationFinished = true
         }
-        enableAdjacentPreload = true
+        // Let the 280ms TopBar/BottomBar slide-in finish before composing & decoding 2 adjacent heavy pages.
+        if (!enableAdjacentPreload) {
+            kotlinx.coroutines.delay(300)
+            enableAdjacentPreload = true
+        }
     }
     
     val handoffProgress = remember { Animatable(0f) }
     var showInfo by remember { mutableStateOf(false) }
+    val infoMorphAnim = remember { Animatable(0f) }
     var showOptions by remember { mutableStateOf(false) }
     var showEditMetadata by remember { mutableStateOf(false) }
     var showWallpaperConfirm by remember { mutableStateOf(false) }
@@ -216,9 +247,19 @@ fun ViewerScreen(
     }
 
     val folders by app.deviceFolders.collectAsStateWithLifecycle()
+    val allMediaItems by app.allMediaItems.collectAsStateWithLifecycle()
     val favOverride = remember { mutableStateMapOf<Long, Boolean>() }
     var showDeleteConfirm by remember { mutableStateOf<MediaItem?>(null) }
     var showTrashDeleteConfirm by remember { mutableStateOf<MediaItem?>(null) }
+    // Plain non-observable holders so onGloballyPositioned updates during animations NEVER recompose ViewerScreen!
+    val deleteAnchorBoundsRef = remember { ViewerRectRef() }
+    var hideDeleteIcon by remember { mutableStateOf(false) }
+    val moveOutAnchorBoundsRef = remember { ViewerRectRef() }
+    var hideMoveOutIcon by remember { mutableStateOf(false) }
+    val moreAnchorBoundsRef = remember { ViewerRectRef() }
+    var hideMoreButton by remember { mutableStateOf(false) }
+    val videoInfoAnchorBoundsRef = remember { ViewerRectRef() }
+    var hideVideoInfoIcon by remember { mutableStateOf(false) }
     var showMoveOutConfirm by remember { mutableStateOf<MediaItem?>(null) }
     var activeTrashPrep by remember { mutableStateOf<TrashPrep?>(null) }
     var closeInProgress by remember { mutableStateOf(false) }
@@ -244,21 +285,24 @@ fun ViewerScreen(
         if (closeInProgress || isEnteringEdit) return
         closeInProgress = true
         coroutineScope.launch {
-            dragReset.stop()
-            if (!editorReturnSettle) {
-                kotlinx.coroutines.delay(50)
+            try {
+                dragReset.stop()
+                if (!editorReturnSettle) {
+                    kotlinx.coroutines.delay(50)
+                }
+                val curUri = items.getOrNull(pagerState.currentPage)?.uri
+                val fallback = if (curUri == selectedUri) sourceBounds else null
+                val targetSource = (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemBounds?.get(curUri) ?: fallback
+                if (targetSource != null) {
+                    handoffProgress.snapTo(0f)
+                    minimizeProgress.animateTo(
+                        1f,
+                        tween(durationMillis = animationDurationMs, easing = FastOutSlowInEasing)
+                    )
+                }
+            } finally {
+                onSwipeDismiss()
             }
-            val curUri = items.getOrNull(pagerState.currentPage)?.uri
-            val fallback = if (curUri == selectedUri) sourceBounds else null
-            val targetSource = (context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemBounds?.get(curUri) ?: fallback
-            if (targetSource != null) {
-                handoffProgress.snapTo(0f)
-                minimizeProgress.animateTo(
-                    1f,
-                    tween(durationMillis = animationDurationMs, easing = FastOutSlowInEasing)
-                )
-            }
-            onSwipeDismiss()
         }
     }
 
@@ -339,27 +383,38 @@ fun ViewerScreen(
     }
 
     val handleDelete: () -> Unit = {
-        val item = items.getOrNull(pagerState.currentPage.coerceIn(0, items.lastIndex))
-        if (item != null) {
-            if (item.trashId != null || item.secureId != null) {
-                if (skipConfirmationsAndToasts) {
-                    app.deleteInternalItem(item)
-                    animateAndRemoveItem(item)
+        val triggerDelete: () -> Unit = {
+            val item = items.getOrNull(pagerState.currentPage.coerceIn(0, items.lastIndex))
+            if (item != null) {
+                if (item.trashId != null || item.secureId != null) {
+                    if (skipConfirmationsAndToasts) {
+                        app.deleteInternalItem(item)
+                        animateAndRemoveItem(item)
+                    } else {
+                        showTrashDeleteConfirm = item
+                    }
+                } else if (skipConfirmationsAndToasts) {
+                    app.moveToTrash(listOf(item)) { deleted ->
+                        if (deleted) animateAndRemoveItem(item)
+                    }
                 } else {
-                    showTrashDeleteConfirm = item
+                    showDeleteConfirm = item
                 }
-            } else if (skipConfirmationsAndToasts) {
-                app.moveToTrash(listOf(item)) { deleted ->
-                    if (deleted) animateAndRemoveItem(item)
-                }
-            } else {
-                showDeleteConfirm = item
             }
+        }
+        if (showInfo) {
+            showInfo = false
+            coroutineScope.launch {
+                kotlinx.coroutines.delay(220)
+                triggerDelete()
+            }
+        } else {
+            triggerDelete()
         }
     }
 
     BackHandler(enabled = !isEditorOpen) {
-        if (showInfo) {
+        if (showInfo || infoMorphAnim.value > 0.01f) {
             showInfo = false
         } else if (showOptions) {
             showOptions = false
@@ -382,6 +437,11 @@ fun ViewerScreen(
 
     val safePage = pagerState.currentPage.coerceIn(0, items.lastIndex)
     val current = items[safePage]
+    // Preload EXIF in a state holder read only inside infoContent so EXIF/GPS completion never recomposes ViewerScreen mid-slide
+    val preloadedPhotoExifState = remember(current.id) { mutableStateOf(PhotoExif()) }
+    LaunchedEffect(current.id) {
+        preloadedPhotoExifState.value = app.container.photoEditorRepository.readExif(current)
+    }
     val currentUri = current.uri
     // Only fall back to sourceBounds if we're still looking at the initially clicked photo.
     // If they swiped to a new photo and it's off-screen (so itemBounds is missing), we want a centered crossfade (source=null).
@@ -398,17 +458,29 @@ fun ViewerScreen(
     LaunchedEffect(currentUri) {
         fullResDecodePaused = false
     }
+    var trackedUri by remember { mutableStateOf(selectedUri) }
     LaunchedEffect(selectedUri) {
+        trackedUri = selectedUri
         val targetIndex = items.indexOfFirst { it.uri == selectedUri }
         if (targetIndex >= 0 && targetIndex != pagerState.currentPage) {
             pagerState.scrollToPage(targetIndex)
         }
     }
     LaunchedEffect(pagerState, items) {
+        // If items shifted (e.g. a saved copy was prepended at index 0), stay anchored on the
+        // current photo instead of jumping to its neighbor.
+        val currentPageUri = items.getOrNull(pagerState.currentPage)?.uri
+        if (currentPageUri != trackedUri) {
+            val anchoredIndex = items.indexOfFirst { it.uri == trackedUri }
+            if (anchoredIndex >= 0 && anchoredIndex != pagerState.currentPage) {
+                pagerState.scrollToPage(anchoredIndex)
+            }
+        }
         snapshotFlow { pagerState.currentPage }
             .distinctUntilChanged()
             .collect { page ->
                 items.getOrNull(page)?.let {
+                    trackedUri = it.uri
                     app.onPhotoFocused(it)
                     onCurrentItemChanged(it)
                 }
@@ -430,11 +502,14 @@ fun ViewerScreen(
     val dragProgressState = remember(screenHeightPx) {
         derivedStateOf { (abs(dragY) / (screenHeightPx * 0.48f)).coerceIn(0f, 1f) }
     }
-    val dragProgress by dragProgressState
     val dismissProgressState = remember(screenHeightPx) {
         derivedStateOf { maxOf(dragProgressState.value, handoffProgress.value, minimizeProgress.value) }
     }
-    val dismissProgress by dismissProgressState
+    // Threshold-only derived booleans so ViewerScreen / HorizontalPager / ZoomablePage never recompose per frame during open, drag, or close.
+    val isChromeVisibleByDismiss by remember { derivedStateOf { dismissProgressState.value < 0.02f } }
+    val isDismissCropActive by remember { derivedStateOf { dismissProgressState.value > 0.001f } }
+    val isDismissProgressPositive by remember { derivedStateOf { dismissProgressState.value > 0f } }
+    val isDragOrHandoffDismissing by remember { derivedStateOf { abs(dragY) > 5f || handoffProgress.value > 0f } }
 
     // Report drag progress up so the host's opaque backdrop fades in step, letting the grid show
     // through the swipe-down instead of the photo dragging over black.
@@ -550,43 +625,68 @@ fun ViewerScreen(
         val targetCenterY = source?.center?.y ?: screenHeightPx
         val targetTranslationX = targetCenterX - fittedCenterX
         val targetTranslationY = targetCenterY - fittedCenterY
-        val fittedWidthDp = with(density) { fittedWidth.toDp() }
-        val fittedHeightDp = with(density) { fittedHeight.toDp() }
-        val returnProgress = minimizeProgress.value.coerceIn(0f, 1f)
-        val dragScale = 1f - dragProgress * 0.11f
-        val settledScale = dragScale + (1f - dragScale) * returnProgress
-        val dragTranslationX = dragX
-        val settledTranslationX = (dragTranslationX * (1f - returnProgress)) + (targetTranslationX * maxOf(handoffProgress.value, returnProgress))
-        val dragTranslationY = dragY
-        val settledTranslationY = (dragTranslationY * (1f - returnProgress)) + (targetTranslationY * returnProgress)
-        val cornerProgress = maxOf(handoffProgress.value, minimizeProgress.value).coerceIn(0f, 1f)
-        val cornerRadiusDp = 0f
         val targetWidthPx = source?.width ?: fittedWidth
         val targetHeightPx = source?.height ?: fittedHeight
         val targetScale = if (fittedWidth > 0f && fittedHeight > 0f) {
             maxOf(targetWidthPx / fittedWidth, targetHeightPx / fittedHeight)
         } else 1f
-        val currentScale = (1f + (targetScale - 1f) * returnProgress) * settledScale
-        val screenClipW = (fittedWidth + (targetWidthPx - fittedWidth) * returnProgress) * settledScale
-        val screenClipH = (fittedHeight + (targetHeightPx - fittedHeight) * returnProgress) * settledScale
-        val clipLocalW = if (currentScale > 0.0001f) {
-            (screenClipW / currentScale).coerceIn(0f, fittedWidth)
-        } else fittedWidth
-        val clipLocalH = if (currentScale > 0.0001f) {
-            (screenClipH / currentScale).coerceIn(0f, fittedHeight)
-        } else fittedHeight
+        val hasSourceBounds = source != null
+        val currentDismissTransformProvider: () -> ViewerDismissTransform = remember(
+            fittedWidth,
+            fittedHeight,
+            targetTranslationX,
+            targetTranslationY,
+            targetWidthPx,
+            targetHeightPx,
+            targetScale,
+            hasSourceBounds,
+            dragProgressState,
+            dismissProgressState,
+            minimizeProgress,
+            handoffProgress,
+        ) {
+            {
+                val returnProgress = minimizeProgress.value.coerceIn(0f, 1f)
+                val dragScale = 1f - dragProgressState.value * 0.11f
+                val settledScale = dragScale + (1f - dragScale) * returnProgress
+                val settledTranslationX = (dragX * (1f - returnProgress)) + (targetTranslationX * maxOf(handoffProgress.value, returnProgress))
+                val settledTranslationY = (dragY * (1f - returnProgress)) + (targetTranslationY * returnProgress)
+                val currentScale = (1f + (targetScale - 1f) * returnProgress) * settledScale
+                val screenClipW = (fittedWidth + (targetWidthPx - fittedWidth) * returnProgress) * settledScale
+                val screenClipH = (fittedHeight + (targetHeightPx - fittedHeight) * returnProgress) * settledScale
+                val clipLocalW = if (currentScale > 0.0001f) {
+                    (screenClipW / currentScale).coerceIn(0f, fittedWidth)
+                } else fittedWidth
+                val clipLocalH = if (currentScale > 0.0001f) {
+                    (screenClipH / currentScale).coerceIn(0f, fittedHeight)
+                } else fittedHeight
+                val dp = dismissProgressState.value
+                ViewerDismissTransform(
+                    scale = currentScale,
+                    translationX = settledTranslationX,
+                    translationY = settledTranslationY,
+                    clipLocalWidth = clipLocalW,
+                    clipLocalHeight = clipLocalH,
+                    cornerRadius = 0.dp,
+                    clip = dp > 0f && hasSourceBounds,
+                    alpha = 1f,
+                    crop = dp > 0.001f,
+                )
+            }
+        }
+        val anyOverlayOpen = showInfo || showOptions || showEditMetadata || showWallpaperConfirm || showFolderPicker || showSecureConfirm || showDeleteConfirm != null || showTrashDeleteConfirm != null || showMoveOutConfirm != null
+        val verticalGestureEnabled = pageScale <= 1.01f && !isEditorOpen && !closeInProgress && !isEnteringEdit && !anyOverlayOpen
         Box(
             Modifier
                 .fillMaxSize()
-                .then(
-                    if (dismissProgress < 0.02f) {
-                        Modifier.layerBackdrop(viewerContentBackdrop)
-                    } else {
-                        Modifier
-                    }
-                )
-                .pointerInput(pageScale <= 1.01f && !isEditorOpen) {
-                    if (pageScale <= 1.01f && !isEditorOpen) {
+                // Own RenderNode isolates LayerBackdropNode from sibling overlay animations (••• & File Info).
+                // Keep layerBackdrop permanently attached so close/open never rebuilds HorizontalPager's
+                // modifier chain or invalidates sliding glass pills mid-exit.
+                .graphicsLayer {}
+                .layerBackdrop(viewerContentBackdrop)
+                .pointerInput(verticalGestureEnabled) {
+                    if (verticalGestureEnabled) {
+                        val touchSlop = (viewConfiguration.touchSlop * 0.5f).coerceAtLeast(4f)
                         awaitPointerEventScope {
                             while (true) {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -599,8 +699,6 @@ fun ViewerScreen(
                                 var swipeDownOccurred = false
                                 var infoTriggeredInThisGesture = false
                                 var pointerId = down.id
-                                
-                                val touchSlop = 4f
 
                                 do {
                                     val event = awaitPointerEvent(pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -621,12 +719,12 @@ fun ViewerScreen(
                                     if (!isVerticalDrag) {
                                         val dx = dragEvent.position.x - down.position.x
                                         val dy = dragEvent.position.y - down.position.y
-                                        if (kotlin.math.abs(dy) > touchSlop && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 0.5f) {
+                                        if (kotlin.math.abs(dy) > touchSlop && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.15f) {
                                             isVerticalDrag = true
+                                            dragEvent.consume()
                                             if (dy > 0f) {
                                                 fullResDecodePaused = true
                                             }
-                                            dragEvent.consume()
                                             coroutineScope.launch {
                                                 dragReset.stop()
                                                 dragXReset.stop()
@@ -659,6 +757,7 @@ fun ViewerScreen(
                                             fullResDecodePaused = dragYAccumulator > 0f
                                         } else {
                                             if (!swipeDownOccurred && accumulatedDrag < -100f && !showInfo) {
+                                                uiVisible = true
                                                 showInfo = true
                                                 infoTriggeredInThisGesture = true
                                             }
@@ -696,14 +795,16 @@ fun ViewerScreen(
                 key = { page -> items.getOrNull(page)?.uri ?: page },
                 beyondViewportPageCount = if (enableAdjacentPreload) 1 else 0,
                 pageSpacing = 16.dp,
-                userScrollEnabled = pageScale <= 1.01f && !isEditorOpen && enableAdjacentPreload,
+                userScrollEnabled = pageScale <= 1.01f && !isEditorOpen && enterAnimationFinished && !closeInProgress && !isEnteringEdit && !anyOverlayOpen,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 val item = items.getOrNull(page) ?: return@HorizontalPager
-                val itemSvgDim = if (item.isSvg) {
-                    app.container.thumbnailRepository.svgDimensionsCache[item.id]
-                        ?: app.container.thumbnailRepository.getSvgDimensions(item.id, item.uri)
-                } else null
+                val itemSvgDim = remember(item.id, item.isSvg) {
+                    if (item.isSvg) {
+                        app.container.thumbnailRepository.svgDimensionsCache[item.id]
+                            ?: app.container.thumbnailRepository.getSvgDimensions(item.id, item.uri)
+                    } else null
+                }
                 val pageTrueWidth = itemSvgDim?.width ?: item.displayWidth
                 val pageTrueHeight = itemSvgDim?.height ?: item.displayHeight
                 val pageMediaAspect = if (pageTrueWidth > 0 && pageTrueHeight > 0) {
@@ -723,21 +824,34 @@ fun ViewerScreen(
                 val pageFittedWidthDp = with(density) { pageFittedWidth.toDp() }
                 val pageFittedHeightDp = with(density) { pageFittedHeight.toDp() }
 
+                val pageIdleInfoProgress = remember(item.id) { Animatable(0f) }
+                val useSharedVideoInfoMorph = page == pagerState.currentPage && item.isVideo && !isLandscape && item.trashId == null && item.secureId == null
+
                 ZoomablePage(
                     item = item,
-                    isActivelyDismissing = closeInProgress || kotlin.math.abs(dragY) > 5f || handoffProgress.value > 0f,
+                    isActivelyDismissing = closeInProgress || isDragOrHandoffDismissing,
                     fittedWidth = pageFittedWidthDp,
                     fittedHeight = pageFittedHeightDp,
-                    uiVisible = uiVisible && !showInfo && !showOptions && (!isEditorOpen && editorReturnSettle) && !isEnteringEdit && dismissProgress < 0.02f,
+                    uiVisible = uiVisible && (!isEditorOpen && editorReturnSettle) && !isEnteringEdit && isChromeVisibleByDismiss,
                     isCurrent = page == pagerState.currentPage,
                     isFavorite = favOverride[item.id] ?: item.isFavorite,
                     onFavorite = { app.toggleFavorite(item); favOverride[item.id] = !(favOverride[item.id] ?: item.isFavorite) },
                     onShare = { shareItems(context, listOf(item)) },
                     onDelete = handleDelete,
-                    onInfo = { showInfo = true },
+                    onInfo = { showInfo = !showInfo },
                     onMenu = { showOptions = true },
-                    onEdit = { triggerEdit(item) },
-                    onTap = { uiVisible = !uiVisible },
+                    onEdit = {
+                        if (showInfo) {
+                            showInfo = false
+                            coroutineScope.launch {
+                                kotlinx.coroutines.delay(220)
+                                triggerEdit(item)
+                            }
+                        } else {
+                            triggerEdit(item)
+                        }
+                    },
+                    onTap = { if (showInfo) showInfo = false else uiVisible = !uiVisible },
                     onHide = { dismissToGrid() },
                     onScaleChange = { if (page == pagerState.currentPage) pageScale = it },
                     isEditorOpen = isEditorOpen,
@@ -762,54 +876,149 @@ fun ViewerScreen(
                         else app.videoTextureViews.remove(item.id) 
                     },
                     onVideoFirstFrameRendered = { app.isViewerVideoReady = true },
-                    dismissTransform = if (page == pagerState.currentPage) {
-                        ViewerDismissTransform(
-                            scale = currentScale,
-                            translationX = settledTranslationX,
-                            translationY = settledTranslationY,
-                            clipLocalWidth = clipLocalW,
-                            clipLocalHeight = clipLocalH,
-                            cornerRadius = cornerRadiusDp.dp,
-                            clip = dismissProgress > 0f && source != null,
-                            alpha = 1f,
-                            crop = dismissProgress > 0.001f,
+                    hideDelete = hideDeleteIcon,
+                    onDeleteBoundsChanged = { if (page == pagerState.currentPage) deleteAnchorBoundsRef.value = it },
+                    hideInfo = hideVideoInfoIcon,
+                    onInfoBoundsChanged = { if (page == pagerState.currentPage) videoInfoAnchorBoundsRef.value = it },
+                    hideMore = hideMoreButton,
+                    onMoreBoundsChanged = { if (page == pagerState.currentPage) moreAnchorBoundsRef.value = it },
+                    isInfoOpen = showInfo,
+                    infoExpanded = showInfo && useSharedVideoInfoMorph,
+                    infoProgress = if (useSharedVideoInfoMorph) infoMorphAnim else pageIdleInfoProgress,
+                    onDismissInfo = { showInfo = false },
+                    infoContent = {
+                        ViewerInfoMorphContent(
+                            app = app,
+                            item = item,
+                            preloadedExif = preloadedPhotoExifState.value,
+                            onDismiss = { showInfo = false },
                         )
-                    } else {
-                        ViewerDismissTransform.None
                     },
+                    isDismissCrop = page == pagerState.currentPage && isDismissCropActive,
+                    isDismissClip = page == pagerState.currentPage && isDismissProgressPositive && hasSourceBounds,
+                    dismissTransformProvider = if (page == pagerState.currentPage) currentDismissTransformProvider else IdleDismissTransformProvider,
                 )
             }
         }
 
-        // Top glass bar.
-        AnimatedVisibility(
-            visible = !inPip && uiVisible && !closeInProgress && (!isEditorOpen && editorReturnSettle) && !isEnteringEdit && dismissProgress < 0.02f && (!current.isVideo || !isLandscape || current.trashId != null || current.secureId != null),
-            enter = slideInVertically(animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)) { -it } + fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing)),
-            exit = slideOutVertically(animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)) { -it } + fadeOut(animationSpec = tween(durationMillis = 140, easing = LinearEasing)),
+        // Top glass bar (GPU-only slide + resting-coordinate backdrop compensation so all 3 glass pills blur once instead of every frame).
+        ViewerChromeSlideHost(
+            visible = !inPip && uiVisible && !closeInProgress && (!isEditorOpen && editorReturnSettle) && !isEnteringEdit && isChromeVisibleByDismiss && (!current.isVideo || !isLandscape || current.trashId != null || current.secureId != null),
+            slideDirection = -1f,
+            layerBackdrop = viewerContentBackdrop,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            TopBar(item = current, onClose = { dismissToGrid() }, onMenu = { showOptions = true }, onInfo = { showInfo = true })
+        ) { slideYRef ->
+            TopBar(
+                item = current,
+                onClose = {
+                    if (showInfo) showInfo = false
+                    dismissToGrid()
+                },
+                onMenu = {
+                    if (showInfo) showInfo = false
+                    showOptions = true
+                },
+                onInfo = { showInfo = true },
+                hideMore = hideMoreButton,
+                onMoreBoundsChanged = { moreAnchorBoundsRef.value = it.translate(0f, -slideYRef.value) },
+            )
         }
 
-        // Bottom glass bar.
-        AnimatedVisibility(
-            visible = !inPip && uiVisible && !closeInProgress && (!isEditorOpen && editorReturnSettle) && !isEnteringEdit && !showOptions && !showInfo && dismissProgress < 0.02f && (!current.isVideo || current.trashId != null || current.secureId != null),
-            enter = slideInVertically(animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)) { it } + fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing)),
-            exit = slideOutVertically(animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)) { it } + fadeOut(animationSpec = tween(durationMillis = 140, easing = LinearEasing)),
+        val showInfoDimScrim by remember { derivedStateOf { infoMorphAnim.value > 0.001f } }
+        LaunchedEffect(pagerState.currentPage, isLandscape, current.isVideo) {
+            if (showInfo && (current.isVideo && isLandscape)) {
+                infoMorphAnim.snapTo(0f)
+            } else if (!showInfo && infoMorphAnim.value > 0f) {
+                infoMorphAnim.snapTo(0f)
+            }
+        }
+        LaunchedEffect(pagerState.currentPage) {
+            if (showInfo) showInfo = false
+            videoInfoAnchorBoundsRef.value = null
+            hideVideoInfoIcon = false
+        }
+        LaunchedEffect(isLandscape) {
+            hideVideoInfoIcon = false
+            if (!showInfo) infoMorphAnim.snapTo(0f)
+        }
+        LaunchedEffect(pagerState.isScrollInProgress) {
+            if (pagerState.isScrollInProgress && !showInfo && infoMorphAnim.value > 0f) {
+                infoMorphAnim.snapTo(0f)
+            }
+        }
+        val usesInlineInfoMorph = !current.isVideo || (!isLandscape && current.trashId == null && current.secureId == null)
+        // Visual dim scrim behind the expanded photo/video info panel (reads infoMorphAnim inside graphicsLayer only so ViewerScreen never recomposes per frame)
+        if (usesInlineInfoMorph && showInfoDimScrim) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = infoMorphAnim.value.coerceIn(0f, 1f) }
+                    .background(Color.Black.copy(alpha = 0.55f))
+            )
+        }
+        // Dedicated touch layer only while inline photo/video info is open: tap or swipe down closes it; left/right swipes are ignored; unmounts immediately on close
+        if (usesInlineInfoMorph && showInfo) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        val slop = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            var movedBeyondSlop = false
+                            var dismissed = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop) {
+                                    movedBeyondSlop = true
+                                }
+                                if (!dismissed && dy > 48.dp.toPx() && dy > kotlin.math.abs(dx) * 1.2f) {
+                                    dismissed = true
+                                    showInfo = false
+                                }
+                                val isRealUp = change.changedToUp()
+                                change.consume()
+                                if (!change.pressed) {
+                                    if (isRealUp && !movedBeyondSlop && !dismissed) {
+                                        showInfo = false
+                                    }
+                                    break
+                                }
+                            }
+                        }
+                    }
+            )
+        }
+
+        // Bottom glass bar (GPU-only slide + resting-coordinate backdrop compensation; morphs upward into the inline info panel when showInfo is true).
+        ViewerChromeSlideHost(
+            visible = !inPip && uiVisible && !closeInProgress && (!isEditorOpen && editorReturnSettle) && !isEnteringEdit && (!showInfo || usesInlineInfoMorph) && isChromeVisibleByDismiss && (!current.isVideo || !isLandscape || current.trashId != null || current.secureId != null),
+            slideDirection = 1f,
+            layerBackdrop = viewerContentBackdrop,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(12.dp),
-        ) {
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 12.dp,
+                    bottom = if (current.isVideo && isLandscape && (current.trashId != null || current.secureId != null)) 72.dp else 12.dp,
+                ),
+        ) { slideYRef ->
             if (current.trashId != null || current.secureId != null) {
                 InternalFolderBottomBar(
                     isImage = !current.isVideo,
                     restoreLabel = if (current.trashId != null) stringResource(R.string.action_restore) else stringResource(R.string.action_move_out),
                     onRestore = {
+                        if (showInfo) showInfo = false
                         if (current.trashId != null) {
                             app.restoreFromTrash(current.trashId)
                             onClose()
@@ -823,26 +1032,90 @@ fun ViewerScreen(
                         }
                     },
                     onDelete = {
-                        if (skipConfirmationsAndToasts) {
-                            app.deleteInternalItem(current)
-                            animateAndRemoveItem(current)
+                        val triggerInternalDelete: () -> Unit = {
+                            if (skipConfirmationsAndToasts) {
+                                app.deleteInternalItem(current)
+                                animateAndRemoveItem(current)
+                            } else {
+                                showTrashDeleteConfirm = current
+                            }
+                        }
+                        if (showInfo) {
+                            showInfo = false
+                            coroutineScope.launch {
+                                kotlinx.coroutines.delay(220)
+                                triggerInternalDelete()
+                            }
                         } else {
-                            showTrashDeleteConfirm = current
+                            triggerInternalDelete()
                         }
                     },
-                    onEdit = { triggerEdit(current) },
+                    onEdit = {
+                        if (showInfo) {
+                            showInfo = false
+                            coroutineScope.launch {
+                                kotlinx.coroutines.delay(220)
+                                triggerEdit(current)
+                            }
+                        } else {
+                            triggerEdit(current)
+                        }
+                    },
                     onShare = { shareItems(context, listOf(current)) },
-                    onInfo = { showInfo = true },
+                    onInfo = { showInfo = if (!current.isVideo) !showInfo else true },
+                    infoExpanded = showInfo && !current.isVideo,
+                    infoProgress = infoMorphAnim,
+                    onDismissInfo = { showInfo = false },
+                    infoContent = {
+                        ViewerInfoMorphContent(
+                            app = app,
+                            item = current,
+                            preloadedExif = preloadedPhotoExifState.value,
+                            onDismiss = { showInfo = false },
+                            interactionsEnabled = showInfo && !current.isVideo,
+                        )
+                    },
+                    hideDelete = hideDeleteIcon,
+                    onDeleteBoundsChanged = { deleteAnchorBoundsRef.value = it.translate(0f, -slideYRef.value) },
+                    hideMoveOut = hideMoveOutIcon,
+                    onMoveOutBoundsChanged = { moveOutAnchorBoundsRef.value = it.translate(0f, -slideYRef.value) },
                 )
             } else {
                 BottomBar(
                     isFavorite = favOverride[current.id] ?: current.isFavorite,
-                    isImage = !current.isVideo,
+                    isImage = true,
                     onFavorite = { app.toggleFavorite(current); favOverride[current.id] = !(favOverride[current.id] ?: current.isFavorite) },
-                    onEdit = { triggerEdit(current) },
+                    onEdit = {
+                        if (showInfo) {
+                            showInfo = false
+                            coroutineScope.launch {
+                                kotlinx.coroutines.delay(220)
+                                triggerEdit(current)
+                            }
+                        } else {
+                            triggerEdit(current)
+                        }
+                    },
                     onShare = { shareItems(context, listOf(current)) },
                     onDelete = handleDelete,
-                    onInfo = { showInfo = true },
+                    onInfo = { showInfo = if (usesInlineInfoMorph) !showInfo else true },
+                    infoExpanded = showInfo && usesInlineInfoMorph,
+                    infoProgress = infoMorphAnim,
+                    onDismissInfo = { showInfo = false },
+                    infoContent = {
+                        ViewerInfoMorphContent(
+                            app = app,
+                            item = current,
+                            preloadedExif = preloadedPhotoExifState.value,
+                            onDismiss = { showInfo = false },
+                            interactionsEnabled = showInfo && usesInlineInfoMorph,
+                        )
+                    },
+                    backdropOverride = if (current.isVideo) activeVideoBackdrop else if (isCurrentGif) activeGifBackdrop else null,
+                    hideDelete = hideDeleteIcon,
+                    onDeleteBoundsChanged = { deleteAnchorBoundsRef.value = it.translate(0f, -slideYRef.value) },
+                    hideMoveOut = hideMoveOutIcon,
+                    onMoveOutBoundsChanged = { moveOutAnchorBoundsRef.value = it.translate(0f, -slideYRef.value) },
                 )
             }
         }
@@ -854,13 +1127,87 @@ fun ViewerScreen(
         else -> null
     }
     CompositionLocalProvider(LocalLiquidGlassContentBackdrop provides (dialogBackdrop ?: LocalLiquidGlassContentBackdrop.current)) {
-    if (showInfo) {
-        PhotoInfoSheet(
-            app = app,
-            item = current,
-            onDismiss = { showInfo = false },
-            onEditMetadata = { showInfo = false; showEditMetadata = true }
-        )
+    val applyEditMetadata: (String, Long?, Double?, Double?) -> Unit = { newName, newDateMs, newLat, newLng ->
+        val changedDate = if (newDateMs != current.dateTakenMs) newDateMs else null
+        android.util.Log.d("GorillaGallery", "UI onConfirm: newName=$newName newDateMs=$newDateMs newLat=$newLat newLng=$newLng")
+        app.editMetadata(current, newName, changedDate, newLat, newLng) {
+            val updated = current.copy(
+                displayName = newName,
+                dateTakenMs = newDateMs ?: current.dateTakenMs,
+                dateModifiedSec = if (newDateMs != null) newDateMs / 1000 else current.dateModifiedSec,
+            )
+            items = items.toMutableList().apply {
+                val index = indexOfFirst { it.id == updated.id }
+                if (index >= 0) this[index] = updated
+            }
+        }
+    }
+
+    val isLandscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (showInfo && current.isVideo && (isLandscapeNow || current.trashId != null || current.secureId != null)) {
+        val anchor = videoInfoAnchorBoundsRef.value
+        if (anchor != null) {
+            com.gorilla.gallery.ui.components.MorphingGlassDialog(
+                anchorBounds = anchor,
+                onDismissRequest = {
+                    hideVideoInfoIcon = false
+                    showInfo = false
+                },
+                startCornerDp = 24f,
+                endCornerDp = 28f,
+                backdrop = dialogBackdrop ?: LocalLiquidGlassContentBackdrop.current,
+                surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
+                hideRestingPill = true,
+                pillContent = {
+                    Icon(
+                        Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = viewerChromeContentColor(),
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                onPillHiddenChange = { hideVideoInfoIcon = it },
+            ) { dismiss ->
+                Box(modifier = Modifier.width(332.dp)) {
+                    ViewerInfoMorphContent(
+                        app = app,
+                        item = current,
+                        preloadedExif = preloadedPhotoExifState.value,
+                        onDismiss = dismiss,
+                    )
+                }
+            }
+        } else {
+            com.gorilla.gallery.ui.components.AnimatedGlassDialog(
+                onDismissRequest = { showInfo = false },
+            ) { scale ->
+                val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current ?: { showInfo = false }
+                LiquidGlassSurface(
+                    depth = GlassDepth.MID,
+                    shape = RoundedCornerShape(28.dp),
+                    backdrop = dialogBackdrop ?: LocalLiquidGlassContentBackdrop.current,
+                    surfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f),
+                    enableLens = false,
+                    shadow = false,
+                    border = true,
+                    tintAlphaOverride = 0.07f,
+                    saturationOverride = 1.55f,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                ) {
+                    Box(modifier = Modifier.width(332.dp)) {
+                        ViewerInfoMorphContent(
+                            app = app,
+                            item = current,
+                            preloadedExif = preloadedPhotoExifState.value,
+                            onDismiss = dismissDialog,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     showDeleteConfirm?.let { item ->
@@ -879,7 +1226,19 @@ fun ViewerScreen(
                 }
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { showDeleteConfirm = null }
+            onDismiss = { showDeleteConfirm = null },
+            anchorBounds = deleteAnchorBoundsRef.value,
+            startCornerDp = 24f,
+            hideRestingPill = true,
+            pillContent = {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = null,
+                    tint = viewerChromeContentColor(),
+                    modifier = if (item.isVideo && isLandscapeNow) Modifier.size(20.dp) else Modifier,
+                )
+            },
+            onPillHiddenChange = { hideDeleteIcon = it },
         )
     }
 
@@ -895,7 +1254,12 @@ fun ViewerScreen(
                 onClose()
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { showMoveOutConfirm = null }
+            onDismiss = { showMoveOutConfirm = null },
+            anchorBounds = moveOutAnchorBoundsRef.value,
+            startCornerDp = 24f,
+            hideRestingPill = true,
+            pillContent = { Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, tint = viewerChromeContentColor()) },
+            onPillHiddenChange = { hideMoveOutIcon = it },
         )
     }
 
@@ -911,38 +1275,91 @@ fun ViewerScreen(
                 animateAndRemoveItem(item)
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { showTrashDeleteConfirm = null }
+            onDismiss = { showTrashDeleteConfirm = null },
+            anchorBounds = deleteAnchorBoundsRef.value,
+            startCornerDp = 24f,
+            hideRestingPill = true,
+            pillContent = {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = null,
+                    tint = viewerChromeContentColor(),
+                    modifier = if (item.isVideo && isLandscapeNow) Modifier.size(20.dp) else Modifier,
+                )
+            },
+            onPillHiddenChange = { hideDeleteIcon = it },
         )
     }
 
     if (showOptions) {
-        ViewerOptionsSheet(
+        val anchor = moreAnchorBoundsRef.value
+        if (anchor != null) {
+            ViewerMoreMenuMorphDialog(
+                anchorBounds = anchor,
                 item = current,
+                allMediaItems = allMediaItems,
+                folders = folders,
+                skipConfirmations = skipConfirmationsAndToasts,
+                backdrop = dialogBackdrop ?: LocalLiquidGlassContentBackdrop.current,
+                iconTint = viewerChromeContentColor(),
+                onCopy = { app.copyToClipboard(current) },
+                onInfo = { showInfo = true },
+                onWallpaper = { app.setAsWallpaper(current) },
                 onSecure = {
-                    showOptions = false
                     if (current.isSecured) {
-                        if (skipConfirmationsAndToasts) {
-                            app.moveOutOfSecure(current)
-                            onClose()
-                        } else {
-                            showMoveOutConfirm = current
-                        }
+                        app.moveOutOfSecure(current)
+                        onClose()
                     } else {
-                        if (skipConfirmationsAndToasts) {
-                            app.moveToSecure(listOf(current))
-                            onClose()
-                        } else {
-                            showSecureConfirm = true
-                        }
+                        app.moveToSecure(listOf(current))
+                        onClose()
+                    }
+                },
+                onEditMetadataConfirm = applyEditMetadata,
+                onMoveConfirm = { path -> app.moveToAlbum(current, path) },
+                onCreateAlbum = { name ->
+                    if (app.container.albumRepository.createAlbum(name)) {
+                        com.gorilla.gallery.ui.components.CompactAlbumOption(
+                            name = name,
+                            relativePath = "Pictures/$name/",
+                            count = 0,
+                        )
+                    } else {
+                        null
+                    }
+                },
+                onMoreHiddenChange = { hideMoreButton = it },
+                onDismissRequest = {
+                    hideMoreButton = false
+                    showOptions = false
+                },
+            )
+        } else {
+            ViewerOptionsSheet(
+                item = current,
+                app = app,
+                allMediaItems = allMediaItems,
+                folders = folders,
+                skipConfirmations = skipConfirmationsAndToasts,
+                initialPage = "opts",
+                onSecure = {
+                    if (current.isSecured) {
+                        app.moveOutOfSecure(current)
+                        onClose()
+                    } else {
+                        app.moveToSecure(listOf(current))
+                        onClose()
                     }
                 },
                 onInfo = { showOptions = false; showInfo = true },
                 onEditMetadata = { showOptions = false; showEditMetadata = true },
-                onCopy = { showOptions = false; app.copyToClipboard(current) },
+                onCopy = { app.copyToClipboard(current) },
                 onMove = { showOptions = false; showFolderPicker = true },
-                onWallpaper = { showOptions = false; showWallpaperConfirm = true },
+                onWallpaper = { app.setAsWallpaper(current) },
+                onEditMetadataConfirm = applyEditMetadata,
+                onMoveConfirm = { path -> app.moveToAlbum(current, path) },
                 onDismiss = { showOptions = false },
             )
+        }
     }
 
     if (showEditMetadata) {
@@ -1040,6 +1457,8 @@ private const val HIGH_RES_DISMISS_PIXEL_THRESHOLD = 24_000_000L
 private const val MIN_FLING_VELOCITY = 80f
 
 private data class PanBounds(val x: Float, val y: Float)
+
+private val IdleDismissTransformProvider: () -> ViewerDismissTransform = { ViewerDismissTransform.None }
 
 private data class ViewerDismissTransform(
     val scale: Float,
@@ -1175,10 +1594,23 @@ private fun ZoomablePage(
     onVideoSize: (Int, Int) -> Unit = { _, _ -> },
     onVideoTextureUpdate: (android.view.TextureView?) -> Unit = {},
     onVideoFirstFrameRendered: () -> Unit = {},
+    hideDelete: Boolean = false,
+    onDeleteBoundsChanged: (Rect) -> Unit = {},
+    hideInfo: Boolean = false,
+    onInfoBoundsChanged: (Rect) -> Unit = {},
+    hideMore: Boolean = false,
+    onMoreBoundsChanged: (Rect) -> Unit = {},
+    isInfoOpen: Boolean = false,
+    infoExpanded: Boolean = false,
+    infoProgress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D> = remember { Animatable(0f) },
+    onDismissInfo: () -> Unit = {},
+    infoContent: @Composable () -> Unit = {},
     fittedWidth: Dp = Dp.Unspecified,
     fittedHeight: Dp = Dp.Unspecified,
     isActivelyDismissing: Boolean = false,
-    dismissTransform: ViewerDismissTransform = ViewerDismissTransform.None
+    isDismissCrop: Boolean = false,
+    isDismissClip: Boolean = false,
+    dismissTransformProvider: () -> ViewerDismissTransform = IdleDismissTransformProvider,
 ) {
     val context = LocalContext.current
     val galleryApp = context.applicationContext as GalleryApp
@@ -1188,10 +1620,12 @@ private fun ZoomablePage(
     }
     var previewBitmap by remember(item.id, item.uri, item.dateModifiedSec, refreshTrigger, highQualityThumbnails) {
         mutableStateOf(
-            galleryApp.container.thumbnailRepository.getAnyCached(
-                mediaId = item.id,
-                cacheVersion = item.dateModifiedSec,
-            )
+            galleryApp.itemThumbnails[item.uri]
+                ?: galleryApp.container.thumbnailRepository.getAnyCached(
+                    mediaId = item.id,
+                    cacheVersion = item.dateModifiedSec,
+                    allowDisk = true,
+                )
         )
     }
     LaunchedEffect(item.id, item.uri, item.dateModifiedSec, refreshTrigger, highQualityThumbnails) {
@@ -1254,7 +1688,7 @@ private fun ZoomablePage(
         }
     }
     
-    val dismissingMedia = dismissTransform.crop || dismissTransform.clip
+    val dismissingMedia = isDismissCrop || isDismissClip
     val previewOnlyDismiss = dismissingMedia && item.isHighResolutionPhoto && previewBitmap != null && !highQualityThumbnails
 
     val zoomAnimSpec = remember(zoomDurationMs) {
@@ -1272,15 +1706,19 @@ private fun ZoomablePage(
         state = zoomableState,
         onClick = { onTap() },
         onDoubleClick = { state, centroid ->
-            val currentlyZoomed = (state.zoomFraction ?: 0f) > 0.01f
-            if (currentlyZoomed) {
-                state.resetZoom(animationSpec = zoomAnimSpec)
+            if (isInfoOpen) {
+                onDismissInfo()
             } else {
-                state.zoomTo(
-                    zoomFactor = 2.5f,
-                    centroid = centroid,
-                    animationSpec = zoomAnimSpec
-                )
+                val currentlyZoomed = (state.zoomFraction ?: 0f) > 0.01f
+                if (currentlyZoomed) {
+                    state.resetZoom(animationSpec = zoomAnimSpec)
+                } else {
+                    state.zoomTo(
+                        zoomFactor = 2.5f,
+                        centroid = centroid,
+                        animationSpec = zoomAnimSpec
+                    )
+                }
             }
         }
     )
@@ -1289,18 +1727,19 @@ private fun ZoomablePage(
         Modifier
             .size(fittedWidth, fittedHeight)
             .graphicsLayer {
-                scaleX = dismissTransform.scale
-                scaleY = dismissTransform.scale
-                translationX = dismissTransform.translationX
-                translationY = dismissTransform.translationY
+                val transform = dismissTransformProvider()
+                scaleX = transform.scale
+                scaleY = transform.scale
+                translationX = transform.translationX
+                translationY = transform.translationY
                 transformOrigin = TransformOrigin.Center
-                alpha = dismissTransform.alpha
-                if (dismissTransform.clip) {
+                alpha = transform.alpha
+                if (transform.clip) {
                     clip = true
                     shape = RectangularWindowClipShape(
-                        clipWidth = dismissTransform.clipLocalWidth,
-                        clipHeight = dismissTransform.clipLocalHeight,
-                        cornerRadius = dismissTransform.cornerRadius
+                        clipWidth = transform.clipLocalWidth,
+                        clipHeight = transform.clipLocalHeight,
+                        cornerRadius = transform.cornerRadius
                     )
                 } else {
                     clip = false
@@ -1321,18 +1760,28 @@ private fun ZoomablePage(
                 item = item,
                 onClose = onHide,
                 onMenu = onMenu,
+                hideMore = hideMore,
+                onMoreBoundsChanged = onMoreBoundsChanged,
                 isFavorite = isFavorite,
                 onFavorite = onFavorite,
                 onShare = onShare,
                 onDelete = onDelete,
+                hideDelete = hideDelete,
+                onDeleteBoundsChanged = onDeleteBoundsChanged,
                 onInfo = onInfo,
+                hideInfo = hideInfo,
+                onInfoBoundsChanged = onInfoBoundsChanged,
+                infoExpanded = infoExpanded,
+                infoProgress = infoProgress,
+                onDismissInfo = onDismissInfo,
+                infoContent = infoContent,
                 onEdit = onEdit,
                 controlsVisible = uiVisible && isCurrent,
                 onToggleControls = onTap,
                 onHideControls = onHide,
                 isActive = isCurrent && !isEditorOpen,
                 dismissRequested = dismissRequested,
-                cropToFill = dismissTransform.crop,
+                cropToFill = isDismissCrop,
                 isDismissingMedia = isActivelyDismissing,
                 previewBitmap = previewBitmap,
                 skipEnterAnimation = skipEnterAnimation,
@@ -1362,31 +1811,51 @@ private fun ZoomablePage(
             ) {
                 val zoomableImageState = me.saket.telephoto.zoomable.rememberZoomableImageState(zoomableState)
                 
-                // Manually animate the background fade out when high-res loads to prevent opening flicker
-                var loadedBgAlpha by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(1f) }
-                androidx.compose.runtime.LaunchedEffect(zoomableImageState.isImageDisplayed) {
+                // GPU-only background fade out when high-res loads (zero per-frame ZoomablePage recomposition).
+                // On opaque JPEG/HEIC photos, ZoomableAsyncImage already paints 100% on top after 80ms settle,
+                // so snapping avoids 250ms of invisible viewerContentBackdrop invalidations during the pill slide-in.
+                val loadedBgAlphaAnim = remember(item.id, item.uri, refreshTrigger) { Animatable(1f) }
+                val isOpaquePhotoFormat = remember(item.mimeType, item.displayName, item.isSvg, isGif) {
+                    !item.isSvg && !isGif && (
+                        item.mimeType.equals("image/jpeg", ignoreCase = true) ||
+                            item.mimeType.equals("image/jpg", ignoreCase = true) ||
+                            item.mimeType.equals("image/heic", ignoreCase = true) ||
+                            item.mimeType.equals("image/heif", ignoreCase = true) ||
+                            item.displayName.endsWith(".jpg", ignoreCase = true) ||
+                            item.displayName.endsWith(".jpeg", ignoreCase = true) ||
+                            item.displayName.endsWith(".heic", ignoreCase = true) ||
+                            item.displayName.endsWith(".heif", ignoreCase = true)
+                        )
+                }
+                androidx.compose.runtime.LaunchedEffect(zoomableImageState.isImageDisplayed, isOpaquePhotoFormat) {
                     if (zoomableImageState.isImageDisplayed) {
+                        fullResLoaded = true
                         kotlinx.coroutines.delay(80) // Wait 80ms for texture to fully paint to screen
-                        androidx.compose.animation.core.animate(
-                            initialValue = 1f,
-                            targetValue = 0f,
-                            animationSpec = androidx.compose.animation.core.tween(250)
-                        ) { value, _ -> loadedBgAlpha = value }
+                        if (isOpaquePhotoFormat) {
+                            loadedBgAlphaAnim.snapTo(0f)
+                        } else {
+                            loadedBgAlphaAnim.animateTo(
+                                targetValue = 0f,
+                                animationSpec = androidx.compose.animation.core.tween(250),
+                            )
+                        }
                     } else {
-                        loadedBgAlpha = 1f
+                        loadedBgAlphaAnim.snapTo(1f)
                     }
                 }
-                
+
                 // Instantly snap to 1f during dismiss to prevent dismiss flicker (no black frames)
-                val bgAlpha = if (dismissingMedia) 1f else if (isGif && gifHasFrame) 0f else loadedBgAlpha
-                val bgModifier = mediaLayerModifier.graphicsLayer { alpha = bgAlpha }
+                val bgModifier = mediaLayerModifier.graphicsLayer {
+                    alpha = if (dismissingMedia) 1f else if (isGif && gifHasFrame) 0f else loadedBgAlphaAnim.value
+                }
 
                 // Reuse the grid thumbnail underneath so huge photos never open on a black frame.
-                previewBitmap?.let { bitmap ->
+                val previewImageBitmap = remember(previewBitmap) { previewBitmap?.asImageBitmap() }
+                previewImageBitmap?.let { imageBitmap ->
                     Image(
-                        bitmap = bitmap.asImageBitmap(),
+                        bitmap = imageBitmap,
                         contentDescription = null,
-                        contentScale = if (dismissTransform.crop) ContentScale.Crop else ContentScale.Fit,
+                        contentScale = if (isDismissCrop) ContentScale.Crop else ContentScale.Fit,
                         modifier = bgModifier,
                     )
                 }
@@ -1407,7 +1876,7 @@ private fun ZoomablePage(
                     coil.compose.AsyncImage(
                         model = coilRequest,
                         contentDescription = null,
-                        contentScale = if (dismissTransform.crop) ContentScale.Crop else ContentScale.Fit,
+                        contentScale = if (isDismissCrop) ContentScale.Crop else ContentScale.Fit,
                         modifier = bgModifier
                     )
                 }
@@ -1421,7 +1890,6 @@ private fun ZoomablePage(
                         isPlaying = shouldPlayGif,
                         onFramePublished = onGifFramePublished,
                     )
-                    val previewImageBitmap = remember(previewBitmap) { previewBitmap?.asImageBitmap() }
                     val latestPreviewImageBitmap by androidx.compose.runtime.rememberUpdatedState(previewImageBitmap)
                     LaunchedEffect(gifPlayer.decodedSize) {
                         gifPlayer.decodedSize?.let { gifSize = it }
@@ -1452,7 +1920,7 @@ private fun ZoomablePage(
                             Image(
                                 bitmap = frame,
                                 contentDescription = item.displayName,
-                                contentScale = if (dismissTransform.crop) ContentScale.Crop else ContentScale.Fit,
+                                contentScale = if (isDismissCrop) ContentScale.Crop else ContentScale.Fit,
                                 modifier = (if (dismissingMedia) bgModifier else Modifier.fillMaxSize().then(gifZoomModifier))
                                     .graphicsLayer {
                                         alpha = if (dismissingMedia && previewBitmap != null) 0f else 1f
@@ -1474,7 +1942,7 @@ private fun ZoomablePage(
                         coil.compose.AsyncImage(
                             model = coilRequest,
                             contentDescription = item.displayName,
-                            contentScale = if (dismissTransform.crop) ContentScale.Crop else ContentScale.Fit,
+                            contentScale = if (isDismissCrop) ContentScale.Crop else ContentScale.Fit,
                             onSuccess = { state ->
                                 gifHasFrame = true
                                 val d = state.result.drawable
@@ -1512,10 +1980,11 @@ private fun ZoomablePage(
 
 
                     // Full-resolution 4K image on top. Uses fillMaxSize so it NEVER clips when zooming!
+                    // Always Fit (hidden via alpha = 0f during dismiss so Telephoto never recalculates 48MP tiles on close).
                     me.saket.telephoto.zoomable.coil.ZoomableAsyncImage(
                         model = if (pauseFullResDecode && !fullResLoaded) null else coilRequest,
                         contentDescription = item.displayName,
-                        contentScale = if (dismissTransform.crop) ContentScale.Crop else ContentScale.Fit,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -1532,7 +2001,14 @@ private fun ZoomablePage(
 }
 
 @Composable
-private fun TopBar(item: MediaItem, onClose: () -> Unit, onMenu: () -> Unit, onInfo: () -> Unit) {
+private fun TopBar(
+    item: MediaItem,
+    onClose: () -> Unit,
+    onMenu: () -> Unit,
+    onInfo: () -> Unit,
+    hideMore: Boolean = false,
+    onMoreBoundsChanged: (Rect) -> Unit = {},
+) {
     val pillShape = RoundedCornerShape(percent = 50)
     val viewerTextPrimary = viewerChromeContentColor()
     val viewerTextSecondary = viewerChromeSecondaryColor()
@@ -1547,6 +2023,8 @@ private fun TopBar(item: MediaItem, onClose: () -> Unit, onMenu: () -> Unit, onI
         verticalAlignment = Alignment.Top,
     ) {
         val (day, time) = remember(item.dateTakenMs) { viewerDateLabels(item.dateTakenMs) }
+        val latestOnClose by androidx.compose.runtime.rememberUpdatedState(onClose)
+        val latestOnInfo by androidx.compose.runtime.rememberUpdatedState(onInfo)
         
         if (isLandscape) {
             androidx.compose.runtime.CompositionLocalProvider(com.gorilla.gallery.ui.theme.LocalAppColors provides com.gorilla.gallery.ui.theme.DarkAppColors) {
@@ -1556,7 +2034,7 @@ private fun TopBar(item: MediaItem, onClose: () -> Unit, onMenu: () -> Unit, onI
                         .wrapContentWidth()
                         .clip(pillShape)
                         .pressScale(scale = 0.94f)
-                        .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }
+                        .pointerInput(Unit) { detectTapGestures(onTap = { latestOnClose() }) }
                         .kernelSuGlassBackdrop(
                             backdrop = LocalLiquidGlassContentBackdrop.current,
                             shape = pillShape
@@ -1635,7 +2113,7 @@ private fun TopBar(item: MediaItem, onClose: () -> Unit, onMenu: () -> Unit, onI
                 ) {
                     Column(
                         Modifier
-                            .pointerInput(Unit) { detectTapGestures(onTap = { onInfo() }) }
+                            .pointerInput(Unit) { detectTapGestures(onTap = { latestOnInfo() }) }
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -1661,13 +2139,19 @@ private fun TopBar(item: MediaItem, onClose: () -> Unit, onMenu: () -> Unit, onI
         }
 
         // Three-dot menu — 48.dp glass circle.
-        CirclePill(pillShape, onClick = onMenu) {
-            Icon(
-                Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.action_more),
-                tint = viewerTextPrimary,
-                modifier = Modifier.size(24.dp),
-            )
+        Box(
+            modifier = Modifier
+                .onGloballyPositioned { onMoreBoundsChanged(it.boundsInWindow()) }
+                .graphicsLayer { alpha = if (hideMore) 0f else 1f },
+        ) {
+            CirclePill(pillShape, onClick = onMenu) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.action_more),
+                    tint = viewerTextPrimary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
     }
 }
@@ -1678,6 +2162,7 @@ private fun CirclePill(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val latestOnClick by androidx.compose.runtime.rememberUpdatedState(onClick)
     androidx.compose.runtime.CompositionLocalProvider(com.gorilla.gallery.ui.theme.LocalAppColors provides com.gorilla.gallery.ui.theme.DarkAppColors) {
         Box(
             modifier = Modifier
@@ -1690,9 +2175,462 @@ private fun CirclePill(
             Box(
                 Modifier
                     .size(48.dp)
-                    .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) },
+                    .pointerInput(Unit) { detectTapGestures(onTap = { latestOnClick() }) },
                 contentAlignment = Alignment.Center,
             ) { content() }
+        }
+    }
+}
+
+private class ViewerRectRef(var value: Rect? = null)
+
+private class ViewerFloatRef(var value: Float = 0f)
+
+/**
+ * Cancels out temporary GPU slide translationY when [com.kyant.backdrop.drawBackdrop] records its
+ * backdrop layer, so sliding viewer chrome pills sample their exact resting coordinates once on
+ * frame 0 with zero per-frame re-blur and zero landing snap.
+ */
+private class SlideCompensatedBackdrop(
+    private val delegate: com.kyant.backdrop.Backdrop,
+    private val slideYRef: ViewerFloatRef,
+) : com.kyant.backdrop.Backdrop {
+    override val isCoordinatesDependent: Boolean = delegate.isCoordinatesDependent
+
+    override fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: androidx.compose.ui.layout.LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?,
+    ) {
+        val offsetY = slideYRef.value
+        if (offsetY != 0f) {
+            withTransform({ translate(0f, offsetY) }) {
+                with(delegate) { drawBackdrop(density, coordinates, layerBlock) }
+            }
+        } else {
+            with(delegate) { drawBackdrop(density, coordinates, layerBlock) }
+        }
+    }
+}
+
+@Composable
+private fun ViewerChromeSlideHost(
+    visible: Boolean,
+    slideDirection: Float,
+    layerBackdrop: com.kyant.backdrop.Backdrop,
+    modifier: Modifier = Modifier,
+    content: @Composable (slideYRef: ViewerFloatRef) -> Unit,
+) {
+    val slideAnim = remember { Animatable(if (visible) 1f else 0f) }
+    val fadeAnim = remember { Animatable(if (visible) 1f else 0f) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            launch {
+                slideAnim.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+            }
+            fadeAnim.animateTo(1f, tween(durationMillis = 200, easing = LinearEasing))
+        } else {
+            launch {
+                slideAnim.animateTo(0f, tween(durationMillis = 160, easing = FastOutSlowInEasing))
+            }
+            fadeAnim.animateTo(0f, tween(durationMillis = 140, easing = LinearEasing))
+        }
+    }
+    val mounted by remember(visible) {
+        derivedStateOf { visible || slideAnim.value > 0.001f || fadeAnim.value > 0.001f }
+    }
+    val slideYRef = remember { ViewerFloatRef(0f) }
+    val compensatedBackdrop = remember(layerBackdrop, slideYRef) {
+        SlideCompensatedBackdrop(layerBackdrop, slideYRef)
+    }
+    if (mounted) {
+        val maxSlidePx = with(LocalDensity.current) { 96.dp.toPx() }
+        Box(
+            modifier = modifier.graphicsLayer {
+                val slideDist = size.height.coerceAtMost(maxSlidePx)
+                val y = slideDirection * slideDist * (1f - slideAnim.value)
+                slideYRef.value = y
+                translationY = y
+                alpha = fadeAnim.value.coerceIn(0f, 1f)
+            },
+        ) {
+            CompositionLocalProvider(LocalLiquidGlassContentBackdrop provides compensatedBackdrop) {
+                content(slideYRef)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MorphingBottomBarContainer(
+    infoExpanded: Boolean,
+    infoProgress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    infoContent: @Composable () -> Unit,
+    onDismissInfo: () -> Unit = {},
+    iconCount: Int = 5,
+    backdropOverride: com.kyant.backdrop.Backdrop? = null,
+    actionRow: @Composable (rowModifier: Modifier, iconSlotModifier: (index: Int) -> Modifier) -> Unit,
+) {
+    val backdrop = backdropOverride ?: LocalLiquidGlassContentBackdrop.current
+    val density = LocalDensity.current
+    var pillSize by remember { mutableStateOf(IntSize.Zero) }
+    var infoHeightPx by remember { mutableStateOf(0) }
+
+    val canOpen = infoHeightPx > 0 && pillSize != IntSize.Zero
+    LaunchedEffect(infoExpanded, canOpen) {
+        if (infoExpanded) {
+            if (canOpen) {
+                infoProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 440,
+                        easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 1.2f, 0.45f, 1f),
+                    ),
+                )
+            }
+        } else {
+            if (infoProgress.value > 0f) {
+                infoProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(
+                        durationMillis = 340,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            }
+            infoHeightPx = 0
+        }
+    }
+
+    // Read infoProgress via derivedStateOf ONLY for mount/unmount threshold — ZERO per-frame recompositions!
+    val showInfoSlot by remember(infoExpanded) {
+        derivedStateOf { infoExpanded || infoProgress.value > 0.001f }
+    }
+
+    // Read real dynamic theme colors BEFORE providing DarkAppColors for the resting pill chrome.
+    val frostedSurfaceColor = DesignTokens.BgSurface.copy(alpha = 0.92f)
+    val restingPillSurfaceColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
+    val realAppColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
+    val accent = LocalDynamicColors.current.accent
+    val glassIntensity = com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassIntensity.current
+    val isPortrait = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp >= it.screenWidthDp }
+
+    androidx.compose.runtime.CompositionLocalProvider(com.gorilla.gallery.ui.theme.LocalAppColors provides com.gorilla.gallery.ui.theme.DarkAppColors) {
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {}
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            val expandedWidthDp = maxWidth.coerceAtMost(460.dp)
+            val expandedWidthPx = with(density) { expandedWidthDp.toPx() }
+            val hasMeasurements = pillSize != IntSize.Zero
+            val morphReady = hasMeasurements && infoHeightPx > 0 && showInfoSlot
+            val pillHeightDp = with(density) { pillSize.height.toDp() }
+            val startCornerDp = if (pillSize.height > 0) (pillSize.height / density.density) / 2f else 28f
+            val restingPillShape = RoundedCornerShape(startCornerDp.dp)
+
+            val deltaGapPx = remember(isPortrait, hasMeasurements, expandedWidthPx, pillSize.width, iconCount, density) {
+                if (isPortrait && hasMeasurements) {
+                    val extraWidthPx = (expandedWidthPx - pillSize.width.toFloat()).coerceAtLeast(0f)
+                    val extraEdgePx = with(density) { 8.dp.toPx() }
+                    val totalGapExtraPx = (extraWidthPx - 2f * extraEdgePx).coerceAtLeast(0f)
+                    val gaps = (iconCount - 1).coerceAtLeast(1)
+                    totalGapExtraPx / gaps
+                } else {
+                    0f
+                }
+            }
+            val midIndex = (iconCount - 1) * 0.5f
+            val iconSlotModifier: (Int) -> Modifier = remember(deltaGapPx, midIndex, infoProgress, showInfoSlot) {
+                { index ->
+                    if (showInfoSlot && deltaGapPx > 0.01f) {
+                        Modifier.graphicsLayer {
+                            translationX = (index - midIndex) * deltaGapPx * infoProgress.value.coerceIn(0f, 1f)
+                        }
+                    } else {
+                        Modifier
+                    }
+                }
+            }
+
+            // Single persistent container: keeps the REAL resting bottom pill and 5-icon action row
+            // permanently mounted in the same composition slot (zero recreation blink, zero BlendMode.Plus
+            // Offscreen mismatch on the resting lens pill, zero last-frame snap).
+            Box(
+                modifier = Modifier.then(
+                    if (infoExpanded) {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(
+                                    requireUnconsumed = false,
+                                    pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial,
+                                )
+                                var dismissed = false
+                                while (true) {
+                                    val event = awaitPointerEvent(pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (!dismissed && dy > 48.dp.toPx() && dy > kotlin.math.abs(dx) * 1.2f) {
+                                        dismissed = true
+                                        change.consume()
+                                        onDismissInfo()
+                                    }
+                                    if (!change.pressed) break
+                                }
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                // Slot 1 (PERMANENT): untouched 1:1 resting kernelSuGlassBackdrop bottom pill (curved lens + chromatic dispersion + Highlight.Default).
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .then(
+                            if (hasMeasurements) {
+                                with(density) { Modifier.size(pillSize.width.toDp(), pillSize.height.toDp()) }
+                            } else {
+                                Modifier.matchParentSize()
+                            }
+                        )
+                        .graphicsLayer {
+                            alpha = if (morphReady && infoProgress.value > 0.001f) 0f else 1f
+                        }
+                        .clip(restingPillShape)
+                        .kernelSuGlassBackdrop(backdrop = backdrop, shape = restingPillShape),
+                )
+
+                // 1-frame hidden measurement of infoHeightPx before opening
+                if (hasMeasurements && showInfoSlot && !morphReady) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = pillHeightDp)
+                            .wrapContentSize(unbounded = true, align = Alignment.BottomCenter)
+                            .width(expandedWidthDp)
+                            .onSizeChanged { if (it.height > 0) infoHeightPx = it.height }
+                            .graphicsLayer { alpha = 0f },
+                    ) {
+                        androidx.compose.runtime.CompositionLocalProvider(com.gorilla.gallery.ui.theme.LocalAppColors provides realAppColors) {
+                            infoContent()
+                        }
+                    }
+                }
+
+                // Slot 2 (ONLY while morphing/open): stationary GPU-cached vibrancy+blur layer with exact
+                // kyant-backdrop AGSL lens + 7-tap chromatic dispersion + DefaultHighlight rim (zero resizing, zero snap, zero stutter).
+                if (morphReady) {
+                    val cardH = (pillSize.height + infoHeightPx).toFloat()
+                    val overshootTopPx = kotlin.math.ceil(infoHeightPx * 0.03f).coerceAtLeast(with(density) { 12.dp.toPx() })
+                    val hostW = expandedWidthPx.coerceAtLeast(pillSize.width.toFloat())
+                    val hostH = cardH + overshootTopPx
+                    val dpPx = density.density
+                    val morphShader = rememberMorphGlassRuntimeShader()
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .size(with(density) { hostW.toDp() }, with(density) { hostH.toDp() })
+                            .graphicsLayer {
+                                val p = infoProgress.value
+                                val maxW = size.width
+                                val maxH = size.height
+                                if (p <= 0.001f || maxW < 1f || maxH < 1f) {
+                                    alpha = 0f
+                                    clip = false
+                                } else {
+                                    alpha = 1f
+                                    val clampedP = p.coerceIn(0f, 1f)
+                                    val minW = pillSize.width.toFloat().coerceAtMost(maxW)
+                                    val minH = pillSize.height.toFloat().coerceAtMost(maxH)
+                                    val curW = androidx.compose.ui.util.lerp(pillSize.width.toFloat(), expandedWidthPx, p)
+                                        .coerceIn(minW, maxW)
+                                    val curH = androidx.compose.ui.util.lerp(pillSize.height.toFloat(), cardH, p)
+                                        .coerceIn(minH, maxH)
+                                    val localLeft = (maxW - curW) * 0.5f
+                                    val localTop = maxH - curH
+                                    val cornerPx = androidx.compose.ui.util.lerp(startCornerDp, 28f, clampedP) * dpPx
+                                    clip = true
+                                    shape = SubRectRoundedShape(
+                                        left = localLeft,
+                                        top = localTop,
+                                        right = localLeft + curW,
+                                        bottom = maxH,
+                                        cornerRadiusPx = cornerPx,
+                                    )
+                                }
+                            }
+                            .then(
+                                if (morphShader == null) {
+                                    Modifier.drawWithContent {
+                                        drawContent()
+                                        val p = infoProgress.value
+                                        val maxW = size.width
+                                        val maxH = size.height
+                                        if (p > 0.001f && maxW >= 1f && maxH >= 1f) {
+                                            val clampedP = p.coerceIn(0f, 1f)
+                                            val minW = pillSize.width.toFloat().coerceAtMost(maxW)
+                                            val minH = pillSize.height.toFloat().coerceAtMost(maxH)
+                                            val curW = androidx.compose.ui.util.lerp(pillSize.width.toFloat(), expandedWidthPx, p)
+                                                .coerceIn(minW, maxW)
+                                            val curH = androidx.compose.ui.util.lerp(pillSize.height.toFloat(), cardH, p)
+                                                .coerceIn(minH, maxH)
+                                            val localLeft = (maxW - curW) * 0.5f
+                                            val localTop = maxH - curH
+                                            val cornerPx = androidx.compose.ui.util.lerp(startCornerDp, 28f, clampedP) * dpPx
+                                            drawMorphGlassRim(
+                                                left = localLeft,
+                                                top = localTop,
+                                                right = localLeft + curW,
+                                                bottom = maxH,
+                                                cornerRadiusPx = cornerPx,
+                                                isDark = realAppColors.isDark,
+                                                intensity = glassIntensity,
+                                                alpha = 1f,
+                                                restingBlend = 1f - clampedP,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        if (morphShader != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .graphicsLayer {
+                                        val maxW = size.width
+                                        val maxH = size.height
+                                        if (maxW < 1f || maxH < 1f) {
+                                            renderEffect = null
+                                            return@graphicsLayer
+                                        }
+                                        val p = infoProgress.value
+                                        val clampedP = p.coerceIn(0f, 1f)
+                                        val minW = pillSize.width.toFloat().coerceAtMost(maxW)
+                                        val minH = pillSize.height.toFloat().coerceAtMost(maxH)
+                                        val curW = androidx.compose.ui.util.lerp(pillSize.width.toFloat(), expandedWidthPx, p)
+                                            .coerceIn(minW, maxW)
+                                        val curH = androidx.compose.ui.util.lerp(pillSize.height.toFloat(), cardH, p)
+                                            .coerceIn(minH, maxH)
+                                        val localLeft = (maxW - curW) * 0.5f
+                                        val localTop = maxH - curH
+                                        val cornerPx = androidx.compose.ui.util.lerp(startCornerDp, 28f, clampedP) * dpPx
+                                        renderEffect = buildMorphLiquidGlassRenderEffect(
+                                            shader = morphShader,
+                                            hostWidthPx = maxW,
+                                            hostHeightPx = maxH,
+                                            rectLeftPx = localLeft,
+                                            rectTopPx = localTop,
+                                            rectWidthPx = curW,
+                                            rectHeightPx = curH,
+                                            cornerRadiusPx = cornerPx,
+                                            density = dpPx,
+                                            glassAlpha = clampedP,
+                                            baseAlpha = 1f - clampedP,
+                                            compositeMode = MORPH_COMPOSITE_GLASS_OVER_RESTING,
+                                            frostedColor = frostedSurfaceColor,
+                                            restingColor = restingPillSurfaceColor,
+                                            accentColor = accent,
+                                            glassTintAlpha = 0.07f * clampedP,
+                                            restingTintAlpha = 0.052f,
+                                            isDark = realAppColors.isDark,
+                                            intensity = glassIntensity,
+                                        )
+                                    },
+                            ) {
+                                StationaryPureBlurBackdrop(
+                                    backdrop = backdrop,
+                                    intensity = glassIntensity,
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                            }
+                        } else {
+                            StationaryPureBlurBackdrop(
+                                backdrop = backdrop,
+                                intensity = glassIntensity,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .drawBehind {
+                                        val clampedP = infoProgress.value.coerceIn(0f, 1f)
+                                        val baseAlpha = 1f - clampedP
+                                        if (baseAlpha > 0.001f) {
+                                            drawRect(restingPillSurfaceColor.copy(alpha = restingPillSurfaceColor.alpha * baseAlpha))
+                                        }
+                                        if (clampedP > 0.001f) {
+                                            drawRect(frostedSurfaceColor.copy(alpha = frostedSurfaceColor.alpha * clampedP))
+                                        }
+                                    },
+                            )
+                        }
+
+                        // Visible card touch surface (exact card height, excludes invisible top overshoot strip)
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .size(expandedWidthDp, with(density) { cardH.toDp() })
+                                .then(
+                                    if (infoExpanded) {
+                                        Modifier.clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = {},
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = pillHeightDp)
+                                    .wrapContentSize(unbounded = true, align = Alignment.BottomCenter)
+                                    .width(expandedWidthDp)
+                                    .onSizeChanged { if (it.height > 0 && infoExpanded) infoHeightPx = it.height }
+                                    .graphicsLayer {
+                                        val clampedP = infoProgress.value.coerceIn(0f, 1f)
+                                        alpha = ((clampedP - 0.18f) / 0.82f).coerceIn(0f, 1f)
+                                    },
+                            ) {
+                                androidx.compose.runtime.CompositionLocalProvider(com.gorilla.gallery.ui.theme.LocalAppColors provides realAppColors) {
+                                    infoContent()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Slot 3 (PERMANENT): 5-icon action row always stays on top of both resting pill & morphing card
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .then(
+                            if (morphReady) {
+                                Modifier.width(expandedWidthDp).height(pillHeightDp)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .onSizeChanged { if ((!showInfoSlot || pillSize == IntSize.Zero) && it.width > 0 && it.height > 0) pillSize = it },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    actionRow(if (morphReady) Modifier.fillMaxWidth() else Modifier, iconSlotModifier)
+                }
+            }
         }
     }
 }
@@ -1706,21 +2644,43 @@ private fun BottomBar(
     onShare: () -> Unit,
     onDelete: () -> Unit,
     onInfo: () -> Unit,
+    infoExpanded: Boolean = false,
+    infoProgress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D> = remember { Animatable(0f) },
+    onDismissInfo: () -> Unit = {},
+    infoContent: @Composable () -> Unit = {},
+    backdropOverride: com.kyant.backdrop.Backdrop? = null,
+    hideDelete: Boolean = false,
+    onDeleteBoundsChanged: (Rect) -> Unit = {},
+    hideInfo: Boolean = false,
+    onInfoBoundsChanged: (Rect) -> Unit = {},
+    hideMoveOut: Boolean = false,
+    onMoveOutBoundsChanged: (Rect) -> Unit = {},
 ) {
     val accent = LocalDynamicColors.current.accent
-    val iconTint = viewerChromeContentColor()
-    androidx.compose.runtime.CompositionLocalProvider(com.gorilla.gallery.ui.theme.LocalAppColors provides com.gorilla.gallery.ui.theme.DarkAppColors) {
-        Box(
-            modifier = Modifier.kernelSuGlassBackdrop(
-                backdrop = LocalLiquidGlassContentBackdrop.current,
-                shape = CapsuleShape
-            )
+    val realAppColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
+    val restingTint = viewerChromeContentColor()
+    val infoActiveCircleBg = if (realAppColors.isDark) Color.White.copy(alpha = 0.12f) else accent.copy(alpha = 0.14f)
+    val iconCount = if (isImage) 5 else 4
+    val iconTint by androidx.compose.animation.animateColorAsState(
+        targetValue = if (!realAppColors.isDark && infoExpanded) realAppColors.textPrimary else restingTint,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "bottomBarIconTint",
+    )
+    MorphingBottomBarContainer(
+        infoExpanded = infoExpanded,
+        infoProgress = infoProgress,
+        infoContent = infoContent,
+        onDismissInfo = onDismissInfo,
+        iconCount = iconCount,
+        backdropOverride = backdropOverride,
+    ) { rowModifier, iconSlotModifier ->
+        var slot = 0
+        Row(
+            rowModifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Box(modifier = iconSlotModifier(slot++)) {
                 ViewerActionIcon(onClick = onFavorite) {
                     Icon(
                         if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -1728,12 +2688,46 @@ private fun BottomBar(
                         tint = if (isFavorite) accent else iconTint,
                     )
                 }
-                if (isImage) {
-                    ViewerActionIcon(onClick = onEdit) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = iconTint) }
+            }
+            if (isImage) {
+                Box(modifier = iconSlotModifier(slot++)) {
+                    ViewerActionIcon(onClick = onEdit) {
+                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = iconTint)
+                    }
                 }
-                ViewerActionIcon(onClick = onShare) { Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = iconTint) }
-                ViewerActionIcon(onClick = onDelete) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = iconTint) }
-                ViewerActionIcon(onClick = onInfo) { Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = iconTint) }
+            }
+            Box(
+                modifier = iconSlotModifier(slot++),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (infoExpanded) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(infoActiveCircleBg, CircleShape),
+                    )
+                }
+                ViewerActionIcon(onClick = onInfo) {
+                    Icon(
+                        Icons.Rounded.Info,
+                        contentDescription = stringResource(R.string.action_info),
+                        tint = if (infoExpanded) accent else restingTint,
+                    )
+                }
+            }
+            Box(modifier = iconSlotModifier(slot++)) {
+                ViewerActionIcon(onClick = onShare) {
+                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = iconTint)
+                }
+            }
+            Box(
+                modifier = iconSlotModifier(slot++)
+                    .onGloballyPositioned { onDeleteBoundsChanged(it.boundsInWindow()) }
+                    .graphicsLayer { alpha = if (hideDelete) 0f else 1f }
+            ) {
+                ViewerActionIcon(onClick = onDelete) {
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = iconTint)
+                }
             }
         }
     }
@@ -1748,36 +2742,89 @@ private fun InternalFolderBottomBar(
     onEdit: () -> Unit,
     onShare: () -> Unit,
     onInfo: () -> Unit,
+    infoExpanded: Boolean = false,
+    infoProgress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D> = remember { Animatable(0f) },
+    onDismissInfo: () -> Unit = {},
+    infoContent: @Composable () -> Unit = {},
+    backdropOverride: com.kyant.backdrop.Backdrop? = null,
+    hideDelete: Boolean = false,
+    onDeleteBoundsChanged: (Rect) -> Unit = {},
+    hideInfo: Boolean = false,
+    onInfoBoundsChanged: (Rect) -> Unit = {},
+    hideMoveOut: Boolean = false,
+    onMoveOutBoundsChanged: (Rect) -> Unit = {},
 ) {
-    val iconTint = viewerChromeContentColor()
-    androidx.compose.runtime.CompositionLocalProvider(com.gorilla.gallery.ui.theme.LocalAppColors provides com.gorilla.gallery.ui.theme.DarkAppColors) {
-        Box(
-            modifier = Modifier.kernelSuGlassBackdrop(
-                backdrop = LocalLiquidGlassContentBackdrop.current,
-                shape = CapsuleShape
-            )
+    val accent = LocalDynamicColors.current.accent
+    val realAppColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
+    val restingTint = viewerChromeContentColor()
+    val infoActiveCircleBg = if (realAppColors.isDark) Color.White.copy(alpha = 0.12f) else accent.copy(alpha = 0.14f)
+    val iconCount = if (isImage) 5 else 4
+    val iconTint by androidx.compose.animation.animateColorAsState(
+        targetValue = if (!realAppColors.isDark && infoExpanded) realAppColors.textPrimary else restingTint,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "internalBottomBarIconTint",
+    )
+    MorphingBottomBarContainer(
+        infoExpanded = infoExpanded,
+        infoProgress = infoProgress,
+        infoContent = infoContent,
+        onDismissInfo = onDismissInfo,
+        iconCount = iconCount,
+        backdropOverride = backdropOverride,
+    ) { rowModifier, iconSlotModifier ->
+        var slot = 0
+        Row(
+            rowModifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = iconSlotModifier(slot++)
+                    .onGloballyPositioned { onMoveOutBoundsChanged(it.boundsInWindow()) }
+                    .graphicsLayer { alpha = if (hideMoveOut) 0f else 1f }
             ) {
                 ViewerActionIcon(onClick = onRestore) {
                     Icon(Icons.Rounded.RestoreFromTrash, contentDescription = restoreLabel, tint = iconTint)
                 }
-                if (isImage) {
+            }
+            if (isImage) {
+                Box(modifier = iconSlotModifier(slot++)) {
                     ViewerActionIcon(onClick = onEdit) {
                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = iconTint)
                     }
                 }
+            }
+            Box(
+                modifier = iconSlotModifier(slot++),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (infoExpanded) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(infoActiveCircleBg, CircleShape),
+                    )
+                }
+                ViewerActionIcon(onClick = onInfo) {
+                    Icon(
+                        Icons.Rounded.Info,
+                        contentDescription = stringResource(R.string.action_info),
+                        tint = if (infoExpanded) accent else restingTint,
+                    )
+                }
+            }
+            Box(modifier = iconSlotModifier(slot++)) {
                 ViewerActionIcon(onClick = onShare) {
                     Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = iconTint)
                 }
+            }
+            Box(
+                modifier = iconSlotModifier(slot++)
+                    .onGloballyPositioned { onDeleteBoundsChanged(it.boundsInWindow()) }
+                    .graphicsLayer { alpha = if (hideDelete) 0f else 1f }
+            ) {
                 ViewerActionIcon(onClick = onDelete) {
                     Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = iconTint)
-                }
-                ViewerActionIcon(onClick = onInfo) {
-                    Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = iconTint)
                 }
             }
         }
@@ -1823,10 +2870,18 @@ private fun ViewerActionIcon(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.pressScale(scale = 0.88f),
-        content = content,
-    )
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .pressScale(scale = 0.88f)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
 }
 

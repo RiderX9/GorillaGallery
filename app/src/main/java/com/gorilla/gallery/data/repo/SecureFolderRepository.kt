@@ -58,35 +58,45 @@ class SecureFolderRepository(
     suspend fun prepareMoveIn(items: List<MediaItem>): SecurePrep = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val secureIds = ArrayList<String>()
-        for (item in items) {
-            val id = UUID.randomUUID().toString()
-            val ext = MediaIo.extOf(item.mimeType, if (item.isVideo) "mp4" else "jpg")
-            val file = File(dir, "$id.$ext")
-            MediaIo.copyUriToFile(context.contentResolver, item.uri, file)
-            dao.insert(
-                SecureItemEntity(
-                    id = id,
-                    internalPath = file.absolutePath,
-                    displayName = item.displayName,
-                    mimeType = item.mimeType,
-                    type = item.type.name,
-                    originalRelativePath = item.relativePath,
-                    dateTakenMs = item.dateTakenMs,
-                    sizeBytes = item.sizeBytes,
-                    width = item.width,
-                    height = item.height,
-                    durationMs = item.durationMs,
-                    securedAtMs = System.currentTimeMillis(),
-                ),
+        try {
+            for (item in items) {
+                val id = UUID.randomUUID().toString()
+                val ext = MediaIo.extOf(item.mimeType, if (item.isVideo) "mp4" else "jpg")
+                val file = File(dir, "$id.$ext")
+                try {
+                    MediaIo.copyUriToFile(context.contentResolver, item.uri, file)
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
+                }
+                dao.insert(
+                    SecureItemEntity(
+                        id = id,
+                        internalPath = file.absolutePath,
+                        displayName = item.displayName,
+                        mimeType = item.mimeType,
+                        type = item.type.name,
+                        originalRelativePath = item.relativePath,
+                        dateTakenMs = item.dateTakenMs,
+                        sizeBytes = item.sizeBytes,
+                        width = item.width,
+                        height = item.height,
+                        durationMs = item.durationMs,
+                        securedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+                secureIds += id
+            }
+            SecurePrep(
+                sender = mediaRepo.createWriteRequest(items.map { it.uri }),
+                mediaIds = items.map { it.id },
+                secureIds = secureIds,
+                originalUris = items.map { it.uri },
             )
-            secureIds += id
+        } catch (e: Exception) {
+            rollback(secureIds)
+            throw e
         }
-        SecurePrep(
-            sender = mediaRepo.createWriteRequest(items.map { it.uri }),
-            mediaIds = items.map { it.id },
-            secureIds = secureIds,
-            originalUris = items.map { it.uri },
-        )
     }
 
     suspend fun directMoveIn(items: List<MediaItem>) = withContext(Dispatchers.IO) {
@@ -122,7 +132,12 @@ class SecureFolderRepository(
                     ),
                 )
                 try {
-                    java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName).delete()
+                    val targetFile = if (item.absolutePath.isNotBlank()) {
+                        File(item.absolutePath)
+                    } else {
+                        java.io.File(android.os.Environment.getExternalStorageDirectory(), item.relativePath + item.displayName)
+                    }
+                    targetFile.delete()
                     context.contentResolver.delete(item.uri, null, null)
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -137,7 +152,11 @@ class SecureFolderRepository(
 
     suspend fun onMoveInConfirmed(mediaIds: List<Long>, originalUris: List<Uri>) = withContext(Dispatchers.IO) {
         originalUris.forEach { uri ->
-            context.contentResolver.delete(uri, null, null)
+            try {
+                context.contentResolver.delete(uri, null, null)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
         mediaRepo.dropCached(mediaIds)
     }

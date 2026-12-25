@@ -284,19 +284,20 @@ private fun PreviewTile(item: MediaItem, thumbnailSizePx: Int, highQualityThumbn
         }
     }
 
+    val thumbImageBitmap = remember(thumbnail) { thumbnail?.asImageBitmap() }
     Box(modifier.background(Color.White.copy(alpha = 0.06f))) {
         if (item.isSvg) {
-            thumbnail?.let { bmp ->
+            thumbImageBitmap?.let { bmp ->
                 Image(
-                    bitmap = bmp.asImageBitmap(),
+                    bitmap = bmp,
                     contentDescription = item.displayName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-        } else if (thumbnail != null && !highQualityThumbnails) {
+        } else if (thumbImageBitmap != null && !highQualityThumbnails) {
             Image(
-                bitmap = thumbnail!!.asImageBitmap(),
+                bitmap = thumbImageBitmap,
                 contentDescription = item.displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

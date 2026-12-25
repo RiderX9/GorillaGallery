@@ -20,7 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,6 +32,13 @@ import com.gorilla.gallery.ui.theme.LocalAppColors
 import com.gorilla.gallery.ui.theme.LocalDynamicColors
 import com.gorilla.gallery.ui.theme.pressScale
 
+data class GlassCardCorners(
+    val topStartDp: Float,
+    val topEndDp: Float,
+    val bottomEndDp: Float,
+    val bottomStartDp: Float,
+)
+
 data class GlassSettingsItem(
     val title: String = "",
     val subtitle: String? = null,
@@ -36,6 +46,9 @@ data class GlassSettingsItem(
     val trailingContent: (@Composable () -> Unit)? = null,
     val bottomContent: (@Composable () -> Unit)? = null,
     val customContent: (@Composable () -> Unit)? = null,
+    val hidden: Boolean = false,
+    val onBoundsChanged: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
+    val onCornersChanged: ((GlassCardCorners) -> Unit)? = null,
     val onClick: (() -> Unit)? = null
 )
 
@@ -63,12 +76,19 @@ fun GlassSettingsGroup(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items.forEachIndexed { index, item ->
-                val shape = when {
-                    items.size == 1 -> RoundedCornerShape(22.dp)
-                    index == 0 -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-                    index == items.size - 1 -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
-                    else -> RoundedCornerShape(8.dp)
+                val corners = when {
+                    items.size == 1 -> GlassCardCorners(22f, 22f, 22f, 22f)
+                    index == 0 -> GlassCardCorners(22f, 22f, 8f, 8f)
+                    index == items.size - 1 -> GlassCardCorners(8f, 8f, 22f, 22f)
+                    else -> GlassCardCorners(8f, 8f, 8f, 8f)
                 }
+                item.onCornersChanged?.invoke(corners)
+                val shape = RoundedCornerShape(
+                    topStart = corners.topStartDp.dp,
+                    topEnd = corners.topEndDp.dp,
+                    bottomEnd = corners.bottomEndDp.dp,
+                    bottomStart = corners.bottomStartDp.dp,
+                )
                 
                 GlassSettingsItemRow(item = item, shape = shape)
             }
@@ -89,6 +109,14 @@ private fun GlassSettingsItemRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (item.onBoundsChanged != null) {
+                    Modifier.onGloballyPositioned { item.onBoundsChanged.invoke(it.boundsInWindow()) }
+                } else {
+                    Modifier
+                }
+            )
+            .graphicsLayer { alpha = if (item.hidden) 0f else 1f }
             .pressScale(scale = 0.96f)
             .clip(shape)
             .background(appColors.bgSurface.copy(alpha = 0.94f))
@@ -110,7 +138,16 @@ private fun GlassSettingsItemRow(
         if (item.customContent != null) {
             item.customContent.invoke()
         } else {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+            GlassSettingsItemContent(item)
+        }
+    }
+}
+
+@Composable
+fun GlassSettingsItemContent(item: GlassSettingsItem) {
+    val appColors = LocalAppColors.current
+    val accent = LocalDynamicColors.current.accent
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -166,6 +203,4 @@ private fun GlassSettingsItemRow(
                     bottom()
                 }
             }
-        }
-    }
 }

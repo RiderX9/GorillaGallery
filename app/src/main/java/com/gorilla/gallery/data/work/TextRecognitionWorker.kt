@@ -37,25 +37,30 @@ class TextRecognitionWorker(
         var empty = 0
         var failed = 0
 
-        for (uri in candidates) {
-            coroutineContext.ensureActive()
-            val imagePath = uri.toString()
-            runCatching {
-                val text = recognizer.recognizeText(uri)
-                if (text.isNotBlank()) {
+        try {
+            for (uri in candidates) {
+                coroutineContext.ensureActive()
+                val imagePath = uri.toString()
+                runCatching {
+                    val text = recognizer.recognizeText(uri)
                     textDao.upsert(imagePath, TextIndexResult(text = text))
-                    processed++
-                } else {
-                    empty++
+                    if (text.isNotBlank()) {
+                        processed++
+                    } else {
+                        empty++
+                    }
+                }.onFailure { error ->
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    failed++
+                    Log.w(TAG, "Text recognition failed for $imagePath", error)
                 }
-            }.onFailure { error ->
-                failed++
-                Log.w(TAG, "Text recognition failed for $imagePath", error)
             }
+        } finally {
+            recognizer.close()
         }
 
         Log.i(TAG, "Text recognition pass saved processed=$processed empty=$empty failed=$failed")
-        if (candidates.size >= MAX_IMAGES_PER_RUN) Result.retry() else Result.success()
+        if (candidates.size >= MAX_IMAGES_PER_RUN && (processed + empty) > 0) Result.retry() else Result.success()
     }
 
     companion object {
@@ -65,7 +70,7 @@ class TextRecognitionWorker(
         private const val TAG = "TextRecognitionWorker"
 
         fun enqueue(context: Context) {
-            enqueueUnique(context, INITIAL_WORK_NAME, requiresIdle = false)
+            enqueueUnique(context, INITIAL_WORK_NAME, requiresIdle = false, initialDelaySeconds = 10L)
             enqueueUnique(context, UNIQUE_WORK_NAME, requiresIdle = true)
         }
 
@@ -73,6 +78,7 @@ class TextRecognitionWorker(
             context: Context,
             workName: String,
             requiresIdle: Boolean,
+            initialDelaySeconds: Long = 0L,
         ) {
             val constraintsBuilder = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
@@ -81,9 +87,12 @@ class TextRecognitionWorker(
                 constraintsBuilder.setRequiresDeviceIdle(true)
             }
 
-            val request = OneTimeWorkRequestBuilder<TextRecognitionWorker>()
+            val requestBuilder = OneTimeWorkRequestBuilder<TextRecognitionWorker>()
                 .setConstraints(constraintsBuilder.build())
-                .build()
+            if (initialDelaySeconds > 0L) {
+                requestBuilder.setInitialDelay(initialDelaySeconds, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            val request = requestBuilder.build()
 
             runCatching {
                 WorkManager.getInstance(context.applicationContext)

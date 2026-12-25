@@ -166,6 +166,9 @@ private fun SortAndOrderDialogBase(
         var activeGroup by remember { mutableIntStateOf(-1) }
         val itemBounds = remember { mutableMapOf<Int, Rect>() } // Window coordinates
         var surfaceCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        androidx.compose.runtime.LaunchedEffect(isLandscape) {
+            itemBounds.clear()
+        }
         
         val getGroup = { index: Int -> if (index in 0..3) 0 else if (index in 4..5) 1 else -1 }
         
@@ -179,6 +182,7 @@ private fun SortAndOrderDialogBase(
                 dismiss()
             }
         }
+        val latestHandleSelection by androidx.compose.runtime.rememberUpdatedState(handleSelection)
 
         Box(
             modifier = Modifier
@@ -226,7 +230,7 @@ private fun SortAndOrderDialogBase(
                                 } else if (change.previousPressed && !change.pressed) {
                                     // Touch Up
                                     if (hoveredIndex != -1) {
-                                        handleSelection(hoveredIndex)
+                                        latestHandleSelection(hoveredIndex)
                                     }
                                     hoveredIndex = -1
                                     activeGroup = -1

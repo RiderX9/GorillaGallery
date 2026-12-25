@@ -45,11 +45,23 @@ class ThumbnailRepository(private val context: Context) {
     }
 
     fun putDirect(mediaId: Long, bitmap: Bitmap, cacheVersion: Long = 0L) {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return
+        val hqThumb = downscaleForCache(bitmap, 1080)
+        val stdThumb = downscaleForCache(hqThumb, 512)
         val key = cacheKey(mediaId, 512, cacheVersion, false)
-        cache.put(key, bitmap)
+        cache.put(key, stdThumb)
         val hqKey = cacheKey(mediaId, 1080, cacheVersion, true)
-        cache.put(hqKey, bitmap)
+        cache.put(hqKey, hqThumb)
         _evictions.tryEmit(mediaId)
+    }
+
+    private fun downscaleForCache(bitmap: Bitmap, maxDim: Int): Bitmap {
+        val longest = maxOf(bitmap.width, bitmap.height)
+        if (longest <= maxDim) return bitmap
+        val scale = maxDim.toFloat() / longest
+        val dstW = (bitmap.width * scale).toInt().coerceAtLeast(1)
+        val dstH = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(bitmap, dstW, dstH, true)
     }
 
     private val diskCacheDir: java.io.File = java.io.File(context.cacheDir, "thumbnails").apply {
@@ -151,9 +163,10 @@ class ThumbnailRepository(private val context: Context) {
     ): Bitmap? {
         val key = cacheKey(mediaId, sizePx, cacheVersion, highQuality)
         val mem = cache.get(key)
-        if (mem != null) return mem
+        if (mem != null && !mem.isRecycled) return mem
 
-        if (!highQuality || allowHighQualityDisk) {
+        val allowDisk = android.os.Looper.myLooper() != android.os.Looper.getMainLooper()
+        if (allowDisk && (!highQuality || allowHighQualityDisk)) {
             val diskFile = java.io.File(diskCacheDir, key)
             val fromDisk = decodeDiskCacheFile(diskFile, allowRawF16 = allowHighQualityDisk)
             if (fromDisk != null) {
@@ -169,13 +182,14 @@ class ThumbnailRepository(private val context: Context) {
         cacheVersion: Long = 0L,
         highQuality: Boolean = false,
         allowHighQualityDisk: Boolean = false,
+        allowDisk: Boolean = android.os.Looper.myLooper() != android.os.Looper.getMainLooper(),
     ): Bitmap? {
         val prefix = "thumb_${mediaId}_"
         val suffixMatch = "_${cacheVersion}_"
         
         val memFiles = cache.snapshot()
             .asSequence()
-            .filter { (key, _) -> key.startsWith(prefix) && key.contains(suffixMatch) }
+            .filter { (key, bmp) -> key.startsWith(prefix) && key.contains(suffixMatch) && !bmp.isRecycled }
             
         val memMatch = if (highQuality) {
             memFiles.maxByOrNull {
@@ -191,7 +205,7 @@ class ThumbnailRepository(private val context: Context) {
         
         if (memMatch?.value != null) return memMatch.value
 
-        if (!highQuality || allowHighQualityDisk) {
+        if (allowDisk && (!highQuality || allowHighQualityDisk)) {
             val preferredSuffix = "_$highQuality"
             val matchingDiskFiles = diskCacheDir.listFiles { file ->
                 file.name.startsWith(prefix) &&
@@ -221,127 +235,130 @@ class ThumbnailRepository(private val context: Context) {
         path: String? = null,
     ): Bitmap? {
         val key = cacheKey(mediaId, sizePx, cacheVersion, highQuality)
-        cache.get(key)?.let { return it }
+        cache.get(key)?.takeUnless { it.isRecycled }?.let { return it }
 
         val decodeMutex = lockFor(key)
-        return decodeMutex.withLock {
-            cache.get(key)?.let { return@withLock it }
+        return try {
+            decodeMutex.withLock {
+                cache.get(key)?.takeUnless { it.isRecycled }?.let { return@withLock it }
 
-            // Check disk cache
-            val diskFile = java.io.File(diskCacheDir, key)
-            val bitmapFromDisk = withContext(Dispatchers.IO) {
-                decodeDiskCacheFile(diskFile, allowRawF16 = true)
-            }
-            if (bitmapFromDisk != null) {
-                cache.put(key, bitmapFromDisk)
-                return@withLock bitmapFromDisk
-            }
+                // Check disk cache
+                val diskFile = java.io.File(diskCacheDir, key)
+                val bitmapFromDisk = withContext(Dispatchers.IO) {
+                    decodeDiskCacheFile(diskFile, allowRawF16 = true)
+                }
+                if (bitmapFromDisk != null) {
+                    cache.put(key, bitmapFromDisk)
+                    return@withLock bitmapFromDisk
+                }
 
-            // Generate thumbnail
-            var isSvgItem = false
-            val bitmap = withContext(Dispatchers.IO) {
-                val mimeType = runCatching { resolver.getType(uri) }.getOrNull()
-                val isSvg = mimeType == "image/svg+xml" ||
-                    path?.endsWith(".svg", ignoreCase = true) == true ||
-                    path?.endsWith(".svg+xml", ignoreCase = true) == true ||
-                    uri.toString().endsWith(".svg", ignoreCase = true) ||
-                    uri.toString().endsWith(".svg+xml", ignoreCase = true)
-                isSvgItem = isSvg
-                if (isSvg) {
-                    decodeSvgThumbnail(uri, path ?: "", if (highQuality) sizePx * 2 else sizePx, mediaId)
-                } else if (highQuality) {
-                    val largeSize = sizePx * 2
-                    val isVideo = mimeType?.startsWith("video") == true
-                    
-                    val osBmp = if (isVideo) {
-                        decodeVideoFileThumbnail(uri, largeSize)
-                    } else {
-                        if (staleOsCacheIds.contains(mediaId)) {
-                            decodeFileThumbnail(uri, largeSize, false)
+                // Generate thumbnail
+                var isSvgItem = false
+                val bitmap = withContext(Dispatchers.IO) {
+                    val mimeType = runCatching { resolver.getType(uri) }.getOrNull()
+                    val isSvg = mimeType == "image/svg+xml" ||
+                        path?.endsWith(".svg", ignoreCase = true) == true ||
+                        path?.endsWith(".svg+xml", ignoreCase = true) == true ||
+                        uri.toString().endsWith(".svg", ignoreCase = true) ||
+                        uri.toString().endsWith(".svg+xml", ignoreCase = true)
+                    isSvgItem = isSvg
+                    if (isSvg) {
+                        decodeSvgThumbnail(uri, path ?: "", if (highQuality) sizePx * 2 else sizePx, mediaId)
+                    } else if (highQuality) {
+                        val largeSize = sizePx * 2
+                        val isVideo = mimeType?.startsWith("video") == true
+                        
+                        val osBmp = if (isVideo) {
+                            decodeVideoFileThumbnail(uri, largeSize)
                         } else {
-                            runCatching { resolver.loadThumbnail(uri, android.util.Size(largeSize, largeSize), null) }
-                                .getOrElse { decodeFileThumbnail(uri, largeSize, false) }
+                            if (staleOsCacheIds.contains(mediaId)) {
+                                decodeFileThumbnail(uri, largeSize, false)
+                            } else {
+                                runCatching { resolver.loadThumbnail(uri, android.util.Size(largeSize, largeSize), null) }
+                                    .getOrElse { decodeFileThumbnail(uri, largeSize, false) }
+                            }
+                        }
+                        
+                        if (osBmp != null) {
+                            if (osBmp.width > sizePx || osBmp.height > sizePx) {
+                                val longest = maxOf(osBmp.width, osBmp.height)
+                                val scale = sizePx.toFloat() / longest
+                                val dstW = (osBmp.width * scale).toInt().coerceAtLeast(1)
+                                val dstH = (osBmp.height * scale).toInt().coerceAtLeast(1)
+                                val scaled = Bitmap.createScaledBitmap(osBmp, dstW, dstH, true)
+                                if (scaled !== osBmp) osBmp.recycle()
+                                scaled
+                            } else osBmp
+                        } else null
+                    } else {
+                        val isVideo = mimeType?.startsWith("video") == true
+                        if (isVideo) {
+                            decodeVideoFileThumbnail(uri, sizePx)
+                        } else {
+                            // Direct native file decode first (like Fossify) in ~5ms!
+                            decodeDirectFile(path, sizePx)
+                                ?: decodeFastThumbnail(uri, sizePx)
+                                ?: runCatching { resolver.loadThumbnail(uri, android.util.Size(sizePx, sizePx), null) }.getOrNull()
+                                ?: decodeFileThumbnail(uri, sizePx, false)
                         }
                     }
-                    
-                    if (osBmp != null) {
-                        if (osBmp.width > sizePx || osBmp.height > sizePx) {
-                            val longest = maxOf(osBmp.width, osBmp.height)
-                            val scale = sizePx.toFloat() / longest
-                            val dstW = (osBmp.width * scale).toInt().coerceAtLeast(1)
-                            val dstH = (osBmp.height * scale).toInt().coerceAtLeast(1)
-                            Bitmap.createScaledBitmap(osBmp, dstW, dstH, true)
-                        } else osBmp
-                    } else null
-                } else {
-                    val mimeType = runCatching { resolver.getType(uri) }.getOrNull()
-                    val isVideo = mimeType?.startsWith("video") == true
-                    if (isVideo) {
-                        decodeVideoFileThumbnail(uri, sizePx)
-                    } else {
-                        // Direct native file decode first (like Fossify) in ~5ms!
-                        decodeDirectFile(path, sizePx)
-                            ?: decodeFastThumbnail(uri, sizePx)
-                            ?: runCatching { resolver.loadThumbnail(uri, android.util.Size(sizePx, sizePx), null) }.getOrNull()
-                            ?: decodeFileThumbnail(uri, sizePx, false)
-                    }
                 }
-            }
-            if (bitmap != null) {
-                cache.put(key, bitmap)
-                // Save to disk cache asynchronously via atomic temp-file rename so cold starts never read partial files
-                ioScope.launch {
-                    val tmpFile = java.io.File(diskCacheDir, "$key.tmp")
-                    runCatching {
-                        if (highQuality && !isSvgItem && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                            java.io.FileOutputStream(tmpFile).channel.use { channel ->
-                                val sw = if (bitmap.config != Bitmap.Config.RGBA_F16) {
-                                    bitmap.copy(Bitmap.Config.RGBA_F16, false)
-                                } else bitmap
-                                
-                                if (sw != null) {
-                                    val header = java.nio.ByteBuffer.allocate(13)
-                                    header.put(1.toByte())
-                                    header.putInt(sw.width)
-                                    header.putInt(sw.height)
-                                    header.putInt(sw.colorSpace?.id ?: -1)
-                                    header.rewind()
-                                    channel.write(header)
+                if (bitmap != null) {
+                    cache.put(key, bitmap)
+                    // Save to disk cache asynchronously via atomic temp-file rename so cold starts never read partial files
+                    ioScope.launch {
+                        val tmpFile = java.io.File(diskCacheDir, "$key.tmp")
+                        runCatching {
+                            if (highQuality && !isSvgItem && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                java.io.FileOutputStream(tmpFile).channel.use { channel ->
+                                    val sw = if (bitmap.config != Bitmap.Config.RGBA_F16) {
+                                        bitmap.copy(Bitmap.Config.RGBA_F16, false)
+                                    } else bitmap
                                     
-                                    val buffer = java.nio.ByteBuffer.allocateDirect(sw.allocationByteCount)
-                                    sw.copyPixelsToBuffer(buffer)
-                                    buffer.rewind()
-                                    channel.write(buffer)
-                                    
-                                    if (sw !== bitmap) sw.recycle()
+                                    if (sw != null) {
+                                        val header = java.nio.ByteBuffer.allocate(13)
+                                        header.put(1.toByte())
+                                        header.putInt(sw.width)
+                                        header.putInt(sw.height)
+                                        header.putInt(sw.colorSpace?.id ?: -1)
+                                        header.rewind()
+                                        channel.write(header)
+                                        
+                                        val buffer = java.nio.ByteBuffer.allocateDirect(sw.allocationByteCount)
+                                        sw.copyPixelsToBuffer(buffer)
+                                        buffer.rewind()
+                                        channel.write(buffer)
+                                        
+                                        if (sw !== bitmap) sw.recycle()
+                                    }
+                                }
+                                if (tmpFile.exists() && tmpFile.length() > 13L) {
+                                    tmpFile.renameTo(diskFile)
+                                } else {
+                                    tmpFile.delete()
+                                }
+                            } else if (!highQuality || isSvgItem) {
+                                java.io.FileOutputStream(tmpFile).use { out ->
+                                    val quality = if (isSvgItem && highQuality) 90 else 80
+                                    bitmap.compress(Bitmap.CompressFormat.WEBP, quality, out)
+                                }
+                                if (tmpFile.exists() && tmpFile.length() > 0L) {
+                                    tmpFile.renameTo(diskFile)
+                                } else {
+                                    tmpFile.delete()
                                 }
                             }
-                            if (tmpFile.exists() && tmpFile.length() > 13L) {
-                                tmpFile.renameTo(diskFile)
-                            } else {
-                                tmpFile.delete()
-                            }
-                        } else if (!highQuality || isSvgItem) {
-                            java.io.FileOutputStream(tmpFile).use { out ->
-                                val quality = if (isSvgItem && highQuality) 90 else 80
-                                bitmap.compress(Bitmap.CompressFormat.WEBP, quality, out)
-                            }
-                            if (tmpFile.exists() && tmpFile.length() > 0L) {
-                                tmpFile.renameTo(diskFile)
-                            } else {
-                                tmpFile.delete()
-                            }
+                        }.onFailure {
+                            tmpFile.delete()
                         }
-                    }.onFailure {
-                        tmpFile.delete()
-                    }
-                    if (diskWriteCounter.incrementAndGet() % 50 == 0) {
-                        runCatching { pruneDiskCacheIfNeeded() }
+                        if (diskWriteCounter.incrementAndGet() % 50 == 0) {
+                            runCatching { pruneDiskCacheIfNeeded() }
+                        }
                     }
                 }
+                bitmap
             }
-            bitmap
-        }.also {
+        } finally {
             releaseLock(key, decodeMutex)
         }
     }
@@ -567,16 +584,27 @@ class ThumbnailRepository(private val context: Context) {
                         // 2.7 was slightly too bright, 2.8 was almost perfect, testing 2.9 for deeper shadows.
                         val bt2020 = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.BT2020) as android.graphics.ColorSpace.Rgb
                         val cs = android.graphics.ColorSpace.Rgb("BT2020_Gamma29", bt2020.primaries, bt2020.whitePoint, 2.9)
-                        if (frame!!.colorSpace?.name != cs.name) {
-                            val retagged = Bitmap.createBitmap(frame!!.width, frame!!.height, Bitmap.Config.ARGB_8888, frame!!.hasAlpha(), cs)
-                            val sw = if (frame!!.config == Bitmap.Config.HARDWARE) frame!!.copy(Bitmap.Config.ARGB_8888, false) else frame!!
+                        val origFrame = frame!!
+                        if (origFrame.colorSpace?.name != cs.name) {
+                            val sw = if (origFrame.config != Bitmap.Config.ARGB_8888) {
+                                origFrame.copy(Bitmap.Config.ARGB_8888, false)
+                            } else {
+                                origFrame
+                            }
                             if (sw != null) {
-                                val buffer = java.nio.ByteBuffer.allocate(sw.allocationByteCount)
-                                sw.copyPixelsToBuffer(buffer)
-                                buffer.rewind()
-                                retagged.copyPixelsFromBuffer(buffer)
-                                if (sw !== frame) sw.recycle()
-                                frame = retagged
+                                val retagged = Bitmap.createBitmap(sw.width, sw.height, Bitmap.Config.ARGB_8888, sw.hasAlpha(), cs)
+                                if (retagged.allocationByteCount == sw.allocationByteCount) {
+                                    val buffer = java.nio.ByteBuffer.allocate(sw.allocationByteCount)
+                                    sw.copyPixelsToBuffer(buffer)
+                                    buffer.rewind()
+                                    retagged.copyPixelsFromBuffer(buffer)
+                                    if (sw !== origFrame) sw.recycle()
+                                    origFrame.recycle()
+                                    frame = retagged
+                                } else {
+                                    retagged.recycle()
+                                    if (sw !== origFrame) sw.recycle()
+                                }
                             }
                         }
                     }
@@ -587,7 +615,9 @@ class ThumbnailRepository(private val context: Context) {
                         if (bmp.config == android.graphics.Bitmap.Config.HARDWARE) {
                             bmp 
                         } else {
-                            Bitmap.createScaledBitmap(bmp, dstW, dstH, true)
+                            val scaled = Bitmap.createScaledBitmap(bmp, dstW, dstH, true)
+                            if (scaled !== bmp) bmp.recycle()
+                            scaled
                         }
                     } else bmp
                 }
@@ -654,6 +684,6 @@ class ThumbnailRepository(private val context: Context) {
 
     private fun cacheSizeKb(): Int {
         val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
-        return (maxMemoryKb * 0.45f).toInt().coerceAtLeast(32 * 1024)
+        return (maxMemoryKb * 0.35f).toInt().coerceAtLeast(32 * 1024)
     }
 }

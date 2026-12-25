@@ -84,8 +84,6 @@ fun SearchScreen(
     onOpenFavorites: () -> Unit = {},
     onOpenRaw: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
-    onOpenPersonDetail: (Int) -> Unit = {},
-    onOpenSeeAllPeople: () -> Unit = {},
     onOpenNature: () -> Unit = {},
     onOpenPets: () -> Unit = {},
     vm: SearchViewModel = viewModel(factory = SearchViewModel.Factory),
@@ -137,8 +135,6 @@ fun SearchScreen(
                     onOpenFavorites = onOpenFavorites,
                     onOpenRaw = onOpenRaw,
                     onOpenDocuments = onOpenDocuments,
-                    onOpenPersonDetail = onOpenPersonDetail,
-                    onOpenSeeAllPeople = onOpenSeeAllPeople,
                     onOpenNature = onOpenNature,
                     onOpenPets = onOpenPets,
                 )
@@ -268,12 +264,9 @@ private fun SearchCategories(
     onOpenFavorites: () -> Unit = {},
     onOpenRaw: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
-    onOpenPersonDetail: (Int) -> Unit = {},
-    onOpenSeeAllPeople: () -> Unit = {},
     onOpenNature: () -> Unit = {},
     onOpenPets: () -> Unit = {},
 ) {
-    val peopleCategories by vm.peopleCategories.collectAsStateWithLifecycle()
     val recentSearches by vm.recentSearches.collectAsStateWithLifecycle()
 
     androidx.compose.foundation.lazy.LazyColumn(

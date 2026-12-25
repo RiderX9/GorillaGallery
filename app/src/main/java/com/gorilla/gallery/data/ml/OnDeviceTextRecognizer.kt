@@ -23,34 +23,48 @@ class OnDeviceTextRecognizer(
     suspend fun recognizeText(uri: Uri): String {
         val bitmap = decodeSampledBitmap(context, uri, MAX_TEXT_BITMAP_SIZE)
             ?: return ""
-        return try {
+        var listenerAttached = false
+        val task = try {
             val image = InputImage.fromBitmap(bitmap, 0)
-            val result = recognizer.process(image).await()
-            result.textBlocks.flatMap { block ->
-                block.lines.map { it.text }
-            }.joinToString("\n")
-        } finally {
-            bitmap.recycle()
+            recognizer.process(image).addOnCompleteListener {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }.also { listenerAttached = true }
+        } catch (t: Throwable) {
+            if (!listenerAttached && !bitmap.isRecycled) bitmap.recycle()
+            throw t
         }
+        val result = task.await()
+        return result.textBlocks.flatMap { block ->
+            block.lines.map { it.text }
+        }.joinToString("\n")
     }
 
     suspend fun recognizeTextBlocks(uri: Uri): List<RecognizedTextBlock> {
         val bitmap = decodeSampledBitmap(context, uri, MAX_TEXT_BITMAP_SIZE)
             ?: return emptyList()
-        return try {
+        var listenerAttached = false
+        val task = try {
             val image = InputImage.fromBitmap(bitmap, 0)
-            val result = recognizer.process(image).await()
-            result.textBlocks.flatMap { block ->
-                block.lines.map { line ->
-                    RecognizedTextBlock(
-                        text = line.text,
-                        boundingBox = line.boundingBox,
-                    )
-                }
-            }
-        } finally {
-            bitmap.recycle()
+            recognizer.process(image).addOnCompleteListener {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }.also { listenerAttached = true }
+        } catch (t: Throwable) {
+            if (!listenerAttached && !bitmap.isRecycled) bitmap.recycle()
+            throw t
         }
+        val result = task.await()
+        return result.textBlocks.flatMap { block ->
+            block.lines.map { line ->
+                RecognizedTextBlock(
+                    text = line.text,
+                    boundingBox = line.boundingBox,
+                )
+            }
+        }
+    }
+
+    fun close() {
+        runCatching { recognizer.close() }
     }
 
     companion object {

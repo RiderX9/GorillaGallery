@@ -84,8 +84,8 @@ class VideoEditorViewModel(private val container: AppContainer) : ViewModel() {
         if (_saving.value) return
         viewModelScope.launch {
             _saving.value = true
-            runCatching {
-                repo.saveEditedCopy(
+            val tmp = try {
+                repo.exportToTempFile(
                     item = item,
                     startMs = startMs,
                     endMs = endMs,
@@ -95,41 +95,79 @@ class VideoEditorViewModel(private val container: AppContainer) : ViewModel() {
                     cropRect = cropRect,
                     filterPreset = filterPreset,
                     rotationDegrees = rotationDegrees,
-                    overwrite = true,
                 )
-            }.onSuccess {
-                app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_overwritten))
-                container.thumbnailRepository.evict(item.id)
-                container.mediaRepository.scan()
-                val newThumb = container.thumbnailRepository.load(
-                    uri = item.uri,
-                    mediaId = item.id,
-                    sizePx = 640,
-                    cacheVersion = item.dateModifiedSec,
-                    path = item.absolutePath
-                )
-                if (newThumb != null) {
-                    container.thumbnailRepository.putDirect(item.id, newThumb, item.dateModifiedSec)
-                    container.thumbnailRepository.putDirect(item.id, newThumb, 0L)
-                    (container.context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.put(item.uri, newThumb)
-                } else {
-                    (container.context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.remove(item.uri)
-                }
-                app.videoTextureViews.remove(item.id)
-                app.editorVideoFrame = null
-                app.isViewerVideoReady = false
-                app.bumpRefresh()
-                withTimeoutOrNull(2500) {
-                    androidx.compose.runtime.snapshotFlow { app.isViewerVideoReady }.first { it }
-                }
-                kotlinx.coroutines.delay(100)
+            } catch (e: Exception) {
+                app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_export_failed))
                 _saving.value = false
-                onDone()
-            }.onFailure {
+                return@launch
+            }
+
+            try {
+                repo.overwriteFromTempFile(item, tmp)
+                tmp.delete()
+                finishOverwriteSuccess(app, item, onDone)
+            } catch (sec: SecurityException) {
+                // On Android 11+, overwriting a video created by another app (e.g. Camera) needs
+                // a one-tap MediaStore write grant; keep tmp ready so we don't re-encode after approval.
+                app.requestWriteConsent(listOf(item.uri)) { approved ->
+                    if (!approved) {
+                        tmp.delete()
+                        _saving.value = false
+                        return@requestWriteConsent
+                    }
+                    viewModelScope.launch {
+                        try {
+                            repo.overwriteFromTempFile(item, tmp)
+                            tmp.delete()
+                            finishOverwriteSuccess(app, item, onDone)
+                        } catch (_: Exception) {
+                            tmp.delete()
+                            app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_export_failed))
+                            _saving.value = false
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                tmp.delete()
                 app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_export_failed))
                 _saving.value = false
             }
         }
+    }
+
+    private suspend fun finishOverwriteSuccess(
+        app: AppViewModel,
+        item: MediaItem,
+        onDone: () -> Unit,
+    ) {
+        app.showSnackbar.tryEmit(container.context.getString(R.string.toast_video_overwritten))
+        container.mediaRepository.preserveDateTaken(item.id, item.dateTakenMs)
+        container.thumbnailRepository.evict(item.id)
+        container.mediaRepository.scan()
+        val newThumb = container.thumbnailRepository.load(
+            uri = item.uri,
+            mediaId = item.id,
+            sizePx = 640,
+            cacheVersion = item.dateModifiedSec,
+            path = item.absolutePath,
+        )
+        if (newThumb != null) {
+            container.thumbnailRepository.putDirect(item.id, newThumb, item.dateModifiedSec)
+            container.thumbnailRepository.putDirect(item.id, newThumb, 0L)
+            (container.context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.put(item.uri, newThumb)
+        } else {
+            (container.context.applicationContext as? com.gorilla.gallery.GalleryApp)?.itemThumbnails?.remove(item.uri)
+        }
+        app.videoTextureViews.remove(item.id)
+        app.editorVideoFrame = null
+        app.isViewerVideoReady = false
+        app.bumpRefresh()
+        withTimeoutOrNull(2500) {
+            androidx.compose.runtime.snapshotFlow { app.isViewerVideoReady }.first { it }
+        }
+        kotlinx.coroutines.delay(100)
+        _saving.value = false
+        onDone()
     }
 
     companion object {

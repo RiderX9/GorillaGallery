@@ -26,33 +26,43 @@ class OnDeviceSelfieDetector(
     suspend fun detect(uri: Uri): FaceIndexResult {
         val bitmap = decodeSampledBitmap(context, uri, MAX_FACE_BITMAP_SIZE)
             ?: return FaceIndexResult(faceCount = 0, maxFaceRatio = 0f, centerOffset = 1f)
-        return try {
+        val imageArea = bitmap.width.toFloat() * bitmap.height.toFloat()
+        val imageCenterX = bitmap.width / 2f
+        val imageCenterY = bitmap.height / 2f
+        val maxCenterDistance = kotlin.math.hypot(imageCenterX, imageCenterY).coerceAtLeast(1f)
+        // Recycle only after ML Kit's native task completes to avoid native unlockPixels SIGABRT on cancel.
+        var listenerAttached = false
+        val task = try {
             val image = InputImage.fromBitmap(bitmap, 0)
-            val faces = detector.process(image).await()
-            if (faces.isEmpty()) {
-                FaceIndexResult(faceCount = 0, maxFaceRatio = 0f, centerOffset = 1f)
-            } else {
-                val imageArea = bitmap.width.toFloat() * bitmap.height.toFloat()
-                val imageCenterX = bitmap.width / 2f
-                val imageCenterY = bitmap.height / 2f
-                val maxCenterDistance = kotlin.math.hypot(imageCenterX, imageCenterY).coerceAtLeast(1f)
-                val largest = faces.maxBy { face ->
-                    face.boundingBox.width().coerceAtLeast(0) * face.boundingBox.height().coerceAtLeast(0)
-                }
-                val box = largest.boundingBox
-                val faceArea = box.width().coerceAtLeast(0).toFloat() * box.height().coerceAtLeast(0).toFloat()
-                val faceCenterX = box.exactCenterX()
-                val faceCenterY = box.exactCenterY()
-                FaceIndexResult(
-                    faceCount = faces.size,
-                    maxFaceRatio = (faceArea / imageArea).coerceIn(0f, 1f),
-                    centerOffset = (kotlin.math.hypot(faceCenterX - imageCenterX, faceCenterY - imageCenterY) / maxCenterDistance)
-                        .coerceIn(0f, 1f),
-                )
-            }
-        } finally {
-            bitmap.recycle()
+            detector.process(image).addOnCompleteListener {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }.also { listenerAttached = true }
+        } catch (t: Throwable) {
+            if (!listenerAttached && !bitmap.isRecycled) bitmap.recycle()
+            throw t
         }
+        val faces = task.await()
+        return if (faces.isEmpty()) {
+            FaceIndexResult(faceCount = 0, maxFaceRatio = 0f, centerOffset = 1f)
+        } else {
+            val largest = faces.maxBy { face ->
+                face.boundingBox.width().coerceAtLeast(0) * face.boundingBox.height().coerceAtLeast(0)
+            }
+            val box = largest.boundingBox
+            val faceArea = box.width().coerceAtLeast(0).toFloat() * box.height().coerceAtLeast(0).toFloat()
+            val faceCenterX = box.exactCenterX()
+            val faceCenterY = box.exactCenterY()
+            FaceIndexResult(
+                faceCount = faces.size,
+                maxFaceRatio = (faceArea / imageArea).coerceIn(0f, 1f),
+                centerOffset = (kotlin.math.hypot(faceCenterX - imageCenterX, faceCenterY - imageCenterY) / maxCenterDistance)
+                    .coerceIn(0f, 1f),
+            )
+        }
+    }
+
+    fun close() {
+        runCatching { detector.close() }
     }
 
     companion object {

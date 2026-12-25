@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">الصور</string>
+    <string name="nav_photos">المكتبة</string>
     <string name="nav_albums">الألبومات</string>
     <string name="nav_search">بحث</string>
     <string name="nav_settings">الإعدادات</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">لا توجد صور بعد</string>
     <string name="timeline_no_photos_subtitle">التقط صورة أو استورد وسائط لرؤية جدولك الزمني ينبض بالحياة.</string>
-    <string name="timeline_header_photos">الصور</string>
+    <string name="timeline_header_photos">المكتبة</string>
     <string name="timeline_count_photos_videos">%1$s صور، %2$s فيديوهات</string>
     <string name="action_import">استيراد</string>
     <string name="dialog_delete_title_single">حذف العنصر؟</string>
@@ -60,16 +60,21 @@
     <string name="action_create">إنشاء</string>
     <string name="dialog_delete_album_title">حذف الألبوم</string>
     <string name="dialog_delete_album_message">هل أنت متأكد من إزالة \"%1$s\" من الألبومات؟ لن يتم حذف صورك ومقاطع الفيديو الخاصة بك.</string>
-    <string name="action_move_album">نقل إلى ألبوم</string>
+    <string name="dialog_delete_album_empty_message">هل أنت متأكد من حذف الألبوم الفارغ \"%1$s\"؟</string>
+    <string name="dialog_delete_album_trash_one">حذف \"%1$s\" ونقل عنصر واحد إلى سلة المحذوفات؟</string>
+    <string name="dialog_delete_album_trash_many">حذف \"%1$s\" ونقل %2$d عنصر إلى سلة المحذوفات؟</string>
+    <string name="dialog_delete_album_permanent_one">حذف \"%1$s\" وعنصره الوحيد نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="dialog_delete_album_permanent_many">حذف \"%1$s\" و%2$d عنصر نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="action_move_album">نقل %1$s</string>
     <string name="action_move_up">تحريك لأعلى</string>
     <string name="action_move_down">تحريك لأسفل</string>
     <string name="action_rename">إعادة تسمية</string>
     <string name="dialog_rename_album_title">إعادة تسمية الألبوم</string>
     <string name="dialog_new_name_hint">الاسم الجديد</string>
     <string name="dialog_name_hint">الاسم</string>
-    <string name="toast_album_created">تم إنشاء "%1$s"</string>
-    <string name="toast_album_deleted">تم حذف "%1$s"</string>
-    <string name="toast_album_moved">تم نقل %1$d عنصر إلى %2$s</string>
+    <string name="toast_album_created">تم إنشاء \"%1$s\"</string>
+    <string name="toast_album_deleted">تم حذف \"%1$s\"</string>
+    <string name="toast_album_moved">تم نقل %1$d عناصر إلى %2$s</string>
     <string name="toast_album_reordered">تم نقل الألبوم</string>
     <string name="toast_album_renamed">تمت إعادة التسمية إلى %1$s</string>
     <string name="album_empty_title">ألبوم فارغ</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">سلة المهملات</string>
     <string name="action_empty_trash">إفراغ السلة</string>
     <string name="dialog_empty_trash_title">إفراغ سلة المحذوفات؟</string>
-    <string name="dialog_empty_trash_message">حذف %1$d عنصر نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="dialog_empty_trash_message">هل تريد حذف %1$d عناصر نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="dialog_empty_trash_confirm">إفراغ السلة</string>
 
     <!-- Favorites Screen -->
@@ -103,7 +108,7 @@
     <string name="search_title">بحث</string>
     <string name="action_clear">مسح</string>
     <string name="search_no_results_title">لا توجد نتائج مطابقة</string>
-    <string name="search_no_results_message">لا يوجد شيء يطابق "%1$s". جرّب اسم ملف أو مجلد أو تاريخ أو نوع مثل "فيديو".</string>
+    <string name="search_no_results_message">لا يوجد شيء يطابق \"%1$s\". جرّب اسم ملف أو مجلد أو تاريخ أو نوع مثل \"فيديو\".</string>
     <string name="search_categories_eyebrow">تصفح</string>
     <string name="search_categories_title">الفئات</string>
     <string name="search_subjects_eyebrow">ذكاء اصطناعي على الجهاز</string>
@@ -128,7 +133,7 @@
     <string name="pin_incorrect">رمز PIN غير صحيح</string>
     <string name="action_unlock">فتح القفل</string>
     <string name="secure_folder_empty_title">المجلد الآمن فارغ</string>
-    <string name="secure_folder_empty_subtitle">اضغط مطولاً على أي صورة واختر "قفل" لنقلها إلى هذه المساحة الخاصة.</string>
+    <string name="secure_folder_empty_subtitle">اضغط مطولاً على أي صورة واختر \"قفل\" لنقلها إلى هذه المساحة الخاصة.</string>
     <string name="secure_folder_eyebrow">خزنة مشفرة</string>
     <string name="action_move_out">إخراج</string>
     <string name="action_lock">قفل</string>
@@ -194,7 +199,7 @@
     <string name="metadata_time">الوقت</string>
     <string name="metadata_pick_date">اختر التاريخ</string>
     <string name="metadata_pick_time">اختر الوقت</string>
-    <string name="metadata_search_loc_hint">ابحث عن موقع (مثل القاهرة، برج إيفل)</string>
+    <string name="metadata_search_loc_hint">البحث عن موقع</string>
     <string name="metadata_selected_coords">المحدد: %1$s، %2$s</string>
     <string name="metadata_no_results">لم يتم العثور على نتائج.</string>
     <string name="metadata_search_failed">فشل البحث. تحقق من الاتصال.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">إخفاء الشريط السفلي عند التمرير لأسفل في شبكات الصور</string>
     <string name="setting_album_filter_row">إظهار صف تصفية الألبوم</string>
     <string name="setting_album_filter_row_desc">إظهار صف تصفية كل الوسائط والصور والفيديوهات داخل الألبومات</string>
+    <string name="setting_frosted_top_header">ترويسة علوية ضبابية</string>
+    <string name="setting_frosted_top_header_desc">تمويه الصور المتمررة بنعومة خلف ترويسات المعرض والألبومات</string>
     <string name="setting_secure_folder">المجلد الآمن</string>
     <string name="setting_secure_folder_desc">إخفاء الصور خلف البصمة أو رمز PIN</string>
     <string name="setting_change_pin">تغيير رمز PIN للمجلد الآمن</string>
@@ -472,11 +479,33 @@
     <string name="share_zipping_status">جارٍ ضغط %1$d عناصر…</string>
     <string name="share_export_title">تصدير الألبوم</string>
     <string name="dialog_hide_album_title">إخفاء المجلد</string>
-    <string name="dialog_hide_album_message">هل تريد إخفاء "%1$s" ومحتوياته من المعرض؟ لن يتم حذف أي ملفات. يمكنك إظهاره في أي وقت من الإعدادات ← المجلدات المخفية.</string>
-    <string name="toast_album_hidden">تم إخفاء "%1$s"</string>
+    <string name="dialog_hide_album_message">هل تريد إخفاء \"%1$s\" ومحتوياته من المعرض؟ لن يتم حذف أي ملفات. يمكنك إظهاره في أي وقت من الإعدادات ← المجلدات المخفية.</string>
+    <string name="toast_album_hidden">تم إخفاء \"%1$s\"</string>
     <string name="setting_hidden_folders">المجلدات المخفية</string>
     <string name="setting_hidden_folders_desc">إخفاء المجلدات ومحتوياتها من المعرض</string>
     <string name="setting_hidden_folders_count_one">مجلد واحد مخفي</string>
     <string name="setting_hidden_folders_count_other">%1$d مجلدات مخفية</string>
     <string name="hidden_folders_empty">لم يتم العثور على مجلدات على هذا الجهاز</string>
+    <string name="metadata_search_loc_placeholder">مثال: باريس، برج إيفل</string>
+    <string name="info_path">المسار</string>
+    <string name="info_date">التاريخ</string>
+    <string name="info_file_info">معلومات الملف</string>
+    <string name="info_picture_info">معلومات الصورة</string>
+    <string name="info_location">الموقع</string>
+    <string name="info_copy_path">نسخ المسار</string>
+    <string name="info_google_lens">عدسة Google</string>
+    <string name="action_move">نقل</string>
+    <string name="move_title_single">نقل عنصر واحد</string>
+    <string name="move_title_multi">نقل %1$d عناصر</string>
+    <string name="move_subtitle">اختر وجهة</string>
+    <string name="move_new_album">ألبوم جديد</string>
+    <string name="move_album_name_hint">اسم الألبوم</string>
+    <string name="move_album_current">الحالي</string>
+    <string name="move_item_count_single">عنصر واحد</string>
+    <string name="move_item_count_multi">%1$d عناصر</string>
+    <string name="move_select_album">اختر ألبومًا</string>
+    <string name="move_confirm_single">نقل إلى %1$s</string>
+    <string name="move_confirm_multi">نقل %1$d إلى %2$s</string>
+    <string name="toast_album_moved_one">تم نقل عنصر واحد إلى %1$s</string>
+    <string name="dialog_empty_trash_message_one">هل تريد حذف عنصر واحد نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
 </resources>

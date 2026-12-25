@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Fotografii</string>
+    <string name="nav_photos">Bibliotecă</string>
     <string name="nav_albums">Albume</string>
     <string name="nav_search">Căutare</string>
     <string name="nav_settings">Setări</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Nicio fotografie încă</string>
     <string name="timeline_no_photos_subtitle">Fă o fotografie sau importă fișiere media pentru a da viață cronologiei.</string>
-    <string name="timeline_header_photos">Fotografii</string>
+    <string name="timeline_header_photos">Bibliotecă</string>
     <string name="timeline_count_photos_videos">%1$s Fotografii, %2$s Videoclipuri</string>
     <string name="action_import">Importă</string>
     <string name="dialog_delete_title_single">Ștergi elementul?</string>
@@ -60,7 +60,12 @@
     <string name="action_create">Creează</string>
     <string name="dialog_delete_album_title">Șterge albumul</string>
     <string name="dialog_delete_album_message">Sigur doriți să eliminați \"%1$s\" din Albume? Fotografiile și videoclipurile dvs. nu vor fi șterse.</string>
-    <string name="action_move_album">Mută în album</string>
+    <string name="dialog_delete_album_empty_message">Sigur vrei să ștergi albumul gol „%1$s”?</string>
+    <string name="dialog_delete_album_trash_one">Ștergi „%1$s” și muți 1 element în Coșul de gunoi?</string>
+    <string name="dialog_delete_album_trash_many">Ștergi „%1$s” și muți cele %2$d elemente în Coșul de gunoi?</string>
+    <string name="dialog_delete_album_permanent_one">Ștergi definitiv „%1$s” și 1 element? Această acțiune nu poate fi anulată.</string>
+    <string name="dialog_delete_album_permanent_many">Ștergi definitiv „%1$s” și cele %2$d elemente? Această acțiune nu poate fi anulată.</string>
+    <string name="action_move_album">Mută %1$s</string>
     <string name="action_move_up">Mută mai sus</string>
     <string name="action_move_down">Mută mai jos</string>
     <string name="action_rename">Redenumește</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">COȘ DE RECICLARE</string>
     <string name="action_empty_trash">Golește coșul</string>
     <string name="dialog_empty_trash_title">Golești coșul de gunoi?</string>
-    <string name="dialog_empty_trash_message">Ștergi definitiv %1$d elemente? Această acțiune este ireversibilă.</string>
+    <string name="dialog_empty_trash_message">Ștergi definitiv %1$d elemente? Această acțiune nu poate fi anulată.</string>
     <string name="dialog_empty_trash_confirm">Golește coșul</string>
 
     <!-- Favorites Screen -->
@@ -194,7 +199,7 @@
     <string name="metadata_time">Ora</string>
     <string name="metadata_pick_date">Alege data</string>
     <string name="metadata_pick_time">Alege ora</string>
-    <string name="metadata_search_loc_hint">Caută locația (ex. Paris, Turnul Eiffel)</string>
+    <string name="metadata_search_loc_hint">Caută locația</string>
     <string name="metadata_selected_coords">Selectat: %1$s, %2$s</string>
     <string name="metadata_no_results">Niciun rezultat găsit.</string>
     <string name="metadata_search_failed">Căutarea a eșuat. Verifică conexiunea.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Glisează bara inferioară în afara ecranului la derularea în jos</string>
     <string name="setting_album_filter_row">Afișează rândul de filtrare în albume</string>
     <string name="setting_album_filter_row_desc">Afișează rândul de filtre Toate mediile, Fotografii și Videoclipuri în albume</string>
+    <string name="setting_frosted_top_header">Antet superior mat</string>
+    <string name="setting_frosted_top_header_desc">Estompează ușor fotografiile derulate în spatele anteturilor de galerie și albume</string>
     <string name="setting_secure_folder">Dosar Securizat</string>
     <string name="setting_secure_folder_desc">Ascunde fotografiile folosind biometria sau un PIN</string>
     <string name="setting_change_pin">Schimbă PIN-ul Dosarului Securizat</string>
@@ -479,4 +486,26 @@
     <string name="setting_hidden_folders_count_one">1 folder ascuns</string>
     <string name="setting_hidden_folders_count_other">%1$d foldere ascunse</string>
     <string name="hidden_folders_empty">Nu s-au găsit foldere pe acest dispozitiv</string>
+    <string name="metadata_search_loc_placeholder">de ex., Paris, Turnul Eiffel</string>
+    <string name="info_path">Cale</string>
+    <string name="info_date">Dată</string>
+    <string name="info_file_info">Informații fișier</string>
+    <string name="info_picture_info">Informații imagine</string>
+    <string name="info_location">Locație</string>
+    <string name="info_copy_path">Copiază calea</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Mută</string>
+    <string name="move_title_single">Mută 1 element</string>
+    <string name="move_title_multi">Mută %1$d elemente</string>
+    <string name="move_subtitle">Alege o destinație</string>
+    <string name="move_new_album">Album nou</string>
+    <string name="move_album_name_hint">Nume album</string>
+    <string name="move_album_current">Curent</string>
+    <string name="move_item_count_single">1 element</string>
+    <string name="move_item_count_multi">%1$d elemente</string>
+    <string name="move_select_album">Selectează un album</string>
+    <string name="move_confirm_single">Mută în %1$s</string>
+    <string name="move_confirm_multi">Mută %1$d în %2$s</string>
+    <string name="toast_album_moved_one">S-a mutat 1 element în %1$s</string>
+    <string name="dialog_empty_trash_message_one">Ștergi definitiv 1 element? Această acțiune nu poate fi anulată.</string>
 </resources>

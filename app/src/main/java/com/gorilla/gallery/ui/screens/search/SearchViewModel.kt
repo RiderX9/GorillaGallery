@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gorilla.gallery.AppContainer
 import com.gorilla.gallery.data.model.MediaItem
-import com.gorilla.gallery.data.repo.PersonCategory
 import com.gorilla.gallery.ui.viewModelFactory
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,9 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -26,7 +23,6 @@ class SearchViewModel(container: AppContainer) : ViewModel() {
     private val imageLabelRepo = container.imageLabelRepository
     private val objectIndexRepo = container.objectIndexRepository
     private val textIndexRepo = container.textIndexRepository
-    private val peopleRepo = container.peopleRepository
     private val prefs = container.context.getSharedPreferences("people_prefs", android.content.Context.MODE_PRIVATE)
 
     private val _query = MutableStateFlow("")
@@ -35,57 +31,13 @@ class SearchViewModel(container: AppContainer) : ViewModel() {
     private val monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
     private val fullDate = DateTimeFormatter.ofPattern("MMM d yyyy", Locale.getDefault())
 
-    private val _peopleCategories = MutableStateFlow<List<PersonCategory>>(emptyList())
     private val _recentSearches = MutableStateFlow<List<String>>(emptyList())
     val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
 
-    val peopleCategories: StateFlow<List<PersonCategory>> = _peopleCategories.asStateFlow()
-
-
-
     init {
-        val saved = prefs.getString("recent_searches", "") ?: "" 
-        if (saved.isNotEmpty()) { 
-            _recentSearches.value = saved.split("|||") 
-        } 
-
-        viewModelScope.launch { refreshPeople() }
-        viewModelScope.launch {
-            peopleRepo.categoriesChanged.collect { refreshPeople() }
-        }
-    }
-
-    private fun hiddenClusterIds(): Set<Int> {
-        val raw = prefs.getString("hidden_clusters", "") ?: ""
-        return if (raw.isEmpty()) emptySet() else raw.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
-    }
-
-    fun hidePerson(clusterId: Int) {
-        val current = hiddenClusterIds() + clusterId
-        prefs.edit().putString("hidden_clusters", current.joinToString(",")).apply()
-        viewModelScope.launch { refreshPeople() }
-    }
-
-    fun unhidePerson(clusterId: Int) {
-        val current = hiddenClusterIds() - clusterId
-        prefs.edit().putString("hidden_clusters", current.joinToString(",")).apply()
-        viewModelScope.launch { refreshPeople() }
-    }
-
-    suspend fun refreshPeople() {
-        val allMedia = mediaRepo.items.first()
-        val screenshotPaths = allMedia.filter { it.isScreenshot }.map { it.uri.toString() }.toSet()
-        val hidden = hiddenClusterIds()
-        val raw = peopleRepo.getCategories()
-        _peopleCategories.value = raw.map { cat ->
-            cat.copy(imagePaths = cat.imagePaths.filter { it !in screenshotPaths }.toSet())
-        }.filter { it.imagePaths.isNotEmpty() && it.clusterId !in hidden }
-    }
-
-    fun renamePerson(clusterId: Int, newName: String) {
-        viewModelScope.launch {
-            peopleRepo.renamePerson(clusterId, newName)
-            refreshPeople()
+        val saved = prefs.getString("recent_searches", "") ?: ""
+        if (saved.isNotEmpty()) {
+            _recentSearches.value = saved.split("|||")
         }
     }
 
@@ -94,8 +46,7 @@ class SearchViewModel(container: AppContainer) : ViewModel() {
         combine(
             mediaRepo.items,
             _query.debounce(150),
-            _peopleCategories
-        ) { items, q, people ->
+        ) { items, q ->
             val term = q.trim()
             if (term.isBlank()) emptyList()
             else {
@@ -109,13 +60,11 @@ class SearchViewModel(container: AppContainer) : ViewModel() {
                 val labelMatches = imageLabelRepo.searchImagePaths(term)
                 val objectMatches = objectIndexRepo.searchImagePaths(term)
                 val textMatches = textIndexRepo.searchImagePaths(term)
-                val peopleMatches = people.filter { it.label.contains(term, ignoreCase = true) }.flatMap { it.imagePaths }.toSet()
                 items.filter {
                     matches(it, term) ||
                         it.uri.toString() in labelMatches ||
                         it.uri.toString() in objectMatches ||
-                        it.uri.toString() in textMatches ||
-                        it.uri.toString() in peopleMatches
+                        it.uri.toString() in textMatches
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

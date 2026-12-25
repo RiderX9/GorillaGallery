@@ -130,46 +130,53 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val contentResolver = container.context.contentResolver
-                val options = android.graphics.BitmapFactory.Options().apply {
-                    inJustDecodeBounds = true
-                }
-                contentResolver.openInputStream(uri)?.use {
-                    android.graphics.BitmapFactory.decodeStream(it, null, options)
-                }
+                val rotatedBitmap: Bitmap? = if (repo.isSvgUri(uri)) {
+                    repo.decodeSvgBitmap(uri)
+                } else {
+                    val options = android.graphics.BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                    }
+                    contentResolver.openInputStream(uri)?.use {
+                        android.graphics.BitmapFactory.decodeStream(it, null, options)
+                    }
 
-                // Sample down so longest edge ≤ 4096px
-                val maxDimension = 4096
-                var sampleSize = 1
-                while (options.outWidth / sampleSize > maxDimension ||
-                       options.outHeight / sampleSize > maxDimension) {
-                    sampleSize *= 2
-                }
+                    // Sample down so longest edge ≤ 4096px
+                    val maxDimension = 4096
+                    var sampleSize = 1
+                    while (options.outWidth / sampleSize > maxDimension ||
+                           options.outHeight / sampleSize > maxDimension) {
+                        sampleSize *= 2
+                    }
 
-                val decodeOptions = android.graphics.BitmapFactory.Options().apply {
-                    inSampleSize = sampleSize
-                    inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
-                }
-                val bitmap = contentResolver.openInputStream(uri)?.use {
-                    android.graphics.BitmapFactory.decodeStream(it, null, decodeOptions)
-                }
+                    val decodeOptions = android.graphics.BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                    }
+                    val bitmap = contentResolver.openInputStream(uri)?.use {
+                        android.graphics.BitmapFactory.decodeStream(it, null, decodeOptions)
+                    } ?: repo.decodeSvgBitmap(uri)
 
-                // Apply EXIF orientation parsing
-                val exif = try {
-                    contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
-                } catch (e: Exception) {
-                    null
-                }
-                val rotation = exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-                val rotatedBitmap = when (rotation) {
-                    ExifInterface.ORIENTATION_ROTATE_90 -> bitmap?.rotate(90f)
-                    ExifInterface.ORIENTATION_ROTATE_180 -> bitmap?.rotate(180f)
-                    ExifInterface.ORIENTATION_ROTATE_270 -> bitmap?.rotate(270f)
-                    else -> bitmap
+                    // Apply EXIF orientation parsing
+                    val exif = try {
+                        contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
+                    } catch (e: Exception) {
+                        null
+                    }
+                    val rotation = exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                    when (rotation) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> bitmap?.rotate(90f)
+                        ExifInterface.ORIENTATION_ROTATE_180 -> bitmap?.rotate(180f)
+                        ExifInterface.ORIENTATION_ROTATE_270 -> bitmap?.rotate(270f)
+                        else -> bitmap
+                    }
                 }
 
                 withContext(Dispatchers.Main) {
                     if (token != loadToken) return@withContext
                     workingBitmap.value = rotatedBitmap
+                    if (rotatedBitmap == null) {
+                        loadError.value = true
+                    }
                     // Reset editor states to prevent leakage from previous sessions
                     undoStack.clear()
                     redoStack.clear()
@@ -609,7 +616,7 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
                 stampFloatingText()
                 val bmp = kotlinx.coroutines.withContext(Dispatchers.IO) { bakeBitmap(item, edit) }
                 val uri = try {
-                    repo.saveCopy(bmp, item.displayName)
+                    repo.saveCopy(bmp, item)
                 } finally {
                     bmp.recycle()
                 }
@@ -641,9 +648,9 @@ class EditorViewModel(private val container: AppContainer) : ViewModel() {
             try {
                 stampFloatingText()
                 val bmp = kotlinx.coroutines.withContext(Dispatchers.IO) { bakeBitmap(item, edit) }
-                app.requestOverwrite(item.uri, bmp) {
+                app.requestOverwrite(item.uri, bmp) { succeeded ->
                     _saving.value = false
-                    onDone()
+                    if (succeeded) onDone()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

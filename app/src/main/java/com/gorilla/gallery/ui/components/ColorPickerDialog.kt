@@ -32,7 +32,11 @@ import com.gorilla.gallery.R
 fun ColorPickerDialog(
     initialColor: Color,
     onColorSelected: (Color) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    anchorBounds: androidx.compose.ui.geometry.Rect? = null,
+    startCornerDp: Float = 12f,
+    restingPillBackground: (@Composable (androidx.compose.foundation.shape.RoundedCornerShape) -> Unit)? = null,
+    onPillHiddenChange: ((Boolean) -> Unit)? = null,
 ) {
     var hsv by remember { 
         val hsvArray = FloatArray(3)
@@ -48,17 +52,13 @@ fun ColorPickerDialog(
     }
 
     var pendingColor by remember { mutableStateOf<Color?>(null) }
-
-    GlassCustomDialog(
-        onDismissRequest = {
-            val picked = pendingColor
-            pendingColor = null
-            if (picked != null) onColorSelected(picked)
-            onDismissRequest()
-        },
-        modifier = Modifier.wrapContentSize()
-    ) {
-        val dismissDialog = LocalAnimatedDialogDismiss.current
+    val resolvedDismissRequest: () -> Unit = {
+        val picked = pendingColor
+        pendingColor = null
+        if (picked != null) onColorSelected(picked)
+        onDismissRequest()
+    }
+    val pickerContent: @Composable (dismissDialog: (() -> Unit)?) -> Unit = { dismissDialog ->
         val textPrimary = com.gorilla.gallery.ui.theme.LocalAppColors.current.textPrimary
         val configuration = LocalConfiguration.current
             val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -417,6 +417,25 @@ fun ColorPickerDialog(
                     }
                 }
             }
+        }
+    }
+    if (anchorBounds != null) {
+        MorphingGlassDialog(
+            anchorBounds = anchorBounds,
+            onDismissRequest = resolvedDismissRequest,
+            startCornerDp = startCornerDp,
+            endCornerDp = 28f,
+            restingPillBackground = restingPillBackground,
+            onPillHiddenChange = onPillHiddenChange,
+        ) { dismiss ->
+            pickerContent(dismiss)
+        }
+    } else {
+        GlassCustomDialog(
+            onDismissRequest = resolvedDismissRequest,
+            modifier = Modifier.wrapContentSize()
+        ) {
+            pickerContent(LocalAnimatedDialogDismiss.current)
         }
     }
 }

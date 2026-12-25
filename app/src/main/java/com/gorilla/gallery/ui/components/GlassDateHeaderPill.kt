@@ -15,13 +15,13 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun GlassDateHeaderPill(label: String, modifier: Modifier = Modifier) {
     Text(
-        text = label.uppercase(),
-        fontSize = 11.5.sp,
+        text = label,
+        fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 1.4.sp,
+        letterSpacing = 0.sp,
         color = LocalAppColors.current.textPrimary,
         modifier = modifier
-            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = 16.dp, top = 20.dp, bottom = 10.dp)
             .wrapContentWidth(Alignment.Start)
     )
 }

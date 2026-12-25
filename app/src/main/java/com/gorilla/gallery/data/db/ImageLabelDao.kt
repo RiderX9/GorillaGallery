@@ -70,7 +70,7 @@ class ImageLabelDao(private val db: AppDatabase) {
         val readable = db.openHelper.readableDatabase
         readable.query(
             SimpleSQLiteQuery(
-                "SELECT imagePath, tags FROM image_label_fts WHERE image_label_fts MATCH ?",
+                "SELECT imagePath, tags FROM image_label_fts WHERE tags MATCH ?",
                 arrayOf(match),
             ),
         ).use { cursor ->

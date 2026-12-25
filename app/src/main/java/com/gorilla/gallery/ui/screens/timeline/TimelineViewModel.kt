@@ -62,7 +62,7 @@ class TimelineViewModel(
                     val ordered = if (ascending) sorted else sorted.reversed()
                     
                     val sections = if (mode == SortMode.DATE_TAKEN || mode == SortMode.DATE_MODIFIED) {
-                        com.gorilla.gallery.ui.screens.timeline.groupByDate(ordered, granularity, ascending, container.context)
+                        com.gorilla.gallery.ui.screens.timeline.groupByDate(ordered, granularity, ascending, container.context, useDateModified = mode == SortMode.DATE_MODIFIED)
                     } else {
                         val headerLabel = if (granularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (mode) {
                             SortMode.NAME -> if (ascending) container.context.getString(R.string.sort_name_az) else container.context.getString(R.string.sort_name_za)

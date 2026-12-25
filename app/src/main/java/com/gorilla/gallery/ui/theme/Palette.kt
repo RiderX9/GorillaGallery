@@ -22,7 +22,29 @@ fun paletteColorsFrom(bitmap: Bitmap?, accent: Color): DynamicColors {
             adaptiveAccent = accent,
         )
     }
-    val palette = Palette.from(bitmap).maximumColorCount(24).clearFilters().generate()
+    val isHardware = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+        bitmap.config == Bitmap.Config.HARDWARE
+    val softwareBitmap = if (isHardware) {
+        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+    } else {
+        bitmap
+    }
+    if (softwareBitmap == null) {
+        return DynamicColors(
+            accent = accent,
+            artPrimary = DefaultAccent,
+            artSecondary = AccentCyan,
+            artBackground = GorillaNight,
+            adaptiveAccent = accent,
+        )
+    }
+    val palette = try {
+        Palette.from(softwareBitmap).maximumColorCount(24).clearFilters().generate()
+    } finally {
+        if (softwareBitmap !== bitmap) {
+            softwareBitmap.recycle()
+        }
+    }
 
     val vibrant = palette.vibrantSwatch ?: palette.lightVibrantSwatch
     val muted = palette.mutedSwatch ?: palette.darkMutedSwatch

@@ -2,20 +2,27 @@ package com.gorilla.gallery.data.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.gorilla.gallery.ui.theme.BlurIntensity
 import com.gorilla.gallery.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "gorilla_gallery_settings")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "gorilla_gallery_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 /**
  * Single source of truth for all user settings, persisted with DataStore. Every
@@ -45,7 +52,8 @@ class SettingsRepository(private val context: Context) {
         val moveToTrashByDefaultForDelete = booleanPreferencesKey("move_to_trash_by_default")
         val showScrollbar = booleanPreferencesKey("show_scrollbar")
         val autoHideBottomBar = booleanPreferencesKey("auto_hide_bottom_bar")
-        val showAlbumFilterRow = booleanPreferencesKey("show_album_filter_row")
+        val showAlbumFilterRow = booleanPreferencesKey("show_album_filter_row_v2")
+        val frostedTopHeader = booleanPreferencesKey("frosted_top_header")
         val albumSortMode = stringPreferencesKey("album_sort_mode")
         val albumSortAscending = booleanPreferencesKey("album_sort_ascending")
         val pinnedAlbumIds = androidx.datastore.preferences.core.stringSetPreferencesKey("pinned_album_ids")
@@ -56,7 +64,11 @@ class SettingsRepository(private val context: Context) {
         val pinSalt = stringPreferencesKey("pin_salt")
     }
 
-    val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
+    val settings: Flow<AppSettings> = context.dataStore.data
+        .catch { e ->
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { p ->
         AppSettings(
             themeMode = p[Keys.themeMode]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.AUTO,
             accent = p[Keys.accent]?.let {
@@ -78,7 +90,8 @@ class SettingsRepository(private val context: Context) {
             moveToTrashByDefaultForDelete = p[Keys.moveToTrashByDefaultForDelete] ?: true,
             showScrollbar = p[Keys.showScrollbar] ?: false,
             autoHideBottomBar = p[Keys.autoHideBottomBar] ?: false,
-            showAlbumFilterRow = p[Keys.showAlbumFilterRow] ?: true,
+            showAlbumFilterRow = p[Keys.showAlbumFilterRow] ?: false,
+            frostedTopHeader = p[Keys.frostedTopHeader] ?: false,
             albumSortMode = p[Keys.albumSortMode]?.let { runCatching { AlbumSortMode.valueOf(it) }.getOrNull() } ?: AlbumSortMode.DEFAULT,
             albumSortAscending = p[Keys.albumSortAscending] ?: false,
             pinnedAlbumIds = p[Keys.pinnedAlbumIds] ?: emptySet(),
@@ -111,6 +124,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setShowScrollbar(v: Boolean) = edit { it[Keys.showScrollbar] = v }
     suspend fun setAutoHideBottomBar(v: Boolean) = edit { it[Keys.autoHideBottomBar] = v }
     suspend fun setShowAlbumFilterRow(v: Boolean) = edit { it[Keys.showAlbumFilterRow] = v }
+    suspend fun setFrostedTopHeader(v: Boolean) = edit { it[Keys.frostedTopHeader] = v }
     suspend fun setAlbumSortMode(v: AlbumSortMode) = edit { it[Keys.albumSortMode] = v.name }
     suspend fun setAlbumSortAscending(v: Boolean) = edit { it[Keys.albumSortAscending] = v }
     suspend fun setPinnedAlbumIds(v: Set<String>) = edit { it[Keys.pinnedAlbumIds] = v }

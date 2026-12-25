@@ -103,11 +103,13 @@ class MediaStoreRepository(
                 val base = it.toItem(it.id in favSet)
                 val overriddenName = prefs.getString("${it.id}_name", null)
                 val overriddenDate = prefs.getLong("${it.id}_date", -1L).takeIf { d -> d != -1L }
-                if (overriddenName != null || overriddenDate != null) {
+                val preservedDate = prefs.getLong("${it.id}_preserved_date", -1L).takeIf { d -> d != -1L }
+                val effectiveDate = overriddenDate ?: preservedDate
+                if (overriddenName != null || effectiveDate != null) {
                     base.copy(
                         displayName = overriddenName ?: base.displayName,
-                        dateTakenMs = overriddenDate ?: base.dateTakenMs,
-                        dateModifiedSec = if (overriddenDate != null) overriddenDate / 1000 else base.dateModifiedSec
+                        dateTakenMs = effectiveDate ?: base.dateTakenMs,
+                        dateModifiedSec = if (overriddenDate != null) overriddenDate / 1000 else base.dateModifiedSec,
                     )
                 } else base
             }
@@ -127,6 +129,11 @@ class MediaStoreRepository(
 
     // ---- Scanning -------------------------------------------------------------
 
+    private suspend fun deleteByIdsChunked(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        ids.chunked(500).forEach { chunk -> mediaDao.deleteByIds(chunk) }
+    }
+
     /** Full scan: query MediaStore, upsert, drop rows that disappeared. */
     suspend fun scan(): Int = withContext(Dispatchers.IO) {
         val fresh = queryAll()
@@ -140,7 +147,7 @@ class MediaStoreRepository(
         val existing = mediaDao.getStamps().map { it.id }.toHashSet()
         mediaDao.upsertAll(fresh.map { MediaEntity.from(it) })
         val removed = existing.filter { it !in freshIds }
-        if (removed.isNotEmpty()) mediaDao.deleteByIds(removed)
+        deleteByIdsChunked(removed)
         val added = freshIds.count { it !in existing }
         // Report emptiness from what the scan actually saw — set AFTER the upsert so that when
         // media exists, `false` is published while the rows are already on their way into Room.
@@ -179,7 +186,7 @@ class MediaStoreRepository(
             if (fullChanged.isNotEmpty()) mediaDao.upsertAll(fullChanged.map { MediaEntity.from(it) })
             val freshIds = fresh.map { it.id }.toHashSet()
             val removed = freshStamps.keys.filter { it !in freshIds }
-            if (removed.isNotEmpty()) mediaDao.deleteByIds(removed)
+            deleteByIdsChunked(removed)
             return@withContext fullChanged.filter { it.id !in freshStamps }
         }
 
@@ -189,7 +196,7 @@ class MediaStoreRepository(
         val liveIds = queryAllIds()
         if (liveIds.isNotEmpty()) {
             val removed = stamps.keys.filter { it !in liveIds }
-            if (removed.isNotEmpty()) mediaDao.deleteByIds(removed)
+            deleteByIdsChunked(removed)
         }
         changed.filter { it.id !in stamps }
     }
@@ -208,7 +215,7 @@ class MediaStoreRepository(
         if (changed.isNotEmpty()) mediaDao.upsertAll(changed.map { MediaEntity.from(it) })
         val freshIds = fresh.map { it.id }.toHashSet()
         val removed = stamps.keys.filter { it !in freshIds }
-        if (removed.isNotEmpty()) mediaDao.deleteByIds(removed)
+        deleteByIdsChunked(removed)
         return changed.count { it.id !in stamps }
     }
 
@@ -361,7 +368,7 @@ class MediaStoreRepository(
             // Short debounce only to coalesce the burst of notifications a single capture/download
             // emits (temp file → final file → metadata). Kept small so new media appears near-instantly.
             _mediaStoreChanges.debounce(200).collect {
-                val added = incrementalScan()
+                val added = runCatching { incrementalScan() }.getOrDefault(0)
                 if (added > 0) _scanResults.tryEmit(added)
             }
         }
@@ -375,7 +382,7 @@ class MediaStoreRepository(
      */
     fun refreshNow() {
         scope.launch {
-            val added = incrementalScan()
+            val added = runCatching { incrementalScan() }.getOrDefault(0)
             if (added > 0) _scanResults.tryEmit(added)
         }
     }
@@ -418,14 +425,26 @@ class MediaStoreRepository(
 
     /** Drop cache rows after a confirmed delete so the grid updates instantly. */
     suspend fun dropCached(ids: List<Long>) = withContext(Dispatchers.IO) {
-        mediaDao.deleteByIds(ids)
+        deleteByIdsChunked(ids)
+    }
+
+    /**
+     * Keep an overwritten item's original Date Taken anchored in the timeline without freezing
+     * `dateModifiedSec`, so thumbnails/viewer refresh immediately while the item stays in place.
+     */
+    fun preserveDateTaken(id: Long, dateTakenMs: Long) {
+        if (id <= 0L || dateTakenMs <= 0L) return
+        prefs.edit().putLong("${id}_preserved_date", dateTakenMs).apply()
     }
 
     /** Mirror an accepted MediaStore rename/metadata change into Room so visible lists update immediately. */
     suspend fun updateCachedItemMetadata(id: Long, displayName: String, dateTakenMs: Long?) = withContext(Dispatchers.IO) {
         prefs.edit().apply {
             putString("${id}_name", displayName)
-            if (dateTakenMs != null) putLong("${id}_date", dateTakenMs)
+            if (dateTakenMs != null) {
+                putLong("${id}_date", dateTakenMs)
+                remove("${id}_preserved_date")
+            }
         }.apply()
         
         if (dateTakenMs != null) {
@@ -568,7 +587,7 @@ class MediaStoreRepository(
         } catch (e: SecurityException) {
             android.util.Log.e("GorillaGallery", "SecurityException during edit", e)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                WriteResult.NeedsConsent(createWriteRequest(listOf(uri)))
+                safeWriteConsent(listOf(uri))
             } else {
                 WriteResult.Error(e.message ?: "Unknown error")
             }
@@ -590,6 +609,66 @@ class MediaStoreRepository(
             put(MediaStore.MediaColumns.RELATIVE_PATH, normalizePath(targetRelativePath))
         })
 
+    /** Move multiple MediaStore items into [targetRelativePath]. Requests a single batch consent on Android 11+. */
+    fun tryMoveBatch(items: List<MediaItem>, targetRelativePath: String): WriteResult {
+        if (items.isEmpty()) return WriteResult.Ok
+        val normalizedTarget = normalizePath(targetRelativePath)
+        val remaining = items.filter { normalizePath(it.relativePath) != normalizedTarget }
+        if (remaining.isEmpty()) return WriteResult.Ok
+
+        for (index in remaining.indices) {
+            val item = remaining[index]
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, normalizedTarget)
+            }
+            try {
+                resolver.update(item.uri, values, null, null)
+            } catch (e: IllegalArgumentException) {
+                val subPath = normalizedTarget.substringAfter('/', missingDelimiterValue = "")
+                val fallbackPath = if (item.type == MediaType.VIDEO) {
+                    normalizePath("Movies/$subPath")
+                } else {
+                    normalizePath("Pictures/$subPath")
+                }
+                val fallbackValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, fallbackPath)
+                }
+                try {
+                    resolver.update(item.uri, fallbackValues, null, null)
+                } catch (fe: RecoverableSecurityException) {
+                    return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        safeWriteConsent(remaining.subList(index, remaining.size).map { it.uri })
+                    } else {
+                        WriteResult.NeedsConsent(fe.userAction.actionIntent.intentSender)
+                    }
+                } catch (fe: SecurityException) {
+                    return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        safeWriteConsent(remaining.subList(index, remaining.size).map { it.uri })
+                    } else {
+                        WriteResult.Error(fe.message ?: "operation failed")
+                    }
+                } catch (fe: Exception) {
+                    return WriteResult.Error(fe.message ?: "operation failed")
+                }
+            } catch (e: RecoverableSecurityException) {
+                return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    safeWriteConsent(remaining.subList(index, remaining.size).map { it.uri })
+                } else {
+                    WriteResult.NeedsConsent(e.userAction.actionIntent.intentSender)
+                }
+            } catch (e: SecurityException) {
+                return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    safeWriteConsent(remaining.subList(index, remaining.size).map { it.uri })
+                } else {
+                    WriteResult.Error(e.message ?: "operation failed")
+                }
+            } catch (e: Exception) {
+                return WriteResult.Error(e.message ?: "operation failed")
+            }
+        }
+        return WriteResult.Ok
+    }
+
     /** Distinct device folders (bucket) as (display name, relative path) for a folder picker. */
     fun foldersFrom(items: List<MediaItem>): List<Pair<String, String>> =
         items.asSequence()
@@ -607,13 +686,18 @@ class MediaStoreRepository(
             WriteResult.NeedsConsent(e.userAction.actionIntent.intentSender)
         } catch (e: SecurityException) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                WriteResult.NeedsConsent(createWriteRequest(listOf(uri)))
+                safeWriteConsent(listOf(uri))
             } else {
                 WriteResult.Error(e.message ?: "operation failed")
             }
         } catch (e: Exception) {
             WriteResult.Error(e.message ?: "operation failed")
         }
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.R)
+    private fun safeWriteConsent(uris: List<Uri>): WriteResult =
+        runCatching { WriteResult.NeedsConsent(createWriteRequest(uris)) }
+            .getOrElse { WriteResult.Error(it.message ?: "Write permission not supported for this file") }
 
     private fun normalizePath(path: String): String =
         path.trim('/').let { if (it.isEmpty()) it else "$it/" }

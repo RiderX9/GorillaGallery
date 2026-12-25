@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Fotos</string>
+    <string name="nav_photos">Mediathek</string>
     <string name="nav_albums">Alben</string>
     <string name="nav_search">Suche</string>
     <string name="nav_settings">Einstellungen</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Noch keine Fotos</string>
     <string name="timeline_no_photos_subtitle">Mach ein Foto oder importiere Medien, um deine Zeitleiste mit Leben zu füllen.</string>
-    <string name="timeline_header_photos">Fotos</string>
+    <string name="timeline_header_photos">Mediathek</string>
     <string name="timeline_count_photos_videos">%1$s Fotos, %2$s Videos</string>
     <string name="action_import">Importieren</string>
     <string name="dialog_delete_title_single">Element löschen?</string>
@@ -60,7 +60,12 @@
     <string name="action_create">Erstellen</string>
     <string name="dialog_delete_album_title">Album löschen</string>
     <string name="dialog_delete_album_message">Möchten Sie \"%1$s\" wirklich aus den Alben entfernen? Ihre Fotos und Videos werden nicht gelöscht.</string>
-    <string name="action_move_album">In Album verschieben</string>
+    <string name="dialog_delete_album_empty_message">Möchtest du das leere Album „%1$s“ wirklich löschen?</string>
+    <string name="dialog_delete_album_trash_one">„%1$s“ löschen und 1 Element in den Papierkorb verschieben?</string>
+    <string name="dialog_delete_album_trash_many">„%1$s“ löschen und %2$d Elemente in den Papierkorb verschieben?</string>
+    <string name="dialog_delete_album_permanent_one">„%1$s“ und 1 Element dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="dialog_delete_album_permanent_many">„%1$s“ und %2$d Elemente dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="action_move_album">%1$s verschieben</string>
     <string name="action_move_up">Nach oben</string>
     <string name="action_move_down">Nach unten</string>
     <string name="action_rename">Umbenennen</string>
@@ -69,7 +74,7 @@
     <string name="dialog_name_hint">Name</string>
     <string name="toast_album_created">„%1$s“ erstellt</string>
     <string name="toast_album_deleted">„%1$s“ gelöscht</string>
-    <string name="toast_album_moved">%1$d Element(e) nach %2$s verschoben</string>
+    <string name="toast_album_moved">%1$d Elemente nach %2$s verschoben</string>
     <string name="toast_album_reordered">Album verschoben</string>
     <string name="toast_album_renamed">Umbenannt in %1$s</string>
     <string name="album_empty_title">Leeres Album</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">PAPIERKORB</string>
     <string name="action_empty_trash">Papierkorb leeren</string>
     <string name="dialog_empty_trash_title">Papierkorb leeren?</string>
-    <string name="dialog_empty_trash_message">%1$d Element(e) dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.</string>
+    <string name="dialog_empty_trash_message">%1$d Elemente dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="dialog_empty_trash_confirm">Papierkorb leeren</string>
 
     <!-- Favorites Screen -->
@@ -194,7 +199,7 @@
     <string name="metadata_time">Uhrzeit</string>
     <string name="metadata_pick_date">Datum wählen</string>
     <string name="metadata_pick_time">Uhrzeit wählen</string>
-    <string name="metadata_search_loc_hint">Ort suchen (z. B. Paris, Eiffelturm)</string>
+    <string name="metadata_search_loc_hint">Ort suchen</string>
     <string name="metadata_selected_coords">Ausgewählt: %1$s, %2$s</string>
     <string name="metadata_no_results">Keine Ergebnisse gefunden.</string>
     <string name="metadata_search_failed">Suche fehlgeschlagen. Verbindung prüfen.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Untere Leiste beim Herunterscrollen in Fotorastern ausblenden</string>
     <string name="setting_album_filter_row">Album-Filterleiste anzeigen</string>
     <string name="setting_album_filter_row_desc">Die Filterleiste für Alle Medien, Fotos und Videos in Alben anzeigen</string>
+    <string name="setting_frosted_top_header">Mattierte obere Kopfzeile</string>
+    <string name="setting_frosted_top_header_desc">Scrollende Fotos sanft hinter Galerie- und Album-Kopfzeilen weichzeichnen</string>
     <string name="setting_secure_folder">Sicherer Ordner</string>
     <string name="setting_secure_folder_desc">Fotos hinter Biometrie oder einer PIN verbergen</string>
     <string name="setting_change_pin">PIN für Sicheren Ordner ändern</string>
@@ -479,4 +486,26 @@
     <string name="setting_hidden_folders_count_one">1 Ordner ausgeblendet</string>
     <string name="setting_hidden_folders_count_other">%1$d Ordner ausgeblendet</string>
     <string name="hidden_folders_empty">Keine Ordner auf diesem Gerät gefunden</string>
+    <string name="metadata_search_loc_placeholder">z. B. Paris, Eiffelturm</string>
+    <string name="info_path">Pfad</string>
+    <string name="info_date">Datum</string>
+    <string name="info_file_info">Dateiinfo</string>
+    <string name="info_picture_info">Bildinfo</string>
+    <string name="info_location">Standort</string>
+    <string name="info_copy_path">Pfad kopieren</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Verschieben</string>
+    <string name="move_title_single">1 Element verschieben</string>
+    <string name="move_title_multi">%1$d Elemente verschieben</string>
+    <string name="move_subtitle">Ziel wählen</string>
+    <string name="move_new_album">Neues Album</string>
+    <string name="move_album_name_hint">Albumname</string>
+    <string name="move_album_current">Aktuell</string>
+    <string name="move_item_count_single">1 Element</string>
+    <string name="move_item_count_multi">%1$d Elemente</string>
+    <string name="move_select_album">Album auswählen</string>
+    <string name="move_confirm_single">Nach %1$s verschieben</string>
+    <string name="move_confirm_multi">%1$d nach %2$s verschieben</string>
+    <string name="toast_album_moved_one">1 Element nach %1$s verschoben</string>
+    <string name="dialog_empty_trash_message_one">1 Element dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.</string>
 </resources>

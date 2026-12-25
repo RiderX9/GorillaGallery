@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">عکس‌ها</string>
+    <string name="nav_photos">کتابخانه</string>
     <string name="nav_albums">آلبوم‌ها</string>
     <string name="nav_search">جستجو</string>
     <string name="nav_settings">تنظیمات</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">هنوز عکسی وجود ندارد</string>
     <string name="timeline_no_photos_subtitle">یک عکس بگیرید یا رسانه وارد کنید تا خط زمانی شما جان بگیرد.</string>
-    <string name="timeline_header_photos">عکس‌ها</string>
+    <string name="timeline_header_photos">کتابخانه</string>
     <string name="timeline_count_photos_videos">%1$s عکس، %2$s ویدیو</string>
     <string name="action_import">وارد کردن</string>
     <string name="dialog_delete_title_single">حذف مورد؟</string>
@@ -60,7 +60,12 @@
     <string name="action_create">ایجاد</string>
     <string name="dialog_delete_album_title">حذف آلبوم</string>
     <string name="dialog_delete_album_message">آیا مطمئن هستید که می‌خواهید \"%1$s\" را از آلبوم‌ها حذف کنید؟ عکس‌ها و ویدیوهای شما پاک نمی‌شوند.</string>
-    <string name="action_move_album">انتقال به آلبوم</string>
+    <string name="dialog_delete_album_empty_message">آیا مطمئن هستید که می‌خواهید آلبوم خالی «%1$s» را حذف کنید؟</string>
+    <string name="dialog_delete_album_trash_one">آلبوم «%1$s» حذف و ۱ مورد آن به سطل زباله منتقل شود؟</string>
+    <string name="dialog_delete_album_trash_many">آلبوم «%1$s» حذف و %2$d مورد آن به سطل زباله منتقل شود؟</string>
+    <string name="dialog_delete_album_permanent_one">آلبوم «%1$s» و ۱ مورد آن برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.</string>
+    <string name="dialog_delete_album_permanent_many">آلبوم «%1$s» و %2$d مورد آن برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.</string>
+    <string name="action_move_album">انتقال %1$s</string>
     <string name="action_move_up">انتقال به بالا</string>
     <string name="action_move_down">انتقال به پایین</string>
     <string name="action_rename">تغییر نام</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">سطل بازیافت</string>
     <string name="action_empty_trash">خالی کردن سطل زباله</string>
     <string name="dialog_empty_trash_title">سطل زباله خالی شود؟</string>
-    <string name="dialog_empty_trash_message">%1$d مورد برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.</string>
+    <string name="dialog_empty_trash_message">آیا %1$d مورد برای همیشه حذف شوند؟ این عمل قابل بازگشت نیست.</string>
     <string name="dialog_empty_trash_confirm">خالی کردن سطل زباله</string>
 
     <!-- Favorites Screen -->
@@ -194,7 +199,7 @@
     <string name="metadata_time">زمان</string>
     <string name="metadata_pick_date">انتخاب تاریخ</string>
     <string name="metadata_pick_time">انتخاب زمان</string>
-    <string name="metadata_search_loc_hint">جستجوی مکان (مثلاً تهران، برج میلاد)</string>
+    <string name="metadata_search_loc_hint">جستجوی مکان</string>
     <string name="metadata_selected_coords">انتخاب‌شده: %1$s، %2$s</string>
     <string name="metadata_no_results">نتیجه‌ای یافت نشد.</string>
     <string name="metadata_search_failed">جستجو ناموفق بود. اتصال را بررسی کنید.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">پنهان کردن نوار پایین هنگام اسکرول به پایین در شبکه‌های عکس</string>
     <string name="setting_album_filter_row">نمایش ردیف فیلتر آلبوم</string>
     <string name="setting_album_filter_row_desc">نمایش ردیف فیلتر همه رسانه‌ها، عکس‌ها و ویدیوها در داخل آلبوم‌ها</string>
+    <string name="setting_frosted_top_header">سربرگ بالایی مات</string>
+    <string name="setting_frosted_top_header_desc">تار کردن ملایم عکس‌های در حال پیمایش در پشت سربرگ‌های گالری و آلبوم‌ها</string>
     <string name="setting_secure_folder">پوشه امن</string>
     <string name="setting_secure_folder_desc">پنهان کردن عکس‌ها با بیومتریک یا پین</string>
     <string name="setting_change_pin">تغییر پین پوشه امن</string>
@@ -479,4 +486,26 @@
     <string name="setting_hidden_folders_count_one">۱ پوشه پنهان</string>
     <string name="setting_hidden_folders_count_other">%1$d پوشه پنهان</string>
     <string name="hidden_folders_empty">هیچ پوشه‌ای در این دستگاه یافت نشد</string>
+    <string name="metadata_search_loc_placeholder">مثلاً پاریس، برج ایفل</string>
+    <string name="info_path">مسیر</string>
+    <string name="info_date">تاریخ</string>
+    <string name="info_file_info">اطلاعات فایل</string>
+    <string name="info_picture_info">اطلاعات تصویر</string>
+    <string name="info_location">مکان</string>
+    <string name="info_copy_path">کپی مسیر</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">انتقال</string>
+    <string name="move_title_single">انتقال ۱ مورد</string>
+    <string name="move_title_multi">انتقال %1$d مورد</string>
+    <string name="move_subtitle">مقصد را انتخاب کنید</string>
+    <string name="move_new_album">آلبوم جدید</string>
+    <string name="move_album_name_hint">نام آلبوم</string>
+    <string name="move_album_current">فعلی</string>
+    <string name="move_item_count_single">۱ مورد</string>
+    <string name="move_item_count_multi">%1$d مورد</string>
+    <string name="move_select_album">انتخاب آلبوم</string>
+    <string name="move_confirm_single">انتقال به %1$s</string>
+    <string name="move_confirm_multi">انتقال %1$d مورد به %2$s</string>
+    <string name="toast_album_moved_one">۱ مورد به %1$s منتقل شد</string>
+    <string name="dialog_empty_trash_message_one">آیا ۱ مورد برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.</string>
 </resources>

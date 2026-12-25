@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.gorilla.gallery.R
 import com.gorilla.gallery.data.model.MediaItem
@@ -99,7 +100,7 @@ fun FavoritesScreen(
     val favoritesTitle = stringResource(R.string.favorites_title)
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
+        Box(Modifier.graphicsLayer {}.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
             if (allFavorites.isEmpty()) {
                 Box(Modifier.fillMaxSize()) {
                     EmptyState(
@@ -137,7 +138,7 @@ fun FavoritesScreen(
                     MediaGrid(
                         viewerOpen = viewerOpen,
                         focusedItem = focusedItem,
-                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context) else {
+                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context, useDateModified = currentSortMode == SortMode.DATE_MODIFIED) else {
                             val headerLabel = if (settings.dateGranularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (currentSortMode) {
                                 SortMode.NAME -> if (currentSortAscending) stringResource(R.string.sort_name_az) else stringResource(R.string.sort_name_za)
                                 SortMode.FILE_SIZE -> {
@@ -198,6 +199,7 @@ fun FavoritesScreen(
             modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height }
         )
         
+        var showMoveToAlbum by remember { mutableStateOf<List<com.gorilla.gallery.data.model.MediaItem>?>(null) }
         val hasSelectionDock = com.gorilla.gallery.ui.components.BindSelectionDockEffect(
             selectionMode = selectionMode,
             selected,
@@ -217,6 +219,7 @@ fun FavoritesScreen(
                 },
                 onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
                 onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                onMove = { if (selectedItems.isNotEmpty()) showMoveToAlbum = selectedItems },
                 onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
                 onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
             )
@@ -251,6 +254,7 @@ fun FavoritesScreen(
 
         showDeleteConfirm?.let { itemsToDelete ->
             val moveToTrash = com.gorilla.gallery.ui.theme.LocalAppSettings.current.moveToTrashByDefaultForDelete
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
             com.gorilla.gallery.ui.components.GlassAlertDialog(
                 onDismissRequest = { showDeleteConfirm = null },
                 title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
@@ -262,11 +266,13 @@ fun FavoritesScreen(
                     clear()
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
-                onDismiss = { showDeleteConfirm = null }
+                onDismiss = { showDeleteConfirm = null },
+                anchorBounds = dockAnchor,
             )
         }
 
         showSecureConfirm?.let { itemsToSecure ->
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
             com.gorilla.gallery.ui.components.GlassAlertDialog(
                 onDismissRequest = { showSecureConfirm = null },
                 title = stringResource(R.string.dialog_secure_title),
@@ -278,7 +284,38 @@ fun FavoritesScreen(
                     clear()
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
-                onDismiss = { showSecureConfirm = null }
+                onDismiss = { showSecureConfirm = null },
+                anchorBounds = dockAnchor,
+            )
+        }
+
+        showMoveToAlbum?.let { itemsToMove ->
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
+            val allAlbums by app.container.albumRepository.albums.collectAsStateWithLifecycle(initialValue = emptyList())
+            val commonPath = itemsToMove.map { it.relativePath.trim('/').lowercase() }.distinct().singleOrNull()
+                ?.let { itemsToMove.firstOrNull()?.relativePath }
+            com.gorilla.gallery.ui.components.MoveToAlbumMorphDialog(
+                albums = allAlbums,
+                itemCount = itemsToMove.size,
+                anchorBounds = dockAnchor,
+                currentRelativePath = commonPath,
+                onCreateAlbum = { name ->
+                    if (app.container.albumRepository.createAlbum(name)) {
+                        com.gorilla.gallery.ui.components.CompactAlbumOption(
+                            name = name,
+                            relativePath = "Pictures/$name/",
+                            count = 0,
+                        )
+                    } else {
+                        null
+                    }
+                },
+                onConfirm = { targetPath ->
+                    showMoveToAlbum = null
+                    app.moveToAlbum(itemsToMove, targetPath)
+                    clear()
+                },
+                onDismiss = { showMoveToAlbum = null },
             )
         }
     }

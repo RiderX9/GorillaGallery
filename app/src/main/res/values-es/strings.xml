@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Fotos</string>
+    <string name="nav_photos">Biblioteca</string>
     <string name="nav_albums">Álbumes</string>
     <string name="nav_search">Buscar</string>
     <string name="nav_settings">Ajustes</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Aún no hay fotos</string>
     <string name="timeline_no_photos_subtitle">Toma una foto o importa archivos para dar vida a tu cronología.</string>
-    <string name="timeline_header_photos">Fotos</string>
+    <string name="timeline_header_photos">Biblioteca</string>
     <string name="timeline_count_photos_videos">%1$s fotos, %2$s vídeos</string>
     <string name="action_import">Importar</string>
     <string name="dialog_delete_title_single">¿Eliminar elemento?</string>
@@ -60,16 +60,21 @@
     <string name="action_create">Crear</string>
     <string name="dialog_delete_album_title">Eliminar álbum</string>
     <string name="dialog_delete_album_message">¿Seguro que quieres quitar \"%1$s\" de Álbumes? Tus fotos y videos no se eliminarán.</string>
-    <string name="action_move_album">Mover al álbum</string>
+    <string name="dialog_delete_album_empty_message">¿Seguro que quieres eliminar el álbum vacío \"%1$s\"?</string>
+    <string name="dialog_delete_album_trash_one">¿Eliminar \"%1$s\" y mover su elemento a la papelera?</string>
+    <string name="dialog_delete_album_trash_many">¿Eliminar \"%1$s\" y mover sus %2$d elementos a la papelera?</string>
+    <string name="dialog_delete_album_permanent_one">¿Eliminar permanentemente \"%1$s\" y su elemento? Esta acción no se puede deshacer.</string>
+    <string name="dialog_delete_album_permanent_many">¿Eliminar permanentemente \"%1$s\" y sus %2$d elementos? Esta acción no se puede deshacer.</string>
+    <string name="action_move_album">Mover %1$s</string>
     <string name="action_move_up">Subir</string>
     <string name="action_move_down">Bajar</string>
     <string name="action_rename">Renombrar</string>
     <string name="dialog_rename_album_title">Renombrar álbum</string>
     <string name="dialog_new_name_hint">Nuevo nombre</string>
     <string name="dialog_name_hint">Nombre</string>
-    <string name="toast_album_created">Se creó "%1$s"</string>
-    <string name="toast_album_deleted">Se eliminó "%1$s"</string>
-    <string name="toast_album_moved">Se movieron %1$d elemento(s) a %2$s</string>
+    <string name="toast_album_created">Se creó \"%1$s\"</string>
+    <string name="toast_album_deleted">Se eliminó \"%1$s\"</string>
+    <string name="toast_album_moved">Se movieron %1$d elementos a %2$s</string>
     <string name="toast_album_reordered">Álbum movido</string>
     <string name="toast_album_renamed">Renombrado a %1$s</string>
     <string name="album_empty_title">Álbum vacío</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">PAPELERA DE RECICLAJE</string>
     <string name="action_empty_trash">Vaciar papelera</string>
     <string name="dialog_empty_trash_title">¿Vaciar papelera?</string>
-    <string name="dialog_empty_trash_message">¿Eliminar permanentemente %1$d elemento(s)? Esta acción no se puede deshacer.</string>
+    <string name="dialog_empty_trash_message">¿Eliminar permanentemente %1$d elementos? Esta acción no se puede deshacer.</string>
     <string name="dialog_empty_trash_confirm">Vaciar papelera</string>
 
     <!-- Favorites Screen -->
@@ -103,7 +108,7 @@
     <string name="search_title">Buscar</string>
     <string name="action_clear">Borrar</string>
     <string name="search_no_results_title">Sin coincidencias</string>
-    <string name="search_no_results_message">Nada coincide con "%1$s". Prueba con un nombre de archivo, carpeta, fecha o tipo como "vídeo".</string>
+    <string name="search_no_results_message">Nada coincide con \"%1$s\". Prueba con un nombre de archivo, carpeta, fecha o tipo como \"vídeo\".</string>
     <string name="search_categories_eyebrow">EXPLORAR</string>
     <string name="search_categories_title">Categorías</string>
     <string name="search_subjects_eyebrow">IA EN EL DISPOSITIVO</string>
@@ -194,7 +199,7 @@
     <string name="metadata_time">Hora</string>
     <string name="metadata_pick_date">Elegir fecha</string>
     <string name="metadata_pick_time">Elegir hora</string>
-    <string name="metadata_search_loc_hint">Buscar ubicación (ej. París, Torre Eiffel)</string>
+    <string name="metadata_search_loc_hint">Buscar ubicación</string>
     <string name="metadata_selected_coords">Seleccionado: %1$s, %2$s</string>
     <string name="metadata_no_results">No se encontraron resultados.</string>
     <string name="metadata_search_failed">Error en la búsqueda. Comprueba la conexión.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Ocultar la barra inferior al desplazarse hacia abajo</string>
     <string name="setting_album_filter_row">Mostrar fila de filtros en álbumes</string>
     <string name="setting_album_filter_row_desc">Mostrar la fila de filtros Todos los medios, Fotos y Videos dentro de los álbumes</string>
+    <string name="setting_frosted_top_header">Encabezado superior esmerilado</string>
+    <string name="setting_frosted_top_header_desc">Desenfocar suavemente las fotos al desplazarse detrás de los encabezados de galería y álbumes</string>
     <string name="setting_secure_folder">Carpeta Segura</string>
     <string name="setting_secure_folder_desc">Ocultar fotos con biometría o PIN</string>
     <string name="setting_change_pin">Cambiar PIN de Carpeta Segura</string>
@@ -472,11 +479,33 @@
     <string name="share_zipping_status">Comprimiendo %1$d elementos…</string>
     <string name="share_export_title">Exportar álbum</string>
     <string name="dialog_hide_album_title">Ocultar carpeta</string>
-    <string name="dialog_hide_album_message">¿Ocultar "%1$s" y su contenido de la galería? No se eliminará ningún archivo. Puedes volver a mostrarla en Ajustes → Carpetas ocultas.</string>
-    <string name="toast_album_hidden">Se ocultó "%1$s"</string>
+    <string name="dialog_hide_album_message">¿Ocultar \"%1$s\" y su contenido de la galería? No se eliminará ningún archivo. Puedes volver a mostrarla en Ajustes → Carpetas ocultas.</string>
+    <string name="toast_album_hidden">Se ocultó \"%1$s\"</string>
     <string name="setting_hidden_folders">Carpetas ocultas</string>
     <string name="setting_hidden_folders_desc">Oculta carpetas y su contenido de la galería</string>
     <string name="setting_hidden_folders_count_one">1 carpeta oculta</string>
     <string name="setting_hidden_folders_count_other">%1$d carpetas ocultas</string>
     <string name="hidden_folders_empty">No se encontraron carpetas en este dispositivo</string>
+    <string name="metadata_search_loc_placeholder">p. ej., París, Torre Eiffel</string>
+    <string name="info_path">Ruta</string>
+    <string name="info_date">Fecha</string>
+    <string name="info_file_info">Info del archivo</string>
+    <string name="info_picture_info">Info de la imagen</string>
+    <string name="info_location">Ubicación</string>
+    <string name="info_copy_path">Copiar ruta</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Mover</string>
+    <string name="move_title_single">Mover 1 elemento</string>
+    <string name="move_title_multi">Mover %1$d elementos</string>
+    <string name="move_subtitle">Elige un destino</string>
+    <string name="move_new_album">Nuevo álbum</string>
+    <string name="move_album_name_hint">Nombre del álbum</string>
+    <string name="move_album_current">Actual</string>
+    <string name="move_item_count_single">1 elemento</string>
+    <string name="move_item_count_multi">%1$d elementos</string>
+    <string name="move_select_album">Seleccionar un álbum</string>
+    <string name="move_confirm_single">Mover a %1$s</string>
+    <string name="move_confirm_multi">Mover %1$d a %2$s</string>
+    <string name="toast_album_moved_one">Se movió 1 elemento a %1$s</string>
+    <string name="dialog_empty_trash_message_one">¿Eliminar permanentemente 1 elemento? Esta acción no se puede deshacer.</string>
 </resources>

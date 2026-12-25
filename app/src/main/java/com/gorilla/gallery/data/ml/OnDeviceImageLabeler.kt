@@ -26,16 +26,24 @@ class OnDeviceImageLabeler(
 
     suspend fun label(uri: Uri): List<String> {
         val bitmap = decodeSampledBitmap(context, uri, MAX_LABEL_BITMAP_SIZE) ?: return emptyList()
-        return try {
-            if (bitmap.width < MIN_LABEL_BITMAP_SIZE || bitmap.height < MIN_LABEL_BITMAP_SIZE) {
-                return emptyList()
-            }
-            val image = InputImage.fromBitmap(bitmap, 0)
-            val labels = labeler.process(image).await()
-            labelsToTags(labels)
-        } finally {
+        if (bitmap.width < MIN_LABEL_BITMAP_SIZE || bitmap.height < MIN_LABEL_BITMAP_SIZE) {
             bitmap.recycle()
+            return emptyList()
         }
+        // Recycle only when ML Kit's native task finishes — never in a coroutine finally block,
+        // because cancelling the coroutine does not stop ML Kit's native thread from unlocking pixels.
+        var listenerAttached = false
+        val task = try {
+            val image = InputImage.fromBitmap(bitmap, 0)
+            labeler.process(image).addOnCompleteListener {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }.also { listenerAttached = true }
+        } catch (t: Throwable) {
+            if (!listenerAttached && !bitmap.isRecycled) bitmap.recycle()
+            throw t
+        }
+        val labels = task.await()
+        return labelsToTags(labels)
     }
 
     private fun labelsToTags(labels: List<com.google.mlkit.vision.label.ImageLabel>): List<String> {
@@ -45,6 +53,10 @@ class OnDeviceImageLabeler(
             .map { it.text.lowercase() }
             .distinct()
             .toList()
+    }
+
+    fun close() {
+        runCatching { labeler.close() }
     }
 
     companion object {

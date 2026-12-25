@@ -38,6 +38,7 @@ import com.gorilla.gallery.ui.components.SortMode
 import com.gorilla.gallery.ui.theme.pressScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.gorilla.gallery.ui.components.AlbumHeader
+import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
@@ -78,6 +79,8 @@ fun SecureFolderScreen(
     androidx.compose.runtime.LaunchedEffect(unlocked) {
         if (!unlocked) {
             clearSelection()
+            showDeleteConfirm = null
+            showMoveOutConfirm = null
         }
     }
 
@@ -149,15 +152,23 @@ fun SecureFolderScreen(
             
             if (items.isEmpty()) {
                 Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {}
+                            .layerBackdrop(gridBackdrop)
+                            .background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase),
+                    ) {
+                        EmptyState(
+                            title = stringResource(R.string.secure_folder_empty_title),
+                            subtitle = stringResource(R.string.secure_folder_empty_subtitle),
+                            icon = Icons.Rounded.Lock,
+                        )
+                    }
                     BackHeader(onClose, count = 0, onLock = { app.lockSecure() }, sortMode = sortMode, onSortModeChange = { sortMode = it }, sortAscending = sortAscending, onSortAscendingChange = { sortAscending = it }, selectedFilter = selectedFilter, onFilterSelected = { selectedFilter = it }, searchQuery = searchQuery, onSearchQueryChange = { searchQuery = it }, backdrop = gridBackdrop, modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height })
-                    EmptyState(
-                        title = stringResource(R.string.secure_folder_empty_title),
-                        subtitle = stringResource(R.string.secure_folder_empty_subtitle),
-                        icon = Icons.Rounded.Lock,
-                    )
                 }
             } else {
-                Box(Modifier.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
+                Box(Modifier.graphicsLayer {}.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
                     com.gorilla.gallery.ui.components.SortTransition(
                         sortState = Pair(sortMode, sortAscending),
                         contentKey = { it }
@@ -185,7 +196,7 @@ fun SecureFolderScreen(
                         MediaGrid(
                             viewerOpen = viewerOpen,
                             focusedItem = focusedItem,
-                            sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context) else {
+                            sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context, useDateModified = currentSortMode == SortMode.DATE_MODIFIED) else {
                                 val headerLabel = if (settings.dateGranularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (currentSortMode) {
                                     SortMode.NAME -> if (currentSortAscending) stringResource(R.string.sort_name_az) else stringResource(R.string.sort_name_za)
                                     SortMode.FILE_SIZE -> if (currentSortAscending) "${stringResource(R.string.sort_file_size)} ↑" else "${stringResource(R.string.sort_file_size)} ↓"
@@ -315,7 +326,9 @@ fun SecureFolderScreen(
 
     androidx.activity.compose.BackHandler(enabled = !viewerOpen && selectionMode) { clearSelection() }
 
+    if (unlocked) {
     showDeleteConfirm?.let { itemsToDelete ->
+        val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
         com.gorilla.gallery.ui.components.GlassAlertDialog(
             onDismissRequest = { showDeleteConfirm = null },
             title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
@@ -327,11 +340,13 @@ fun SecureFolderScreen(
                 clearSelection()
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { showDeleteConfirm = null }
+            onDismiss = { showDeleteConfirm = null },
+            anchorBounds = dockAnchor,
         )
     }
 
     showMoveOutConfirm?.let { itemsToMoveOut ->
+        val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
         com.gorilla.gallery.ui.components.GlassAlertDialog(
             onDismissRequest = { showMoveOutConfirm = null },
             title = stringResource(R.string.dialog_unsecure_title),
@@ -343,8 +358,10 @@ fun SecureFolderScreen(
                 clearSelection()
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { showMoveOutConfirm = null }
+            onDismiss = { showMoveOutConfirm = null },
+            anchorBounds = dockAnchor,
         )
+    }
     }
 }
 

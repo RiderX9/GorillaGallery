@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.border
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.RestoreFromTrash
@@ -56,6 +58,9 @@ fun TrashScreen(
     onOpenViewer: (List<MediaItem>, android.net.Uri, Rect?) -> Unit,
 ) {
     var confirmEmpty by remember { mutableStateOf(false) }
+    var emptyAnchorBounds by remember { mutableStateOf<Rect?>(null) }
+    var emptyPillContent by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    var hideEmptyPill by remember { mutableStateOf(false) }
     
     val settings by app.settings.collectAsStateWithLifecycle()
     val focusedItem by app.focusedItem.collectAsStateWithLifecycle()
@@ -114,7 +119,7 @@ fun TrashScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.activity.compose.BackHandler(enabled = !viewerOpen, onBack = onBack)
     Box(Modifier.fillMaxSize().background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
-        Box(Modifier.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
+        Box(Modifier.graphicsLayer {}.layerBackdrop(gridBackdrop).background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
             if (items.isEmpty()) {
                 Box(Modifier.fillMaxSize()) {
                     EmptyState(
@@ -149,7 +154,7 @@ fun TrashScreen(
                     MediaGrid(
                     viewerOpen = viewerOpen,
                     focusedItem = focusedItem,
-                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context) else {
+                        sections = if (currentItems.isEmpty()) emptyList() else if (currentSortMode == SortMode.DATE_TAKEN || currentSortMode == SortMode.DATE_MODIFIED) com.gorilla.gallery.ui.screens.timeline.groupByDate(currentItems, settings.dateGranularity, currentSortAscending, context, useDateModified = currentSortMode == SortMode.DATE_MODIFIED) else {
                             val headerLabel = if (settings.dateGranularity == com.gorilla.gallery.data.settings.DateGranularity.ALL) "" else when (currentSortMode) {
                                 SortMode.NAME -> if (currentSortAscending) stringResource(R.string.sort_name_az) else stringResource(R.string.sort_name_za)
                                 SortMode.FILE_SIZE -> {
@@ -205,6 +210,9 @@ fun TrashScreen(
             onSortModeChange = { sortMode = it },
             sortAscending = sortAscending,
             onSortAscendingChange = { sortAscending = it },
+            hideEmptyPill = hideEmptyPill,
+            onEmptyBoundsChanged = { emptyAnchorBounds = it },
+            onEmptyPillContent = { emptyPillContent = it },
             backdrop = gridBackdrop,
             modifier = Modifier.align(Alignment.TopCenter).onGloballyPositioned { headerHeightPx = it.size.height }
         )
@@ -292,15 +300,24 @@ fun TrashScreen(
         GlassAlertDialog(
             onDismissRequest = { confirmEmpty = false },
             title = stringResource(R.string.dialog_empty_trash_title),
-            text = stringResource(R.string.dialog_empty_trash_message, items.size),
+            text = if (items.size == 1) {
+                stringResource(R.string.dialog_empty_trash_message_one)
+            } else {
+                stringResource(R.string.dialog_empty_trash_message, items.size)
+            },
             confirmLabel = stringResource(R.string.dialog_empty_trash_confirm),
             onConfirm = { app.emptyTrash(); confirmEmpty = false },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { confirmEmpty = false }
+            onDismiss = { confirmEmpty = false },
+            anchorBounds = emptyAnchorBounds,
+            startCornerDp = 21f,
+            pillContent = emptyPillContent,
+            onPillHiddenChange = { hideEmptyPill = it },
         )
     }
 
     showDeleteConfirm?.let { itemsToDelete ->
+        val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
         GlassAlertDialog(
             onDismissRequest = { showDeleteConfirm = null },
             title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
@@ -312,7 +329,8 @@ fun TrashScreen(
                 clearSelection()
             },
             dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { showDeleteConfirm = null }
+            onDismiss = { showDeleteConfirm = null },
+            anchorBounds = dockAnchor,
         )
     }
 
@@ -333,6 +351,9 @@ private fun Header(
     onSortModeChange: (SortMode) -> Unit,
     sortAscending: Boolean,
     onSortAscendingChange: (Boolean) -> Unit,
+    hideEmptyPill: Boolean = false,
+    onEmptyBoundsChanged: (Rect) -> Unit = {},
+    onEmptyPillContent: ((@Composable () -> Unit) -> Unit)? = null,
     backdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
     modifier: Modifier = Modifier
 ) {
@@ -344,6 +365,9 @@ private fun Header(
         onBack = onBack,
         onSelectToggle = null,
         isSelectionMode = false,
+        hideRightPillExternal = hideEmptyPill,
+        onRightPillBoundsChanged = onEmptyBoundsChanged,
+        onRightPillContent = onEmptyPillContent,
         headerActions = {
             val accentColor = com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent
             androidx.compose.foundation.layout.Row(

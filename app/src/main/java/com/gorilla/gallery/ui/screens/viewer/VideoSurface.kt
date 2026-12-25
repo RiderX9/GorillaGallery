@@ -68,12 +68,16 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -111,11 +115,21 @@ fun VideoSurface(
     item: MediaItem,
     onClose: () -> Unit,
     onMenu: () -> Unit,
+    hideMore: Boolean = false,
+    onMoreBoundsChanged: (Rect) -> Unit = {},
     isFavorite: Boolean,
     onFavorite: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
+    hideDelete: Boolean = false,
+    onDeleteBoundsChanged: (Rect) -> Unit = {},
     onInfo: () -> Unit,
+    hideInfo: Boolean = false,
+    onInfoBoundsChanged: (Rect) -> Unit = {},
+    infoExpanded: Boolean = false,
+    infoProgress: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D> = remember { androidx.compose.animation.core.Animatable(0f) },
+    onDismissInfo: () -> Unit = {},
+    infoContent: @Composable () -> Unit = {},
     onEdit: () -> Unit,
     controlsVisible: Boolean,
     onToggleControls: () -> Unit,
@@ -224,14 +238,17 @@ fun VideoSurface(
     }
 
     DisposableEffect(isPlaying, isActive, activity) {
+        if (!isActive) return@DisposableEffect onDispose {}
         val window = activity?.window
-        if (isPlaying && isActive) {
+        if (isPlaying) {
             window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose {
-            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (isPlaying) {
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
     }
     
@@ -278,7 +295,7 @@ fun VideoSurface(
         }
     }
 
-    LaunchedEffect(enablePipMode, isPlaying, isActive, videoWidth, videoHeight, activity) {
+    LaunchedEffect(enablePipMode, isPlaying, isActive, item.isSecured, videoWidth, videoHeight, activity) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && activity != null) {
             if (isActive) {
                 try {
@@ -310,7 +327,7 @@ fun VideoSurface(
                     )
 
                     val builder = android.app.PictureInPictureParams.Builder()
-                        .setAutoEnterEnabled(enablePipMode && isPlaying)
+                        .setAutoEnterEnabled(enablePipMode && isPlaying && !item.isSecured)
                         .setActions(listOf(rewindAction, playPauseAction, forwardAction))
                     
                     if (videoWidth > 0 && videoHeight > 0) {
@@ -326,7 +343,8 @@ fun VideoSurface(
             }
         }
     }
-    DisposableEffect(activity) {
+    DisposableEffect(isActive, activity) {
+        if (!isActive) return@DisposableEffect onDispose {}
         onDispose {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && activity != null) {
                 try {
@@ -389,14 +407,35 @@ fun VideoSurface(
         onDispose { lifecycle.removeObserver(obs) }
     }
 
+    var wasPlayingBeforeDismiss by remember(exo) { mutableStateOf(true) }
+    var prevDismissRequested by remember(exo) { mutableStateOf(false) }
+    var prevIsActive by remember(exo) { mutableStateOf(false) }
     LaunchedEffect(exo, isActive, dismissRequested) {
-        val shouldPlay = isActive && !dismissRequested
-        exo.playWhenReady = shouldPlay
-        if (shouldPlay) {
-            exo.play()
-        } else {
+        val activeChanged = isActive != prevIsActive
+        val dismissChanged = dismissRequested != prevDismissRequested
+        prevIsActive = isActive
+        prevDismissRequested = dismissRequested
+
+        if (!isActive) {
+            exo.playWhenReady = false
             exo.pause()
             exo.seekTo(maxOf(0L, exo.currentPosition))
+        } else if (dismissRequested) {
+            if (dismissChanged) {
+                wasPlayingBeforeDismiss = exo.playWhenReady || exo.isPlaying
+            }
+            exo.playWhenReady = false
+            exo.pause()
+            exo.seekTo(maxOf(0L, exo.currentPosition))
+        } else if (activeChanged) {
+            wasPlayingBeforeDismiss = true
+            exo.playWhenReady = true
+            exo.play()
+        } else if (dismissChanged) {
+            if (wasPlayingBeforeDismiss) {
+                exo.playWhenReady = true
+                exo.play()
+            }
         }
     }
 
@@ -527,8 +566,8 @@ fun VideoSurface(
         Box(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Top HUD
-            if (isLandscape) {
+            // Top HUD (only for normal videos; Trash/Secure Folder videos use ViewerScreen's TopBar)
+            if (isLandscape && item.trashId == null && item.secureId == null) {
                 AnimatedVisibility(
                     visible = controlsVisible && !inPip,
                     enter = slideInVertically(animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)) { -it } + fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing)),
@@ -545,13 +584,14 @@ fun VideoSurface(
                         verticalAlignment = Alignment.Top
                     ) {
                         val (day, time) = remember(item.dateTakenMs) { com.gorilla.gallery.ui.screens.viewer.viewerDateLabels(item.dateTakenMs) }
+                        val latestOnClose by androidx.compose.runtime.rememberUpdatedState(onClose)
                         Box(
                             modifier = Modifier
                                 .height(52.dp)
                                 .wrapContentWidth()
                                 .clip(CapsuleShape)
                                 .pressScale(scale = 0.94f)
-                                .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }
+                                .pointerInput(Unit) { detectTapGestures(onTap = { latestOnClose() }) }
                                 .kernelSuGlassBackdrop(
                                     backdrop = videoFrameBackdrop,
                                     shape = CapsuleShape
@@ -628,17 +668,35 @@ fun VideoSurface(
                                     VideoActionIcon(onClick = onEdit) {
                                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = chromeIconTint, modifier = Modifier.size(20.dp))
                                     }
+                                    Box(
+                                        Modifier
+                                            .onGloballyPositioned { onInfoBoundsChanged(it.boundsInWindow()) }
+                                            .graphicsLayer { alpha = if (hideInfo) 0f else 1f }
+                                    ) {
+                                        VideoActionIcon(onClick = onInfo) {
+                                            Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        }
+                                    }
                                     VideoActionIcon(onClick = onShare) {
                                         Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = chromeIconTint, modifier = Modifier.size(20.dp))
                                     }
-                                    VideoActionIcon(onClick = onDelete) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                    Box(
+                                        Modifier
+                                            .onGloballyPositioned { onDeleteBoundsChanged(it.boundsInWindow()) }
+                                            .graphicsLayer { alpha = if (hideDelete) 0f else 1f }
+                                    ) {
+                                        VideoActionIcon(onClick = onDelete) {
+                                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        }
                                     }
-                                    VideoActionIcon(onClick = onInfo) {
-                                        Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = chromeIconTint, modifier = Modifier.size(20.dp))
-                                    }
-                                    VideoActionIcon(onClick = onMenu) {
-                                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                    Box(
+                                        Modifier
+                                            .onGloballyPositioned { onMoreBoundsChanged(it.boundsInWindow()) }
+                                            .graphicsLayer { alpha = if (hideMore) 0f else 1f }
+                                    ) {
+                                        VideoActionIcon(onClick = onMenu) {
+                                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = chromeIconTint, modifier = Modifier.size(20.dp))
+                                        }
                                     }
                                 }
                             }
@@ -649,8 +707,8 @@ fun VideoSurface(
 
             AnimatedVisibility(
                 visible = controlsVisible && !inPip,
-                enter = slideInVertically(animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)) { it } + fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing)),
-                exit = slideOutVertically(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)) { it } + fadeOut(animationSpec = tween(durationMillis = 100, easing = LinearEasing)),
+                enter = slideInVertically(animationSpec = tween(durationMillis = if (isLandscape) 280 else 220, easing = FastOutSlowInEasing)) { if (isLandscape) it else it / 4 } + fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing)),
+                exit = slideOutVertically(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)) { if (isLandscape) it else it / 4 } + fadeOut(animationSpec = tween(durationMillis = 120, easing = LinearEasing)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 if (isLandscape) {
@@ -832,17 +890,20 @@ fun VideoSurface(
                         }
                     }
                 } else {
-                    Column(
+                    Box(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(bottom = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentAlignment = Alignment.BottomCenter,
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
+                                .padding(start = 16.dp, end = 16.dp, bottom = 62.dp)
+                                .graphicsLayer {
+                                    alpha = (1f - infoProgress.value.coerceIn(0f, 1f))
+                                }
                                 .kernelSuGlassBackdrop(
                                     backdrop = videoFrameBackdrop,
                                     shape = RoundedCornerShape(percent = 50)
@@ -957,41 +1018,8 @@ fun VideoSurface(
                             }
                         }
 
-                        val showActionPill = item.trashId == null && item.secureId == null
-                        Box(
-                            modifier = Modifier
-                                .alpha(if (showActionPill) 1f else 0f)
-                                .kernelSuGlassBackdrop(
-                                    backdrop = videoFrameBackdrop,
-                                    shape = CapsuleShape
-                                )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                VideoActionIconOld(onClick = if (showActionPill) onFavorite else { {} }) {
-                                    Icon(
-                                        if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = stringResource(R.string.action_favorite),
-                                        tint = if (isFavorite) accent else chromeIconTint,
-                                    )
-                                }
-                                VideoActionIconOld(onClick = if (showActionPill) onEdit else { {} }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit), tint = chromeIconTint)
-                                }
-                                VideoActionIconOld(onClick = if (showActionPill) onShare else { {} }) {
-                                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.action_share), tint = chromeIconTint)
-                                }
-                                VideoActionIconOld(onClick = if (showActionPill) onDelete else { {} }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = chromeIconTint)
-                                }
-                                VideoActionIconOld(onClick = if (showActionPill) onInfo else { {} }) {
-                                    Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.action_info), tint = chromeIconTint)
-                                }
-                            }
-                        }
+                        // Portrait bottom action pill is rendered by ViewerScreen's shared BottomBar so it stays rock-solid when swiping between photos and videos.
+                        Spacer(modifier = Modifier.height(52.dp))
                     }
                 }
             }
@@ -1004,12 +1032,13 @@ private fun VideoActionIcon(
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val currentOnClick by androidx.compose.runtime.rememberUpdatedState(onClick)
     Box(
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
             .pressScale(scale = 0.88f)
-            .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) },
+            .pointerInput(Unit) { detectTapGestures(onTap = { currentOnClick() }) },
         contentAlignment = Alignment.Center
     ) {
         content()
@@ -1021,11 +1050,16 @@ private fun VideoActionIconOld(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.pressScale(scale = 0.88f),
-        content = content
-    )
+    val currentOnClick by androidx.compose.runtime.rememberUpdatedState(onClick)
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .pressScale(scale = 0.88f)
+            .pointerInput(Unit) { detectTapGestures(onTap = { currentOnClick() }) },
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
 }
 
 @Composable

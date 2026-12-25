@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Fotos</string>
+    <string name="nav_photos">Biblioteca</string>
     <string name="nav_albums">Álbuns</string>
     <string name="nav_search">Pesquisar</string>
     <string name="nav_settings">Definições</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Ainda não há fotos</string>
     <string name="timeline_no_photos_subtitle">Tire uma foto ou importe mídias para dar vida à sua linha do tempo.</string>
-    <string name="timeline_header_photos">Fotos</string>
+    <string name="timeline_header_photos">Biblioteca</string>
     <string name="timeline_count_photos_videos">%1$s Fotos, %2$s Vídeos</string>
     <string name="action_import">Importar</string>
     <string name="dialog_delete_title_single">Excluir item?</string>
@@ -60,16 +60,21 @@
     <string name="action_create">Criar</string>
     <string name="dialog_delete_album_title">Excluir álbum</string>
     <string name="dialog_delete_album_message">Tem certeza de que deseja remover \"%1$s\" dos álbuns? Suas fotos e vídeos não serão excluídos.</string>
-    <string name="action_move_album">Mover para o álbum</string>
+    <string name="dialog_delete_album_empty_message">Tem certeza de que deseja excluir o álbum vazio \"%1$s\"?</string>
+    <string name="dialog_delete_album_trash_one">Excluir \"%1$s\" e mover 1 item para a Lixeira?</string>
+    <string name="dialog_delete_album_trash_many">Excluir \"%1$s\" e mover seus %2$d itens para a Lixeira?</string>
+    <string name="dialog_delete_album_permanent_one">Excluir permanentemente \"%1$s\" e 1 item? Esta ação não pode ser desfeita.</string>
+    <string name="dialog_delete_album_permanent_many">Excluir permanentemente \"%1$s\" e seus %2$d itens? Esta ação não pode ser desfeita.</string>
+    <string name="action_move_album">Mover %1$s</string>
     <string name="action_move_up">Mover para cima</string>
     <string name="action_move_down">Mover para baixo</string>
     <string name="action_rename">Renomear</string>
     <string name="dialog_rename_album_title">Renomear álbum</string>
     <string name="dialog_new_name_hint">Novo nome</string>
     <string name="dialog_name_hint">Nome</string>
-    <string name="toast_album_created">Criado "%1$s"</string>
-    <string name="toast_album_deleted">Excluído "%1$s"</string>
-    <string name="toast_album_moved">%1$d item(ns) movido(s) para %2$s</string>
+    <string name="toast_album_created">Criado \"%1$s\"</string>
+    <string name="toast_album_deleted">Excluído \"%1$s\"</string>
+    <string name="toast_album_moved">%1$d itens movidos para %2$s</string>
     <string name="toast_album_reordered">Álbum movido</string>
     <string name="toast_album_renamed">Renomeado para %1$s</string>
     <string name="album_empty_title">Álbum vazio</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">LIXEIRA</string>
     <string name="action_empty_trash">Esvaziar lixeira</string>
     <string name="dialog_empty_trash_title">Esvaziar lixeira?</string>
-    <string name="dialog_empty_trash_message">Excluir permanentemente %1$d item(ns)? Esta ação não pode ser desfeita.</string>
+    <string name="dialog_empty_trash_message">Excluir permanentemente %1$d itens? Esta ação não pode ser desfeita.</string>
     <string name="dialog_empty_trash_confirm">Esvaziar lixeira</string>
 
     <!-- Favorites Screen -->
@@ -103,7 +108,7 @@
     <string name="search_title">Pesquisar</string>
     <string name="action_clear">Limpar</string>
     <string name="search_no_results_title">Nenhuma correspondência</string>
-    <string name="search_no_results_message">Nada correspondeu a "%1$s". Tente um nome de arquivo, pasta, data ou tipo como "vídeo".</string>
+    <string name="search_no_results_message">Nada correspondeu a \"%1$s\". Tente um nome de arquivo, pasta, data ou tipo como \"vídeo\".</string>
     <string name="search_categories_eyebrow">NAVEGAR</string>
     <string name="search_categories_title">Categorias</string>
     <string name="search_subjects_eyebrow">IA NO DISPOSITIVO</string>
@@ -194,7 +199,7 @@
     <string name="metadata_time">Hora</string>
     <string name="metadata_pick_date">Escolher data</string>
     <string name="metadata_pick_time">Escolher hora</string>
-    <string name="metadata_search_loc_hint">Pesquisar local (ex. Paris, Torre Eiffel)</string>
+    <string name="metadata_search_loc_hint">Pesquisar local</string>
     <string name="metadata_selected_coords">Selecionado: %1$s, %2$s</string>
     <string name="metadata_no_results">Nenhum resultado encontrado.</string>
     <string name="metadata_search_failed">Falha na pesquisa. Verifique a conexão.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Deslizar a barra inferior para fora de vista ao rolar para baixo</string>
     <string name="setting_album_filter_row">Mostrar linha de filtro do álbum</string>
     <string name="setting_album_filter_row_desc">Mostrar a linha de filtro Todas as mídias, Fotos e Vídeos dentro dos álbuns</string>
+    <string name="setting_frosted_top_header">Cabeçalho superior fosco</string>
+    <string name="setting_frosted_top_header_desc">Desfocar suavemente as fotos ao rolar atrás dos cabeçalhos da galeria e dos álbuns</string>
     <string name="setting_secure_folder">Pasta Segura</string>
     <string name="setting_secure_folder_desc">Ocultar fotos atrás de biometria ou PIN</string>
     <string name="setting_change_pin">Alterar PIN da Pasta Segura</string>
@@ -472,11 +479,33 @@
     <string name="share_zipping_status">Compactando %1$d itens…</string>
     <string name="share_export_title">Exportar álbum</string>
     <string name="dialog_hide_album_title">Ocultar pasta</string>
-    <string name="dialog_hide_album_message">Ocultar "%1$s" e seu conteúdo da galeria? Nenhum arquivo será excluído. Você pode exibi-la novamente em Configurações → Pastas ocultas.</string>
-    <string name="toast_album_hidden">"%1$s" ocultada</string>
+    <string name="dialog_hide_album_message">Ocultar \"%1$s\" e seu conteúdo da galeria? Nenhum arquivo será excluído. Você pode exibi-la novamente em Configurações → Pastas ocultas.</string>
+    <string name="toast_album_hidden">\"%1$s\" ocultada</string>
     <string name="setting_hidden_folders">Pastas ocultas</string>
     <string name="setting_hidden_folders_desc">Ocultar pastas e seu conteúdo da galeria</string>
     <string name="setting_hidden_folders_count_one">1 pasta oculta</string>
     <string name="setting_hidden_folders_count_other">%1$d pastas ocultas</string>
     <string name="hidden_folders_empty">Nenhuma pasta encontrada neste dispositivo</string>
+    <string name="metadata_search_loc_placeholder">ex.: Paris, Torre Eiffel</string>
+    <string name="info_path">Caminho</string>
+    <string name="info_date">Data</string>
+    <string name="info_file_info">Info do arquivo</string>
+    <string name="info_picture_info">Info da imagem</string>
+    <string name="info_location">Localização</string>
+    <string name="info_copy_path">Copiar caminho</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Mover</string>
+    <string name="move_title_single">Mover 1 item</string>
+    <string name="move_title_multi">Mover %1$d itens</string>
+    <string name="move_subtitle">Escolha um destino</string>
+    <string name="move_new_album">Novo álbum</string>
+    <string name="move_album_name_hint">Nome do álbum</string>
+    <string name="move_album_current">Atual</string>
+    <string name="move_item_count_single">1 item</string>
+    <string name="move_item_count_multi">%1$d itens</string>
+    <string name="move_select_album">Selecione um álbum</string>
+    <string name="move_confirm_single">Mover para %1$s</string>
+    <string name="move_confirm_multi">Mover %1$d para %2$s</string>
+    <string name="toast_album_moved_one">1 item movido para %1$s</string>
+    <string name="dialog_empty_trash_message_one">Excluir permanentemente 1 item? Esta ação não pode ser desfeita.</string>
 </resources>

@@ -93,6 +93,7 @@ fun FastScrollbar(
     contentPadding: PaddingValues,
     hasHeader: Boolean,
     modifier: Modifier = Modifier,
+    onDraggingChange: ((Boolean) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val accentColor = LocalDynamicColors.current.accent
@@ -154,12 +155,14 @@ fun FastScrollbar(
     var dragStartThumbY by remember { mutableStateOf(0f) }
     var dragProgress by remember { mutableFloatStateOf(0f) }
     var bubbleDateText by remember { mutableStateOf("") }
+    var lastBubbleRowIndex by remember { mutableIntStateOf(-1) }
     var bubbleHeightPx by remember { mutableIntStateOf(0) }
     var targetGridIndex by remember { mutableIntStateOf(-1) }
     var targetScrollOffsetPx by remember { mutableIntStateOf(0) }
 
     // Frame-paced scroll execution: synchronizes with screen refresh during dragging
     LaunchedEffect(isDragging) {
+        onDraggingChange?.invoke(isDragging)
         if (isDragging) {
             var lastScrolledIndex = -1
             var lastScrolledOffset = -1
@@ -173,6 +176,13 @@ fun FastScrollbar(
                 }
                 withFrameMillis { }
             }
+        } else {
+            lastBubbleRowIndex = -1
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            onDraggingChange?.invoke(false)
         }
     }
 
@@ -291,25 +301,28 @@ fun FastScrollbar(
                 }
             }
 
-            val bubbleRowInfo = rowList[bubbleRowIndex]
-            val item = bubbleRowInfo.mediaItem
-            if (item != null) {
-                val timeMs = if (item.dateTakenMs > 0) {
-                    item.dateTakenMs
-                } else if (item.dateModifiedSec > 0) {
-                    item.dateModifiedSec * 1000L
-                } else {
-                    item.dateAddedSec * 1000L
-                }
+            if (bubbleRowIndex != lastBubbleRowIndex) {
+                lastBubbleRowIndex = bubbleRowIndex
+                val bubbleRowInfo = rowList[bubbleRowIndex]
+                val item = bubbleRowInfo.mediaItem
+                if (item != null) {
+                    val timeMs = if (item.dateTakenMs > 0) {
+                        item.dateTakenMs
+                    } else if (item.dateModifiedSec > 0) {
+                        item.dateModifiedSec * 1000L
+                    } else {
+                        item.dateAddedSec * 1000L
+                    }
 
-                if (timeMs > 0) {
-                    val date = Instant.ofEpochMilli(timeMs).atZone(ZoneId.systemDefault()).toLocalDate()
-                    bubbleDateText = date.format(fullDateFormatter)
-                } else {
-                    bubbleDateText = item.displayName
+                    if (timeMs > 0) {
+                        val date = Instant.ofEpochMilli(timeMs).atZone(ZoneId.systemDefault()).toLocalDate()
+                        bubbleDateText = date.format(fullDateFormatter)
+                    } else {
+                        bubbleDateText = item.displayName
+                    }
+                } else if (bubbleRowInfo.sectionLabel.isNotBlank()) {
+                    bubbleDateText = bubbleRowInfo.sectionLabel
                 }
-            } else if (bubbleRowInfo.sectionLabel.isNotBlank()) {
-                bubbleDateText = bubbleRowInfo.sectionLabel
             }
         }
 
@@ -331,9 +344,10 @@ fun FastScrollbar(
                 enter = fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.88f),
                 exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.92f),
             ) {
+                val bubbleTextColor = if (accentColor.luminance() > 0.5f) Color(0xFF1E1E1E) else Color.White
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
+                    color = accentColor,
                     shadowElevation = 6.dp,
                     modifier = Modifier.shadow(
                         elevation = 6.dp,
@@ -348,7 +362,7 @@ fun FastScrollbar(
                     ) {
                         Text(
                             text = bubbleDateText,
-                            color = Color(0xFF1E1E1E),
+                            color = bubbleTextColor,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.5.sp,
                             maxLines = 1,
@@ -376,6 +390,9 @@ fun FastScrollbar(
             )
         }
 
+        val latestCurrentThumbOffset by androidx.compose.runtime.rememberUpdatedState { currentThumbOffset() }
+        val latestUpdateDrag by androidx.compose.runtime.rememberUpdatedState { p: Float -> updateDrag(p) }
+
         // Non-interfering gesture detector: tightly wraps the thumb so the rest of the track doesn't block grid scrolling
         // During drag, the hit box locks its position to prevent local coordinate jitter, while the visual thumb moves freely.
         Box(
@@ -396,12 +413,12 @@ fun FastScrollbar(
                         
                         // Capture the current visual offset BEFORE we flip isDragging to true
                         // otherwise currentThumbOffset() would instantly read the stale dragProgress from a previous drag!
-                        val initialThumbY = currentThumbOffset()
+                        val initialThumbY = latestCurrentThumbOffset()
                         dragStartThumbY = initialThumbY - 20.dp.toPx()
                         
                         var accumulatedOffset = (initialThumbY - topPaddingPx).coerceIn(0f, maxThumbOffset)
                         if (maxThumbOffset > 0f) {
-                            updateDrag(accumulatedOffset / maxThumbOffset)
+                            latestUpdateDrag(accumulatedOffset / maxThumbOffset)
                         }
 
                         isDragging = true
@@ -421,7 +438,7 @@ fun FastScrollbar(
 
                                 accumulatedOffset = (accumulatedOffset + dy).coerceIn(0f, maxThumbOffset)
                                 val newProgress = if (maxThumbOffset > 0f) accumulatedOffset / maxThumbOffset else 0f
-                                updateDrag(newProgress)
+                                latestUpdateDrag(newProgress)
                             }
                         } finally {
                             isDragging = false

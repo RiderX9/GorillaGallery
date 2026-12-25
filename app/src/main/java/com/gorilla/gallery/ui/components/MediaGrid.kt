@@ -131,11 +131,17 @@ fun MediaGrid(
         lastSyncedViewerItemId.value = item.id
         if (previousItemId == null) return@LaunchedEffect
         val index = gridIndexByMediaId[item.id] ?: return@LaunchedEffect
-        val firstVisible = state.firstVisibleItemIndex
-        val visibleCount = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
-        val lastVisible = firstVisible + visibleCount
-        if (index !in firstVisible..lastVisible) {
-            state.scrollToItem(index.coerceAtLeast(0))
+        val layoutInfo = state.layoutInfo
+        val viewportTop = layoutInfo.viewportStartOffset
+        val viewportBottom = layoutInfo.viewportEndOffset
+        val safeMargin = ((viewportBottom - viewportTop) * 0.12f).toInt()
+        val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        val isClearlyVisible = visibleItem != null &&
+            visibleItem.offset.y >= viewportTop + safeMargin &&
+            (visibleItem.offset.y + visibleItem.size.height) <= viewportBottom - safeMargin
+        if (!isClearlyVisible) {
+            val centerOffset = -((viewportBottom - viewportTop) / 3)
+            state.scrollToItem(index.coerceAtLeast(0), scrollOffset = centerOffset)
         }
     }
     
@@ -182,7 +188,8 @@ fun MediaGrid(
         }
     }
 
-    val placementSpec = if (state.isScrollInProgress) null else SpringSpecs.BouncyOffsetSpring
+    val isFastScrolling = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val placementSpec = if (state.isScrollInProgress || isFastScrolling.value) null else SpringSpecs.BouncyOffsetSpring
 
     Box(modifier = modifier) {
         LazyVerticalGrid(
@@ -261,6 +268,7 @@ fun MediaGrid(
             columns = columns,
             contentPadding = contentPadding,
             hasHeader = headerContent != null,
+            onDraggingChange = { isFastScrolling.value = it },
         )
     }
 }

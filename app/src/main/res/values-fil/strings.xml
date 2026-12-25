@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Mga Larawan</string>
+    <string name="nav_photos">Library</string>
     <string name="nav_albums">Mga Album</string>
     <string name="nav_search">Maghanap</string>
     <string name="nav_settings">Mga Setting</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Wala pang mga larawan</string>
     <string name="timeline_no_photos_subtitle">Kumuha ng litrato o mag-import ng media upang mabuhay ang iyong timeline.</string>
-    <string name="timeline_header_photos">Mga Larawan</string>
+    <string name="timeline_header_photos">Library</string>
     <string name="timeline_count_photos_videos">%1$s Mga Larawan, %2$s Mga Video</string>
     <string name="action_import">Mag-import</string>
     <string name="dialog_delete_title_single">Burahin ang Item?</string>
@@ -60,15 +60,20 @@
     <string name="action_create">Gumawa</string>
     <string name="dialog_delete_album_title">Burahin ang Album</string>
     <string name="dialog_delete_album_message">Sigurado ka bang gusto mong alisin ang \"%1$s\" sa Mga Album? Hindi mabubura ang iyong mga larawan at video.</string>
-    <string name="action_move_album">Ilipat sa Album</string>
+    <string name="dialog_delete_album_empty_message">Sigurado ka bang gusto mong i-delete ang walang lamang album na \"%1$s\"?</string>
+    <string name="dialog_delete_album_trash_one">I-delete ang \"%1$s\" at ilipat ang 1 item nito sa Trash Bin?</string>
+    <string name="dialog_delete_album_trash_many">I-delete ang \"%1$s\" at ilipat ang %2$d item nito sa Trash Bin?</string>
+    <string name="dialog_delete_album_permanent_one">Permanenteng i-delete ang \"%1$s\" at ang 1 item nito? Hindi na ito maibabalik.</string>
+    <string name="dialog_delete_album_permanent_many">Permanenteng i-delete ang \"%1$s\" at ang %2$d item nito? Hindi na ito maibabalik.</string>
+    <string name="action_move_album">Ilipat ang %1$s</string>
     <string name="action_move_up">Ilipat Pataas</string>
     <string name="action_move_down">Ilipat Pababa</string>
     <string name="action_rename">Palitan ang Pangalan</string>
     <string name="dialog_rename_album_title">Palitan ang Pangalan ng Album</string>
     <string name="dialog_new_name_hint">Bagong Pangalan</string>
     <string name="dialog_name_hint">Pangalan</string>
-    <string name="toast_album_created">Nagawa na ang "%1$s"</string>
-    <string name="toast_album_deleted">Nabura na ang "%1$s"</string>
+    <string name="toast_album_created">Nagawa na ang \"%1$s\"</string>
+    <string name="toast_album_deleted">Nabura na ang \"%1$s\"</string>
     <string name="toast_album_moved">Nailipat ang %1$d na item sa %2$s</string>
     <string name="toast_album_reordered">Nailipat ang album</string>
     <string name="toast_album_renamed">Pinalitan ang pangalan sa %1$s</string>
@@ -86,9 +91,9 @@
     <string name="trash_empty_subtitle">Mananatili rito ang mga binura mong item bago tuluyang alisin.</string>
     <string name="trash_title">Trash</string>
     <string name="trash_eyebrow">RECYCLE BIN</string>
-    <string name="action_empty_trash">ubusin ang laman ng Trash</string>
+    <string name="action_empty_trash">Alisin ang Trash</string>
     <string name="dialog_empty_trash_title">Ubusin ang laman ng Trash?</string>
-    <string name="dialog_empty_trash_message">Permanenteng burahin ang %1$d na item? Hindi na mababawi ang aksyong ito.</string>
+    <string name="dialog_empty_trash_message">Permanenteng burahin ang %1$d na item? Hindi na ito maibabalik.</string>
     <string name="dialog_empty_trash_confirm">Ubusin ang Trash</string>
 
     <!-- Favorites Screen -->
@@ -103,7 +108,7 @@
     <string name="search_title">Maghanap</string>
     <string name="action_clear">I-clear</string>
     <string name="search_no_results_title">Walang tugma</string>
-    <string name="search_no_results_message">Walang tumugma sa "%1$s". Subukan ang pangalan ng file, folder, petsa, o uri gaya ng "video".</string>
+    <string name="search_no_results_message">Walang tumugma sa \"%1$s\". Subukan ang pangalan ng file, folder, petsa, o uri gaya ng \"video\".</string>
     <string name="search_categories_eyebrow">MAG-BROWSE</string>
     <string name="search_categories_title">Mga Kategorya</string>
     <string name="search_subjects_eyebrow">ON-DEVICE AI</string>
@@ -194,7 +199,7 @@
     <string name="metadata_time">Oras</string>
     <string name="metadata_pick_date">Pumili ng Petsa</string>
     <string name="metadata_pick_time">Pumili ng Oras</string>
-    <string name="metadata_search_loc_hint">Maghanap ng Lokasyon (hal. Paris, Eiffel Tower)</string>
+    <string name="metadata_search_loc_hint">Maghanap ng lokasyon</string>
     <string name="metadata_selected_coords">Napili: %1$s, %2$s</string>
     <string name="metadata_no_results">Walang nahanap na resulta.</string>
     <string name="metadata_search_failed">Nabigo ang paghahanap. Suriin ang koneksyon.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Itago ang bar sa ibaba kapag nag-i-scroll pababa sa mga photo grid</string>
     <string name="setting_album_filter_row">Ipakita ang Row ng Filter ng Album</string>
     <string name="setting_album_filter_row_desc">Ipakita ang row ng filter para sa Lahat ng Media, Mga Larawan, at Mga Video sa loob ng mga album</string>
+    <string name="setting_frosted_top_header">Malabong Itaas na Header</string>
+    <string name="setting_frosted_top_header_desc">Bahagyang palabuin ang mga umiikot na larawan sa likod ng mga header ng gallery at album</string>
     <string name="setting_secure_folder">Secure Folder</string>
     <string name="setting_secure_folder_desc">Itago ang mga larawan gamit ang biometrics o PIN</string>
     <string name="setting_change_pin">Palitan ang PIN ng Secure Folder</string>
@@ -472,11 +479,33 @@
     <string name="share_zipping_status">Sini-zip ang %1$d na item…</string>
     <string name="share_export_title">I-export ang Album</string>
     <string name="dialog_hide_album_title">Itago ang Folder</string>
-    <string name="dialog_hide_album_message">Itago ang "%1$s" at ang laman nito mula sa gallery? Walang file na mabubura. Maaari mo itong ipakita ulit sa Mga Setting → Mga Nakatagong Folder.</string>
-    <string name="toast_album_hidden">Naitago ang "%1$s"</string>
+    <string name="dialog_hide_album_message">Itago ang \"%1$s\" at ang laman nito mula sa gallery? Walang file na mabubura. Maaari mo itong ipakita ulit sa Mga Setting → Mga Nakatagong Folder.</string>
+    <string name="toast_album_hidden">Naitago ang \"%1$s\"</string>
     <string name="setting_hidden_folders">Mga Nakatagong Folder</string>
     <string name="setting_hidden_folders_desc">Itago ang mga folder at ang laman nito mula sa gallery</string>
     <string name="setting_hidden_folders_count_one">1 folder ang nakatago</string>
     <string name="setting_hidden_folders_count_other">%1$d folder ang nakatago</string>
     <string name="hidden_folders_empty">Walang nahanap na folder sa device na ito</string>
+    <string name="metadata_search_loc_placeholder">hal. Paris, Eiffel Tower</string>
+    <string name="info_path">Path</string>
+    <string name="info_date">Petsa</string>
+    <string name="info_file_info">Impormasyon ng file</string>
+    <string name="info_picture_info">Impormasyon ng larawan</string>
+    <string name="info_location">Lokasyon</string>
+    <string name="info_copy_path">Kopyahin ang path</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Ilipat</string>
+    <string name="move_title_single">Ilipat ang 1 item</string>
+    <string name="move_title_multi">Ilipat ang %1$d na item</string>
+    <string name="move_subtitle">Pumili ng patutunguhan</string>
+    <string name="move_new_album">Bagong album</string>
+    <string name="move_album_name_hint">Pangalan ng album</string>
+    <string name="move_album_current">Kasalukuyan</string>
+    <string name="move_item_count_single">1 item</string>
+    <string name="move_item_count_multi">%1$d na item</string>
+    <string name="move_select_album">Pumili ng album</string>
+    <string name="move_confirm_single">Ilipat sa %1$s</string>
+    <string name="move_confirm_multi">Ilipat ang %1$d sa %2$s</string>
+    <string name="toast_album_moved_one">Nailipat ang 1 item sa %1$s</string>
+    <string name="dialog_empty_trash_message_one">Permanenteng burahin ang 1 item? Hindi na ito maibabalik.</string>
 </resources>

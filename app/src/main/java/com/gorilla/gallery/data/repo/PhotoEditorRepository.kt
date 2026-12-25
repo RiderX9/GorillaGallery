@@ -81,48 +81,159 @@ class PhotoEditorRepository(
         out
     }
 
-    fun decodeSoftware(uri: Uri): Bitmap {
-        val source = ImageDecoder.createSource(context.contentResolver, uri)
-        return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.isMutableRequired = false
-            val w = info.size.width
-            val h = info.size.height
-            val longest = maxOf(w, h)
-            if (longest > maxDim) {
-                val scale = maxDim.toFloat() / longest
-                decoder.setTargetSize((w * scale).roundToInt(), (h * scale).roundToInt())
+    fun decodeSvgBitmap(uri: Uri, targetMinLongestPx: Int = 1440, targetMaxLongestPx: Int = 2048): Bitmap? {
+        return runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val svg = com.caverock.androidsvg.SVG.getFromInputStream(stream)
+                val docW = svg.documentWidth
+                val docH = svg.documentHeight
+                val vb = svg.documentViewBox
+                val srcW = if (docW > 0f) docW else vb?.width() ?: 1024f
+                val srcH = if (docH > 0f) docH else vb?.height() ?: 1024f
+                if (srcW <= 0f || srcH <= 0f) return@runCatching null
+                val maxSrc = maxOf(srcW, srcH)
+                val desiredMax = maxSrc.coerceIn(targetMinLongestPx.toFloat(), targetMaxLongestPx.toFloat())
+                val scale = desiredMax / maxSrc
+                val dstW = (srcW * scale).roundToInt().coerceAtLeast(1)
+                val dstH = (srcH * scale).roundToInt().coerceAtLeast(1)
+                if (vb == null && docW > 0f && docH > 0f) {
+                    svg.setDocumentViewBox(0f, 0f, docW, docH)
+                }
+                svg.setDocumentWidth("100%")
+                svg.setDocumentHeight("100%")
+                val out = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(out)
+                canvas.drawColor(android.graphics.Color.WHITE)
+                svg.renderToCanvas(canvas)
+                out
             }
+        }.getOrNull()
+    }
+
+    fun isSvgUri(uri: Uri): Boolean {
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        return mime.equals("image/svg+xml", ignoreCase = true) ||
+            uri.toString().endsWith(".svg", ignoreCase = true)
+    }
+
+    fun decodeSoftware(uri: Uri): Bitmap {
+        if (isSvgUri(uri)) {
+            decodeSvgBitmap(uri)?.let { return it }
+        }
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        return try {
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.isMutableRequired = false
+                val w = info.size.width
+                val h = info.size.height
+                val longest = maxOf(w, h)
+                if (longest > maxDim) {
+                    val scale = maxDim.toFloat() / longest
+                    decoder.setTargetSize((w * scale).roundToInt(), (h * scale).roundToInt())
+                }
+            }
+        } catch (e: Exception) {
+            decodeSvgBitmap(uri) ?: throw e
         }
     }
 
-    /** Save as a NEW MediaStore image (app-owned, no consent). Returns the new uri. */
-    suspend fun saveCopy(bitmap: Bitmap, baseName: String): Uri = withContext(Dispatchers.IO) {
+    /** Save as a NEW MediaStore image (app-owned, no consent) right in front of [sourceItem]. */
+    suspend fun saveCopy(bitmap: Bitmap, sourceItem: MediaItem): Uri = withContext(Dispatchers.IO) {
         val tmp = File(context.cacheDir, "edit_${System.currentTimeMillis()}.jpg")
-        tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-        val name = "${baseName.substringBeforeLast('.')}_edited_${System.currentTimeMillis()}.jpg"
-        val uri = MediaIo.insertFromFile(
-            context = context,
-            source = tmp,
-            displayName = name,
-            mimeType = "image/jpeg",
-            type = MediaType.IMAGE,
-            relativePath = "Pictures/GorillaGallery/",
-        )
-        mediaRepo?.setFolderHidden("Pictures/GorillaGallery/", false)
-        tmp.delete()
-        uri
+        try {
+            val preservedTags = MediaIo.readPreservedExifTags(context, sourceItem.uri)
+            val copyDateMs = MediaIo.copyDateTakenMs(sourceItem.dateTakenMs)
+            tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            MediaIo.applyExifMetadata(tmp, preservedTags, copyDateMs)
+
+            val name = "${sourceItem.displayName.substringBeforeLast('.')}_edited_${System.currentTimeMillis()}.jpg"
+            val targetPath = sourceItem.relativePath
+                .takeIf { it.isNotBlank() && !sourceItem.isSecured }
+                ?: "Pictures/GorillaGallery/"
+            val uri = MediaIo.insertFromFile(
+                context = context,
+                source = tmp,
+                displayName = name,
+                mimeType = "image/jpeg",
+                type = MediaType.IMAGE,
+                relativePath = targetPath,
+                dateTakenMs = copyDateMs,
+                fallbackRelativePath = "Pictures/GorillaGallery/",
+            )
+            if (targetPath.equals("Pictures/GorillaGallery/", ignoreCase = true)) {
+                mediaRepo?.setFolderHidden("Pictures/GorillaGallery/", false)
+            }
+            uri
+        } finally {
+            tmp.delete()
+        }
     }
 
     /** Build a write-consent intent to overwrite an existing (non-owned) photo. */
     fun createOverwriteRequest(uri: Uri): IntentSender =
         MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender
 
-    /** Write back over the original after consent was granted. */
-    suspend fun overwrite(uri: Uri, bitmap: Bitmap) = withContext(Dispatchers.IO) {
-        context.contentResolver.openOutputStream(uri, "wt")?.use {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)
-        } ?: error("Cannot open $uri for overwrite")
+    /** Write back over the original after consent was granted, preserving format, EXIF, and original Date Taken. */
+    suspend fun overwrite(
+        uri: Uri,
+        bitmap: Bitmap,
+        originalDateTakenMs: Long? = null,
+        absolutePath: String? = null,
+    ) = withContext(Dispatchers.IO) {
+        val preservedTags = MediaIo.readPreservedExifTags(context, uri)
+        var queriedDateMs: Long? = null
+        var queriedPath: String? = null
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATA),
+                null,
+                null,
+                null,
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    val dtIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
+                    if (dtIdx >= 0 && !c.isNull(dtIdx)) queriedDateMs = c.getLong(dtIdx)
+                    val pathIdx = c.getColumnIndex(MediaStore.MediaColumns.DATA)
+                    if (pathIdx >= 0 && !c.isNull(pathIdx)) queriedPath = c.getString(pathIdx)
+                }
+            }
+        }
+        val resolvedDateMs = originalDateTakenMs?.takeIf { it > 0L } ?: queriedDateMs
+        val resolvedPath = absolutePath?.takeIf { it.isNotBlank() } ?: queriedPath
+
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty().lowercase()
+        val (compressFormat, quality, ext) = when {
+            mime == "image/png" || resolvedPath?.endsWith(".png", ignoreCase = true) == true ->
+                Triple(Bitmap.CompressFormat.PNG, 100, "png")
+            mime == "image/webp" || resolvedPath?.endsWith(".webp", ignoreCase = true) == true ->
+                Triple(Bitmap.CompressFormat.WEBP_LOSSY, 95, "webp")
+            else ->
+                Triple(Bitmap.CompressFormat.JPEG, 95, "jpg")
+        }
+
+        val tmp = File(context.cacheDir, "overwrite_${System.currentTimeMillis()}.$ext")
+        try {
+            tmp.outputStream().use { bitmap.compress(compressFormat, quality, it) }
+            MediaIo.applyExifMetadata(tmp, preservedTags, resolvedDateMs)
+
+            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                tmp.inputStream().use { input -> input.copyTo(out) }
+            } ?: error("Cannot open $uri for overwrite")
+
+            if (resolvedDateMs != null && resolvedDateMs > 0L) {
+                runCatching {
+                    val values = android.content.ContentValues().apply {
+                        put(MediaStore.MediaColumns.DATE_TAKEN, resolvedDateMs)
+                    }
+                    context.contentResolver.update(uri, values, null, null)
+                }
+            }
+            MediaIo.rescanFile(context, resolvedPath)
+        } finally {
+            tmp.delete()
+        }
     }
 
     /** Read EXIF for the info sheet (images only; videos return empty). */

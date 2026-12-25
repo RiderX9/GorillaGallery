@@ -166,13 +166,13 @@ fun TimelineScreen(
             )
         }
     }
-    val thumbnailSizePx = remember(settings.gridColumns, density, configuration.screenWidthDp, configuration.screenHeightDp, settings.highQualityThumbnails) {
+    val thumbnailSizePx = remember(density, configuration.screenWidthDp, configuration.screenHeightDp) {
         with(density) {
             val minDimensionDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
             val screenWidthPx = minDimensionDp.dp.roundToPx()
             val spacingPx = (1.5.dp * 2).roundToPx()
-            val sizePx = ((screenWidthPx / settings.gridColumns) - spacingPx).coerceAtLeast(1)
-            if (settings.highQualityThumbnails) sizePx * 2 else sizePx
+            // Match MediaGrid's minColumns (2) so preloaded bitmaps hit the exact MediaCell cache key.
+            ((screenWidthPx / 2) - spacingPx).coerceAtLeast(1)
         }
     }
 
@@ -188,7 +188,7 @@ fun TimelineScreen(
         }
     }
 
-    LaunchedEffect(flat, thumbnailSizePx) {
+    LaunchedEffect(flat, thumbnailSizePx, settings.highQualityThumbnails) {
         var previousFirstVisible = -1
         snapshotFlow { gridState.firstVisibleItemIndex }
             .map { firstVisible ->
@@ -210,6 +210,7 @@ fun TimelineScreen(
                 withContext(Dispatchers.IO) {
                     preloadIndices.forEach { index ->
                         val item = flat.getOrNull(index) ?: return@forEach
+                        if (settings.highQualityThumbnails && !item.isSvg) return@forEach
                         app.container.thumbnailRepository.load(
                             uri = item.uri,
                             mediaId = item.id,
@@ -270,50 +271,51 @@ fun TimelineScreen(
                 val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val headerHeightDp: androidx.compose.ui.unit.Dp = if (headerHeight > 0) with(density) { headerHeight.toDp() } else (statusBarTopDp + 68.dp)
 
-                Box(Modifier.layerBackdrop(gridBackdrop).fillMaxSize().background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
-                    com.gorilla.gallery.ui.components.SortTransition(
-                        sortState = Triple(sortMode, sortAscending, sections),
-                        contentKey = { it.first to it.second }
-                    ) { state ->
-                        val gridPadding = PaddingValues(
-                            top = headerHeightDp,
-                            bottom = contentPadding.calculateBottomPadding()
-                        )
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.graphicsLayer {}.layerBackdrop(gridBackdrop).fillMaxSize().background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)) {
+                        com.gorilla.gallery.ui.components.SortTransition(
+                            sortState = Triple(sortMode, sortAscending, sections),
+                            contentKey = { it.first to it.second }
+                        ) { state ->
+                            val gridPadding = PaddingValues(
+                                top = headerHeightDp,
+                                bottom = contentPadding.calculateBottomPadding()
+                            )
 
-                        MediaGrid(
-                            sections = state.third,
-                            columns = settings.gridColumns,
-                            selectionMode = selectionMode,
-                            selectedIds = selected,
-                            onColumnsChange = { vm.setColumns(it) },
-                            onClick = { item, bounds ->
-                                if (selectionMode) {
-                                    selected = if (item.id in selected) selected - item.id else selected + item.id
-                                } else {
-                                    onOpenViewer(flat, item.uri, bounds)
-                                }
-                            },
-                            onLongClick = { item -> selected = selected + item.id },
-                            dragSelectionEnabled = true,
-                            onDragSelectionChange = { selected = it },
-                            contentPadding = gridPadding,
-                            state = androidx.compose.foundation.lazy.grid.rememberLazyGridState().also { state ->
-                                androidx.compose.runtime.SideEffect {
-                                    gridState = state
-                                }
-                            },
-                            headerContent = null,
-                            viewerOpen = viewerOpen,
-                            focusedItem = focusedItem,
-                            highQualityThumbnails = settings.highQualityThumbnails,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                            MediaGrid(
+                                sections = state.third,
+                                columns = settings.gridColumns,
+                                selectionMode = selectionMode,
+                                selectedIds = selected,
+                                onColumnsChange = { vm.setColumns(it) },
+                                onClick = { item, bounds ->
+                                    if (selectionMode) {
+                                        selected = if (item.id in selected) selected - item.id else selected + item.id
+                                    } else {
+                                        onOpenViewer(flat, item.uri, bounds)
+                                    }
+                                },
+                                onLongClick = { item -> selected = selected + item.id },
+                                dragSelectionEnabled = true,
+                                onDragSelectionChange = { selected = it },
+                                contentPadding = gridPadding,
+                                state = androidx.compose.foundation.lazy.grid.rememberLazyGridState().also { state ->
+                                    androidx.compose.runtime.SideEffect {
+                                        gridState = state
+                                    }
+                                },
+                                headerContent = null,
+                                viewerOpen = viewerOpen,
+                                focusedItem = focusedItem,
+                                highQualityThumbnails = settings.highQualityThumbnails,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)
-                            .onSizeChanged { headerHeight = it.height }
+                    com.gorilla.gallery.ui.components.FrostedTopHeaderContainer(
+                        enabled = settings.frostedTopHeader,
+                        backdrop = gridBackdrop,
+                        modifier = Modifier.onSizeChanged { headerHeight = it.height },
                     ) {
                         PhotosMasthead(
                             itemCount = flat.size,
@@ -339,6 +341,7 @@ fun TimelineScreen(
 
 
 
+        var showMoveToAlbum by remember { mutableStateOf<List<com.gorilla.gallery.data.model.MediaItem>?>(null) }
         val setSelectionDock = com.gorilla.gallery.ui.components.LocalSelectionDockSetter.current
         androidx.compose.runtime.LaunchedEffect(selectionMode, selected, flat.size, setSelectionDock) {
             if (setSelectionDock != null) {
@@ -357,6 +360,7 @@ fun TimelineScreen(
                                 }
                             },
                             onShare = { if (selectedItems.isNotEmpty()) shareItems(context, selectedItems) },
+                            onMove = { if (selectedItems.isNotEmpty()) showMoveToAlbum = selectedItems },
                             onFavorite = { if (selectedItems.isNotEmpty()) { app.favoriteSelection(selectedItems); clear() } },
                             onSecure = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToSecure(selectedItems); clear() } else { showSecureConfirm = selectedItems } } },
                             onDelete = { if (selectedItems.isNotEmpty()) { if (skipConfirm) { app.moveToTrash(selectedItems); clear() } else { showDeleteConfirm = selectedItems } } },
@@ -400,6 +404,7 @@ fun TimelineScreen(
 
         showDeleteConfirm?.let { itemsToDelete ->
             val moveToTrash = com.gorilla.gallery.ui.theme.LocalAppSettings.current.moveToTrashByDefaultForDelete
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
             GlassAlertDialog(
                 onDismissRequest = { showDeleteConfirm = null },
                 title = if (itemsToDelete.size == 1) stringResource(R.string.dialog_delete_title_single) else stringResource(R.string.dialog_delete_title_multi, itemsToDelete.size),
@@ -411,11 +416,13 @@ fun TimelineScreen(
                     clear()
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
-                onDismiss = { showDeleteConfirm = null }
+                onDismiss = { showDeleteConfirm = null },
+                anchorBounds = dockAnchor,
             )
         }
 
         showSecureConfirm?.let { itemsToSecure ->
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
             GlassAlertDialog(
                 onDismissRequest = { showSecureConfirm = null },
                 title = stringResource(R.string.dialog_secure_title),
@@ -427,7 +434,38 @@ fun TimelineScreen(
                     clear()
                 },
                 dismissLabel = stringResource(R.string.dialog_cancel),
-                onDismiss = { showSecureConfirm = null }
+                onDismiss = { showSecureConfirm = null },
+                anchorBounds = dockAnchor,
+            )
+        }
+
+        showMoveToAlbum?.let { itemsToMove ->
+            val dockAnchor = com.gorilla.gallery.ui.components.LocalDockActionBounds.current.value
+            val allAlbums by app.container.albumRepository.albums.collectAsStateWithLifecycle(initialValue = emptyList())
+            val commonPath = itemsToMove.map { it.relativePath.trim('/').lowercase() }.distinct().singleOrNull()
+                ?.let { itemsToMove.firstOrNull()?.relativePath }
+            com.gorilla.gallery.ui.components.MoveToAlbumMorphDialog(
+                albums = allAlbums,
+                itemCount = itemsToMove.size,
+                anchorBounds = dockAnchor,
+                currentRelativePath = commonPath,
+                onCreateAlbum = { name ->
+                    if (app.container.albumRepository.createAlbum(name)) {
+                        com.gorilla.gallery.ui.components.CompactAlbumOption(
+                            name = name,
+                            relativePath = "Pictures/$name/",
+                            count = 0,
+                        )
+                    } else {
+                        null
+                    }
+                },
+                onConfirm = { targetPath ->
+                    showMoveToAlbum = null
+                    app.moveToAlbum(itemsToMove, targetPath)
+                    clear()
+                },
+                onDismiss = { showMoveToAlbum = null },
             )
         }
 

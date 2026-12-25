@@ -28,7 +28,6 @@ abstract class AppDatabase : RoomDatabase() {
     fun faceIndexDao(): FaceIndexDao = FaceIndexDao(this)
     fun objectIndexDao(): ObjectIndexDao = ObjectIndexDao(this)
     fun textIndexDao(): TextIndexDao = TextIndexDao(this)
-    fun faceEmbeddingDao(): FaceEmbeddingDao = FaceEmbeddingDao(this)
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -36,7 +35,6 @@ abstract class AppDatabase : RoomDatabase() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 runCatching { db.execSQL(ImageLabelDao.CREATE_FTS_SQL) }
                 runCatching { db.execSQL(FaceIndexDao.CREATE_TABLE_SQL) }
-                runCatching { db.execSQL(FaceEmbeddingDao.CREATE_TABLE_SQL) }
                 runCatching { db.execSQL(ObjectIndexDao.CREATE_TABLE_SQL) }
                 runCatching { db.execSQL(TextIndexDao.CREATE_TABLE_SQL) }
             }
@@ -44,7 +42,6 @@ abstract class AppDatabase : RoomDatabase() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 runCatching { db.execSQL(ImageLabelDao.CREATE_FTS_SQL) }
                 runCatching { db.execSQL(FaceIndexDao.CREATE_TABLE_SQL) }
-                runCatching { db.execSQL(FaceEmbeddingDao.CREATE_TABLE_SQL) }
                 runCatching { db.execSQL(ObjectIndexDao.CREATE_TABLE_SQL) }
                 runCatching { db.execSQL(TextIndexDao.CREATE_TABLE_SQL) }
             }

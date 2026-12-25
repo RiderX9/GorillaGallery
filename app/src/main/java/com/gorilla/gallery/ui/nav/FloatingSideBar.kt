@@ -10,6 +10,7 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,10 +40,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import com.gorilla.gallery.ui.screens.viewer.MORPH_COMPOSITE_GLASS_OVER_RESTING
+import com.gorilla.gallery.ui.screens.viewer.StationaryPureBlurBackdrop
+import com.gorilla.gallery.ui.screens.viewer.SubRectRoundedShape
+import com.gorilla.gallery.ui.screens.viewer.buildMorphLiquidGlassRenderEffect
+import com.gorilla.gallery.ui.screens.viewer.drawMorphGlassRim
+import com.gorilla.gallery.ui.screens.viewer.rememberMorphGlassRuntimeShader
 import com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassIntensity
 import com.gorilla.gallery.ui.theme.BlurIntensity
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -134,7 +144,10 @@ fun FloatingSideBar(
             )
         }
     }
-    val morphP = morphAnim.value
+    // Mount/unmount threshold only — ZERO per-frame recomposition during morph!
+    val showMorphLayer by remember(isExpanded) {
+        derivedStateOf { isExpanded || morphAnim.value > 0.001f }
+    }
     var collapsedHeightPx by remember(tabsCount, expandedMaxHeight) { mutableFloatStateOf(0f) }
     val isInLightTheme = !com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark
     val accentColor = MaterialTheme.colorScheme.primary
@@ -247,78 +260,237 @@ fun FloatingSideBar(
         )
     }
 
-    val clampedMorph = morphP.coerceIn(0f, 1f)
     val collapsedHeightDp = with(density) { collapsedHeightPx.toDp() }
     val targetExpandedHeightDp = if (expandedMaxHeight != null) {
         336.dp.coerceAtMost(expandedMaxHeight)
     } else {
         336.dp
     }
-    val dockWidthDp = (64f + (196f - 64f) * morphP).coerceAtLeast(64f).dp
-    val dockHeightModifier = if (collapsedHeightPx > 0f) {
-        val targetH = collapsedHeightDp + (targetExpandedHeightDp.coerceAtLeast(collapsedHeightDp) - collapsedHeightDp) * morphP
-        Modifier.height(targetH.coerceAtLeast(collapsedHeightDp))
-    } else {
-        Modifier.height(IntrinsicSize.Min)
-    }
-    val dockCornerDp = lerp(32f, 28f, clampedMorph).dp
+    val fallbackCollapsedHeightDp = (tabsCount * 56 + 8).dp
+    val baseCollapsedHeightDp = if (collapsedHeightPx > 0f) collapsedHeightDp else fallbackCollapsedHeightDp
+    val finalExpandedHeightDp = targetExpandedHeightDp.coerceAtLeast(baseCollapsedHeightDp)
     val appColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
     val expandedSurfaceColor = appColors.bgSurface.copy(alpha = 0.90f)
-    val morphedSurfaceColor = androidx.compose.ui.graphics.lerp(containerColor, expandedSurfaceColor, clampedMorph)
     val expandedHighlightAlpha = if (appColors.isDark) 0.55f else 0.30f
-    val morphedHighlightAlpha = lerp(1f, expandedHighlightAlpha, clampedMorph)
+    val dpPx = density.density
+    val morphOvershootDp = 8.dp
+    val hostWidthDp = 196.dp + morphOvershootDp
+    val hostHeightDp = if (expandedMaxHeight != null) {
+        (finalExpandedHeightDp + morphOvershootDp).coerceAtMost(expandedMaxHeight)
+    } else {
+        finalExpandedHeightDp + morphOvershootDp
+    }
+    val startWpx = with(density) { 64.dp.toPx() }
+    val endWpx = with(density) { 196.dp.toPx() }
+    val startHpx = with(density) { baseCollapsedHeightDp.toPx() }
+    val endHpx = with(density) { finalExpandedHeightDp.toPx() }.coerceAtLeast(startHpx)
+    val blurScale = when (intensity) {
+        BlurIntensity.LOW -> 0.25f
+        BlurIntensity.MEDIUM -> 0.625f
+        BlurIntensity.HIGH -> 1f
+    }
+    val extraBlurMaxPx = with(density) { (18f * blurScale).dp.toPx() }
+    val morphShader = rememberMorphGlassRuntimeShader()
 
     Box(
         modifier = modifier
-            .width(dockWidthDp)
-            .then(dockHeightModifier)
+            .then(if (!showMorphLayer && collapsedHeightPx <= 0f) Modifier.height(IntrinsicSize.Min) else Modifier)
             .graphicsLayer { translationY = panelOffset },
-        contentAlignment = Alignment.TopStart,
+        contentAlignment = Alignment.CenterStart,
     ) {
-        // Glass background layer as a sibling so drawBackdrop never clips the draggable side-rail pill
+        // Slot 1 (PERMANENT): untouched 1:1 resting drawBackdrop side rail locked at collapsed size (zero unmount flash, zero vertical shift)
         Box(
             modifier = Modifier
-                .matchParentSize()
+                .align(Alignment.CenterStart)
+                .then(
+                    if (collapsedHeightPx > 0f) {
+                        Modifier.size(64.dp, collapsedHeightDp)
+                    } else if (showMorphLayer) {
+                        Modifier.size(64.dp, fallbackCollapsedHeightDp)
+                    } else {
+                        Modifier.matchParentSize()
+                    }
+                )
+                .graphicsLayer {
+                    alpha = if (showMorphLayer && morphAnim.value > 0.001f) 0f else 1f
+                }
                 .drawBackdrop(
                     backdrop = backdrop,
-                    shape = { RoundedCornerShape(dockCornerDp) },
+                    shape = { RoundedCornerShape(32.dp) },
                     effects = {
                         if (isBlurEnabled) {
-                            val scale = when (intensity) {
-                                BlurIntensity.LOW -> 0.25f // 2dp
-                                BlurIntensity.MEDIUM -> 0.625f // 5dp
-                                BlurIntensity.HIGH -> 1f // 8dp
-                            }
                             vibrancy()
-                            blur(lerp(8f, 18f, clampedMorph).dp.toPx() * scale)
+                            blur(8f.dp.toPx() * blurScale)
                             lens(24f.dp.toPx(), 24f.dp.toPx(), depthEffect = true, chromaticAberration = true)
                         }
                     },
                     highlight = {
-                        Highlight.Default.copy(alpha = if (isBlurEnabled) morphedHighlightAlpha else 0f)
+                        Highlight.Default.copy(alpha = if (isBlurEnabled) 1f else 0f)
                     },
                     shadow = { null },
                     layerBlock = {
-                        if (isBlurEnabled && morphP <= 0.01f) {
+                        if (isBlurEnabled && !isExpanded) {
                             val progress = dampedDragAnimation.pressProgress
                             val scale = lerp(1f, 1f + 16f.dp.toPx() / size.height, progress)
                             scaleX = scale
                             scaleY = scale
                         }
                     },
-                    onDrawSurface = { drawRect(morphedSurfaceColor) }
+                    onDrawSurface = { drawRect(containerColor) }
                 )
                 .then(if (isBlurEnabled && !isExpanded) interactiveHighlight.modifier else Modifier),
         )
 
-        // Normal Nav Rail Tabs + Highlight (slides left & fades out during selection morph)
+        // Slot 2 (ONLY while morphing or expanded): stationary GPU-cached vibrancy+blur with exact
+        // AGSL lens + 7-tap chromatic dispersion + smooth 8dp->18dp GPU blur ramp + Highlight.Default
+        if (showMorphLayer) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(hostWidthDp, hostHeightDp)
+                    .graphicsLayer {
+                        val m = morphAnim.value
+                        val maxW = size.width
+                        val maxH = size.height
+                        if (m <= 0.001f || maxW < 1f || maxH < 1f) {
+                            alpha = 0f
+                            clip = false
+                        } else {
+                            alpha = 1f
+                            val clampedM = m.coerceIn(0f, 1f)
+                            val minW = startWpx.coerceAtMost(maxW)
+                            val minH = startHpx.coerceAtMost(maxH)
+                            val curW = lerp(startWpx, endWpx, m).coerceIn(minW, maxW)
+                            val curH = lerp(startHpx, endHpx, m).coerceIn(minH, maxH)
+                            val localTop = ((maxH - curH) * 0.5f).coerceAtLeast(0f)
+                            val cornerPx = lerp(32f, 28f, clampedM) * dpPx
+                            clip = true
+                            shape = SubRectRoundedShape(
+                                left = 0f,
+                                top = localTop,
+                                right = curW,
+                                bottom = (localTop + curH).coerceAtMost(maxH),
+                                cornerRadiusPx = cornerPx,
+                            )
+                        }
+                    }
+                    .then(
+                        if (isBlurEnabled && (morphShader == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU)) {
+                            Modifier.drawWithContent {
+                                drawContent()
+                                val m = morphAnim.value
+                                val maxW = size.width
+                                val maxH = size.height
+                                if (m > 0.001f && maxW >= 1f && maxH >= 1f) {
+                                    val clampedM = m.coerceIn(0f, 1f)
+                                    val minW = startWpx.coerceAtMost(maxW)
+                                    val minH = startHpx.coerceAtMost(maxH)
+                                    val curW = lerp(startWpx, endWpx, m).coerceIn(minW, maxW)
+                                    val curH = lerp(startHpx, endHpx, m).coerceIn(minH, maxH)
+                                    val localTop = ((maxH - curH) * 0.5f).coerceAtLeast(0f)
+                                    drawMorphGlassRim(
+                                        left = 0f,
+                                        top = localTop,
+                                        right = curW,
+                                        bottom = (localTop + curH).coerceAtMost(maxH),
+                                        cornerRadiusPx = lerp(32f, 28f, clampedM) * dpPx,
+                                        isDark = appColors.isDark,
+                                        intensity = intensity,
+                                        alpha = 1f,
+                                        restingBlend = 1f - clampedM,
+                                    )
+                                }
+                            }
+                        } else {
+                            Modifier
+                        }
+                    ),
+            ) {
+                if (isBlurEnabled && morphShader != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                val maxW = size.width
+                                val maxH = size.height
+                                if (maxW < 1f || maxH < 1f) {
+                                    renderEffect = null
+                                    return@graphicsLayer
+                                }
+                                val m = morphAnim.value
+                                val clampedM = m.coerceIn(0f, 1f)
+                                val minW = startWpx.coerceAtMost(maxW)
+                                val minH = startHpx.coerceAtMost(maxH)
+                                val curW = lerp(startWpx, endWpx, m).coerceIn(minW, maxW)
+                                val curH = lerp(startHpx, endHpx, m).coerceIn(minH, maxH)
+                                val localTop = ((maxH - curH) * 0.5f).coerceAtLeast(0f)
+                                val cornerPx = lerp(32f, 28f, clampedM) * dpPx
+                                val morphedSurface = androidx.compose.ui.graphics.lerp(containerColor, expandedSurfaceColor, clampedM)
+                                val morphedHighlight = lerp(1f, expandedHighlightAlpha, clampedM)
+                                renderEffect = buildMorphLiquidGlassRenderEffect(
+                                    shader = morphShader,
+                                    hostWidthPx = maxW,
+                                    hostHeightPx = maxH,
+                                    rectLeftPx = 0f,
+                                    rectTopPx = localTop,
+                                    rectWidthPx = curW,
+                                    rectHeightPx = curH,
+                                    cornerRadiusPx = cornerPx,
+                                    density = dpPx,
+                                    glassAlpha = 1f,
+                                    baseAlpha = 0f,
+                                    compositeMode = MORPH_COMPOSITE_GLASS_OVER_RESTING,
+                                    frostedColor = morphedSurface,
+                                    restingColor = Color.Transparent,
+                                    accentColor = Color.Unspecified,
+                                    glassTintAlpha = 0f,
+                                    restingTintAlpha = 0f,
+                                    isDark = appColors.isDark,
+                                    intensity = intensity,
+                                    enableGlassLens = true,
+                                    glassHighlightAlphaOverride = morphedHighlight,
+                                    whitePlusAlphaOverride = 0f,
+                                    innerShadowAlphaOverride = 0f,
+                                    extraBlurRadiusPx = extraBlurMaxPx * clampedM,
+                                )
+                            },
+                    ) {
+                        StationaryPureBlurBackdrop(
+                            backdrop = backdrop,
+                            intensity = intensity,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                } else {
+                    if (isBlurEnabled) {
+                        StationaryPureBlurBackdrop(
+                            backdrop = backdrop,
+                            intensity = intensity,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .drawBehind {
+                                val clampedM = morphAnim.value.coerceIn(0f, 1f)
+                                drawRect(androidx.compose.ui.graphics.lerp(containerColor, expandedSurfaceColor, clampedM))
+                            },
+                    )
+                }
+            }
+        }
+
+        // Slot 3a: Normal Nav Rail Tabs + Highlight (slides left & fades out during selection morph purely on GPU)
         Box(
             modifier = Modifier
+                .align(Alignment.CenterStart)
                 .width(64.dp)
                 .then(if (collapsedHeightPx > 0f) Modifier.height(collapsedHeightDp) else Modifier)
                 .graphicsLayer {
-                    alpha = (1f - clampedMorph * 2.5f).coerceIn(0f, 1f)
-                    translationX = -24.dp.toPx() * clampedMorph
+                    val m = morphAnim.value.coerceIn(0f, 1f)
+                    alpha = (1f - m * 2.5f).coerceIn(0f, 1f)
+                    translationX = -24.dp.toPx() * m
                 },
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -326,7 +498,7 @@ fun FloatingSideBar(
                 Modifier
                     .onGloballyPositioned { coords ->
                         totalHeightPx = coords.size.height.toFloat()
-                        if (morphP <= 0.01f && coords.size.height > 0) {
+                        if (morphAnim.value <= 0.01f && coords.size.height > 0) {
                             collapsedHeightPx = coords.size.height.toFloat()
                         }
                         val contentHeightPx = totalHeightPx - with(density) { 8.dp.toPx() }
@@ -445,23 +617,67 @@ fun FloatingSideBar(
             }
         }
 
-        // Morphing Vertical Selection Dock Panel (slides in from left & fades in)
-        if (morphP > 0.001f) {
+        // Slot 3b: Morphing Vertical Selection Dock Panel (fixed expanded size, clipped to exact GPU morph rect)
+        if (showMorphLayer) {
             lastDock?.let { dockData ->
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(dockCornerDp))
+                        .align(Alignment.CenterStart)
+                        .size(hostWidthDp, hostHeightDp)
                         .graphicsLayer {
-                            alpha = ((clampedMorph - 0.15f) / 0.85f).coerceIn(0f, 1f)
-                            translationX = -24.dp.toPx() * (1f - clampedMorph)
+                            val m = morphAnim.value
+                            val maxW = size.width
+                            val maxH = size.height
+                            if (m <= 0.001f || maxW < 1f || maxH < 1f) {
+                                alpha = 0f
+                                clip = false
+                            } else {
+                                alpha = 1f
+                                val clampedM = m.coerceIn(0f, 1f)
+                                val minW = startWpx.coerceAtMost(maxW)
+                                val minH = startHpx.coerceAtMost(maxH)
+                                val curW = lerp(startWpx, endWpx, m).coerceIn(minW, maxW)
+                                val curH = lerp(startHpx, endHpx, m).coerceIn(minH, maxH)
+                                val localTop = ((maxH - curH) * 0.5f).coerceAtLeast(0f)
+                                val cornerPx = lerp(32f, 28f, clampedM) * dpPx
+                                clip = true
+                                shape = SubRectRoundedShape(
+                                    left = 0f,
+                                    top = localTop,
+                                    right = curW,
+                                    bottom = (localTop + curH).coerceAtMost(maxH),
+                                    cornerRadiusPx = cornerPx,
+                                )
+                            }
                         },
-                    contentAlignment = Alignment.TopStart,
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    com.gorilla.gallery.ui.components.SelectionDockPanel(
-                        data = dockData,
-                        vertical = true,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(196.dp, finalExpandedHeightDp)
+                            .then(
+                                if (isExpanded) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {},
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .graphicsLayer {
+                                val m = morphAnim.value.coerceIn(0f, 1f)
+                                alpha = ((m - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                                translationX = -24.dp.toPx() * (1f - m)
+                            },
+                        contentAlignment = Alignment.TopStart,
+                    ) {
+                        com.gorilla.gallery.ui.components.SelectionDockPanel(
+                            data = dockData,
+                            vertical = true,
+                        )
+                    }
                 }
             }
         }

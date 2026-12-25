@@ -4,6 +4,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.Camera
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Iso
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoSizeSelectLarge
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Folder
@@ -11,6 +20,8 @@ import androidx.compose.material.icons.rounded.LensBlur
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,7 +53,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,11 +90,45 @@ private val dateFmt = DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a", Local
 
 @Composable
 fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, onEditMetadata: () -> Unit) {
-    val context = LocalContext.current
     var exifLoaded by remember(item.id) { mutableStateOf(false) }
-    val exif by produceState(initialValue = PhotoExif(), key1 = item) {
-        value = app.container.photoEditorRepository.readExif(item)
+    androidx.compose.runtime.LaunchedEffect(item) {
+        app.container.photoEditorRepository.readExif(item)
         exifLoaded = true
+    }
+    if (!exifLoaded) return
+
+    ModalSheetScaffold(
+        onDismiss = onDismiss,
+        skipPartiallyExpanded = true,
+        enableLens = false,
+    ) {
+        PhotoInfoSheetContent(
+            app = app,
+            item = item,
+            onDismiss = onDismiss,
+            onEditMetadata = onEditMetadata,
+        )
+    }
+}
+
+@Composable
+fun PhotoInfoSheetContent(
+    app: AppViewModel,
+    item: MediaItem,
+    onDismiss: () -> Unit,
+    onEditMetadata: () -> Unit,
+    preloadedExif: PhotoExif? = null,
+) {
+    val context = LocalContext.current
+    var exifLoaded by remember(item.id, preloadedExif) { mutableStateOf(preloadedExif != null) }
+    val exif by produceState(initialValue = preloadedExif ?: PhotoExif(), key1 = item, key2 = preloadedExif) {
+        if (preloadedExif != null) {
+            value = preloadedExif
+            exifLoaded = true
+        } else {
+            value = app.container.photoEditorRepository.readExif(item)
+            exifLoaded = true
+        }
     }
 
     val svgDimensions by produceState<Pair<Int, Int>?>(null, item.id) {
@@ -110,17 +158,12 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
     val dateStr = dateZdt?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) ?: "—"
     val timeStr = dateZdt?.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())) ?: ""
 
-    ModalSheetScaffold(
-        onDismiss = onDismiss,
-        skipPartiallyExpanded = true,
-        enableLens = false,
-    ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             val textColorPrimary = LocalAppColors.current.textPrimary
             val textColorSecondary = LocalAppColors.current.textSecondary
@@ -135,12 +178,12 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
                         text = item.displayName,
-                        fontSize = 15.sp,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = textColorPrimary,
                         maxLines = 1,
                         modifier = Modifier.basicMarquee(),
-                        letterSpacing = (-0.1).sp
+                        letterSpacing = (-0.2).sp
                     )
                     
                     val labels by produceState(emptyList<String>(), item.id) {
@@ -154,27 +197,27 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(top = 3.dp)
                     ) {
-                        Text(dateStr, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
+                        Text(dateStr, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.72f))
                         if (timeStr.isNotEmpty()) {
                             Box(Modifier.size(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(textColorSecondary.copy(alpha = 0.4f)))
-                            Text(timeStr, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
+                            Text(timeStr, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.72f))
                         }
                         if (item.isVideo && !exif.fps.isNullOrEmpty()) {
                             Box(Modifier.size(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(textColorSecondary.copy(alpha = 0.4f)))
-                            Text(exif.fps!!, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
+                            Text(exif.fps!!, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.72f))
                         }
                         if (subjectLabel.isNotEmpty()) {
                             Box(Modifier.size(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(textColorSecondary.copy(alpha = 0.4f)))
-                            Text(subjectLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.7f))
+                            Text(subjectLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = textColorSecondary.copy(alpha = 0.72f))
                         }
                     }
                 }
 
                 Box(
                     modifier = Modifier
-                        .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                        .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                        .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(percent = 50))
+                        .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(percent = 50))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = item.format.uppercase(),
@@ -252,10 +295,10 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
 
             // 3. Big Container Card: Image Profile
             LightweightGlassPanel(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -263,12 +306,24 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                     ) {
                         val profileTitle = if (item.isVideo) stringResource(R.string.exif_video_profile) else stringResource(R.string.exif_image_profile)
                         val profileBadge = if (item.format == "SVG") "Vector" else (exif.profileBadge ?: if (item.isVideo) "SDR" else "sRGB")
-                        Text(profileTitle, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.7f), letterSpacing = 0.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoCamera,
+                                contentDescription = null,
+                                tint = textColorSecondary.copy(alpha = 0.68f),
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(profileTitle, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.68f), letterSpacing = 0.85.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                         Box(
                             modifier = Modifier
-                                .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                                .border(1.dp, accentColor.copy(alpha = 0.32f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(percent = 50))
+                                .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(percent = 50))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = profileBadge,
@@ -280,12 +335,33 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                         }
                     }
 
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val dividerColor = if (LocalAppColors.current.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         val dimensionsText = if (actualWidth > 0 && actualHeight > 0) "$actualWidth × $actualHeight" else "Scalable"
                         val megapixelsText = if (actualWidth > 0 && actualHeight > 0) megapixels(actualWidth, actualHeight) else "Vector"
-                        InnerMetricCard(tag = stringResource(R.string.exif_dimensions), value = dimensionsText, modifier = Modifier.weight(1.25f))
-                        InnerMetricCard(tag = stringResource(R.string.exif_megapixels), value = megapixelsText, modifier = Modifier.weight(1f))
-                        InnerMetricCard(tag = stringResource(R.string.exif_filesize), value = formatFileSize(item.sizeBytes), modifier = Modifier.weight(1f))
+                        MetricDividerItem(
+                            icon = Icons.Outlined.AspectRatio,
+                            tag = stringResource(R.string.exif_dimensions),
+                            value = dimensionsText,
+                            modifier = Modifier.weight(1.2f),
+                        )
+                        Box(Modifier.padding(vertical = 2.dp).width(1.dp).fillMaxHeight().background(dividerColor))
+                        MetricDividerItem(
+                            icon = Icons.Outlined.PhotoSizeSelectLarge,
+                            tag = stringResource(R.string.exif_megapixels),
+                            value = megapixelsText,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(Modifier.padding(vertical = 2.dp).width(1.dp).fillMaxHeight().background(dividerColor))
+                        MetricDividerItem(
+                            icon = Icons.Outlined.Save,
+                            tag = stringResource(R.string.exif_filesize),
+                            value = formatFileSize(item.sizeBytes),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -293,29 +369,60 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
             // 4. Big Container Card: Camera Optics
             if (exif.cameraModel != null || exif.aperture != null || exif.shutter != null || exif.iso != null || exif.focalLength != null) {
                 LightweightGlassPanel(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(stringResource(R.string.exif_camera_optics), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.7f), letterSpacing = 0.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = null,
+                                    tint = textColorSecondary.copy(alpha = 0.68f),
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(stringResource(R.string.exif_camera_optics), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = textColorSecondary.copy(alpha = 0.68f), letterSpacing = 0.85.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             if (exif.cameraModel != null) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = accentColor, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = accentColor, modifier = Modifier.size(11.5.dp))
                                     Text(exif.cameraModel!!, color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
 
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            exif.aperture?.let { InnerMetricCard(tag = stringResource(R.string.exif_aperture), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
-                            exif.shutter?.let { InnerMetricCard(tag = stringResource(R.string.exif_shutter), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
-                            exif.iso?.let { InnerMetricCard(tag = stringResource(R.string.exif_iso), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
-                            exif.focalLength?.let { InnerMetricCard(tag = stringResource(R.string.exif_focal), value = it, modifier = Modifier.weight(1f), centerAlign = true) }
+                        val opticsItems = buildList {
+                            exif.aperture?.let { add(Triple(Icons.Outlined.Camera, stringResource(R.string.exif_aperture), it)) }
+                            exif.shutter?.let { add(Triple(Icons.Outlined.Timer, stringResource(R.string.exif_shutter), it)) }
+                            exif.iso?.let { add(Triple(Icons.Outlined.Iso, stringResource(R.string.exif_iso), it)) }
+                            exif.focalLength?.let { add(Triple(Icons.Outlined.CenterFocusStrong, stringResource(R.string.exif_focal), it)) }
+                        }
+                        if (opticsItems.isNotEmpty()) {
+                            val dividerColor = if (LocalAppColors.current.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                opticsItems.forEachIndexed { index, (icon, label, valText) ->
+                                    if (index > 0) {
+                                        Box(Modifier.padding(vertical = 2.dp).width(1.dp).fillMaxHeight().background(dividerColor))
+                                    }
+                                    MetricDividerItem(
+                                        icon = icon,
+                                        tag = label,
+                                        value = valText,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -332,8 +439,10 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
             }
             val copiedDirMsg = stringResource(R.string.exif_directory_copied)
             val dirInteractionSource = remember { MutableInteractionSource() }
+            val neutralBoxBg = if (LocalAppColors.current.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+            val neutralBoxBorder = if (LocalAppColors.current.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f)
             LightweightGlassPanel(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .pressScale(scale = 0.94f)
@@ -344,30 +453,31 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                     }
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .background(accentColor.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
-                            .border(1.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                            .size(34.dp)
+                            .background(neutralBoxBg, RoundedCornerShape(10.dp))
+                            .border(1.dp, neutralBoxBorder, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = textColorPrimary.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.exif_directory).uppercase(),
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = textColorSecondary.copy(alpha = 0.7f),
-                            letterSpacing = 0.7.sp
+                            color = textColorSecondary.copy(alpha = 0.68f),
+                            letterSpacing = 0.7.sp,
+                            maxLines = 1,
                         )
                         Text(
                             text = directoryPath,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = textColorPrimary,
                             maxLines = 1,
@@ -377,8 +487,8 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                     Box(
                         modifier = Modifier
                             .size(30.dp)
-                            .background(accentColor.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape)
-                            .border(1.dp, accentColor.copy(alpha = 0.28f), androidx.compose.foundation.shape.CircleShape),
+                            .background(accentColor.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape)
+                            .border(1.dp, accentColor.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -391,43 +501,23 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                 }
             }
 
-            // 5. Action Buttons Deck
+            // 5. Bottom Action Button (Search with Google Lens)
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                val dateInteractionSource = remember { MutableInteractionSource() }
                 val searchInteractionSource = remember { MutableInteractionSource() }
-                
-                // Adjust Date
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .pressScale(scale = 0.94f)
-                        .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(19.dp))
-                        .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(19.dp))
-                        .clip(RoundedCornerShape(19.dp))
-                        .clickable(interactionSource = dateInteractionSource, indication = null) { onEditMetadata() }
-                ) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = accentColor, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.exif_adjust_date), color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
 
-                // Search Image
+                // Search with Google Lens
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .pressScale(scale = 0.94f)
-                        .background((if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.06f), RoundedCornerShape(19.dp))
-                        .border(1.dp, if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f), RoundedCornerShape(19.dp))
-                        .clip(RoundedCornerShape(19.dp))
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .pressScale(scale = 0.96f)
+                        .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(percent = 50))
+                        .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(percent = 50))
+                        .clip(RoundedCornerShape(percent = 50))
                         .clickable(interactionSource = searchInteractionSource, indication = null) {
                             onDismiss()
                             
@@ -565,48 +655,62 @@ fun PhotoInfoSheet(app: AppViewModel, item: MediaItem, onDismiss: () -> Unit, on
                             }
                         }
                 ) {
-                    Icon(Icons.Rounded.LensBlur, contentDescription = null, tint = textColorPrimary.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_google_lens), color = textColorPrimary.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_google_lens),
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(stringResource(R.string.action_google_lens), color = accentColor, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
             Spacer(Modifier.height(16.dp))
         }
-    }
 }
 
 @Composable
-private fun InnerMetricCard(tag: String, value: String, modifier: Modifier = Modifier, centerAlign: Boolean = false) {
-    Box(
-        modifier = modifier
-            .background((if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White else Color.Black).copy(alpha = 0.035f), RoundedCornerShape(14.dp))
-            .border(1.dp, if (com.gorilla.gallery.ui.theme.LocalAppColors.current.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+private fun MetricDividerItem(
+    icon: ImageVector,
+    tag: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    iconTint: Color = LocalAppColors.current.textSecondary.copy(alpha = 0.78f),
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (centerAlign) 3.dp else 9.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = if (centerAlign) Alignment.CenterHorizontally else Alignment.Start
-        ) {
-            Text(
-                text = tag.uppercase(),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = LocalAppColors.current.textSecondary.copy(alpha = 0.7f),
-                letterSpacing = 0.4.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = value,
-                fontSize = 12.5.sp,
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(17.dp),
+        )
+        Text(
+            text = value,
+            style = TextStyle(
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = LocalAppColors.current.textPrimary,
-                modifier = Modifier.padding(top = 2.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = tag,
+            style = TextStyle(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = LocalAppColors.current.textSecondary.copy(alpha = 0.68f),
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

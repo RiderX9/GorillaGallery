@@ -14,7 +14,6 @@ import com.gorilla.gallery.data.repo.FavoritesRepository
 import com.gorilla.gallery.data.repo.ImageLabelRepository
 import com.gorilla.gallery.data.repo.MediaStoreRepository
 import com.gorilla.gallery.data.repo.ObjectIndexRepository
-import com.gorilla.gallery.data.repo.PeopleRepository
 import com.gorilla.gallery.data.repo.PhotoEditorRepository
 import com.gorilla.gallery.data.repo.SecureFolderRepository
 import com.gorilla.gallery.data.repo.TextIndexRepository
@@ -39,7 +38,7 @@ class GalleryApp : Application(), ImageLoaderFactory {
         private set
 
     val itemBounds = androidx.compose.runtime.mutableStateMapOf<android.net.Uri, androidx.compose.ui.geometry.Rect>()
-    val itemThumbnails = java.util.concurrent.ConcurrentHashMap<android.net.Uri, android.graphics.Bitmap>()
+    val itemThumbnails = BoundedThumbnailCache(maxEntries = 120)
 
     override fun onCreate() {
         super.onCreate()
@@ -71,6 +70,24 @@ class GalleryApp : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader = container.imageLoader
 }
 
+class BoundedThumbnailCache(maxEntries: Int) {
+    private val cache = android.util.LruCache<android.net.Uri, android.graphics.Bitmap>(maxEntries)
+
+    operator fun get(uri: android.net.Uri): android.graphics.Bitmap? =
+        cache.get(uri)?.takeUnless { it.isRecycled }
+
+    operator fun set(uri: android.net.Uri, bitmap: android.graphics.Bitmap) {
+        put(uri, bitmap)
+    }
+
+    fun put(uri: android.net.Uri, bitmap: android.graphics.Bitmap): android.graphics.Bitmap? {
+        if (bitmap.isRecycled) return null
+        return cache.put(uri, bitmap)
+    }
+
+    fun remove(uri: android.net.Uri): android.graphics.Bitmap? = cache.remove(uri)
+}
+
 class AppContainer(app: GalleryApp) {
     val context: Context = app.applicationContext
     private val database = AppDatabase.get(app)
@@ -92,7 +109,7 @@ class AppContainer(app: GalleryApp) {
         .decoderDispatcher(imageDecodeDispatcher)
         .memoryCache {
             MemoryCache.Builder(context)
-                .maxSizePercent(0.35)
+                .maxSizePercent(0.30)
                 .build()
         }
         .crossfade(true)
@@ -102,11 +119,10 @@ class AppContainer(app: GalleryApp) {
     val settingsRepository = SettingsRepository(context)
     val mediaRepository = MediaStoreRepository(context, database)
     val albumRepository = AlbumRepository(context, mediaRepository)
-    val imageLabelRepository = ImageLabelRepository(context, database)
+    val imageLabelRepository = ImageLabelRepository(database)
     val faceIndexRepository = FaceIndexRepository(database, appScope)
     val objectIndexRepository = ObjectIndexRepository(database)
     val textIndexRepository = TextIndexRepository(database)
-    val peopleRepository = PeopleRepository(database, context)
     val favoritesRepository = FavoritesRepository(database, mediaRepository)
     val trashRepository = TrashRepository(context, database, mediaRepository)
     val secureFolderRepository = SecureFolderRepository(context, database, mediaRepository)

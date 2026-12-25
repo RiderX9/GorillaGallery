@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">फ़ोटो</string>
+    <string name="nav_photos">लाइब्रेरी</string>
     <string name="nav_albums">एल्बम</string>
     <string name="nav_search">खोजें</string>
     <string name="nav_settings">सेटिंग्स</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">अभी कोई फ़ोटो नहीं है</string>
     <string name="timeline_no_photos_subtitle">अपनी टाइमलाइन को जीवंत बनाने के लिए तस्वीर लें या मीडिया आयात करें।</string>
-    <string name="timeline_header_photos">फ़ोटो</string>
+    <string name="timeline_header_photos">लाइब्रेरी</string>
     <string name="timeline_count_photos_videos">%1$s फ़ोटो, %2$s वीडियो</string>
     <string name="action_import">आयात करें</string>
     <string name="dialog_delete_title_single">आइटम हटाएं?</string>
@@ -60,15 +60,20 @@
     <string name="action_create">बनाएं</string>
     <string name="dialog_delete_album_title">एल्बम हटाएं</string>
     <string name="dialog_delete_album_message">क्या आप वाकई \"%1$s\" को एल्बम से हटाना चाहते हैं? आपकी फ़ोटो और वीडियो हटाए नहीं जाएंगे.</string>
-    <string name="action_move_album">एल्बम में ले जाएं</string>
+    <string name="dialog_delete_album_empty_message">क्या आप वाकई खाली एल्बम \"%1$s\" को हटाना चाहते हैं?</string>
+    <string name="dialog_delete_album_trash_one">क्या \"%1$s\" को हटाकर इसके 1 आइटम को ट्रैश बिन में ले जाएं?</string>
+    <string name="dialog_delete_album_trash_many">क्या \"%1$s\" को हटाकर इसके %2$d आइटम को ट्रैश बिन में ले जाएं?</string>
+    <string name="dialog_delete_album_permanent_one">क्या \"%1$s\" और इसके 1 आइटम को हमेशा के लिए हटाएं? इसे वापस नहीं लाया जा सकता।</string>
+    <string name="dialog_delete_album_permanent_many">क्या \"%1$s\" और इसके %2$d आइटम को हमेशा के लिए हटाएं? इसे वापस नहीं लाया जा सकता।</string>
+    <string name="action_move_album">%1$s ले जाएं</string>
     <string name="action_move_up">ऊपर ले जाएं</string>
     <string name="action_move_down">नीचे ले जाएं</string>
     <string name="action_rename">नाम बदलें</string>
     <string name="dialog_rename_album_title">एल्बम का नाम बदलें</string>
     <string name="dialog_new_name_hint">नया नाम</string>
     <string name="dialog_name_hint">नाम</string>
-    <string name="toast_album_created">"%1$s" बनाया गया</string>
-    <string name="toast_album_deleted">"%1$s" हटाया गया</string>
+    <string name="toast_album_created">\"%1$s\" बनाया गया</string>
+    <string name="toast_album_deleted">\"%1$s\" हटाया गया</string>
     <string name="toast_album_moved">%1$d आइटम %2$s में ले जाए गए</string>
     <string name="toast_album_reordered">एल्बम ले जाया गया</string>
     <string name="toast_album_renamed">नाम बदलकर %1$s किया गया</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">रीसायकल बिन</string>
     <string name="action_empty_trash">ट्रैश खाली करें</string>
     <string name="dialog_empty_trash_title">ट्रैश खाली करें?</string>
-    <string name="dialog_empty_trash_message">%1$d आइटम स्थायी रूप से हटाएं? इस क्रिया को पूर्ववत नहीं किया जा सकता।</string>
+    <string name="dialog_empty_trash_message">क्या %1$d आइटम स्थायी रूप से हटाएं? यह क्रिया पूर्ववत नहीं की जा सकती।</string>
     <string name="dialog_empty_trash_confirm">ट्रैश खाली करें</string>
 
     <!-- Favorites Screen -->
@@ -103,7 +108,7 @@
     <string name="search_title">खोजें</string>
     <string name="action_clear">साफ़ करें</string>
     <string name="search_no_results_title">कोई मेल नहीं मिला</string>
-    <string name="search_no_results_message">"%1$s" से कुछ भी मेल नहीं खाया। फ़ाइल नाम, फ़ोल्डर, तारीख़ या "वीडियो" जैसा प्रकार आज़माएं।</string>
+    <string name="search_no_results_message">\"%1$s\" से कुछ भी मेल नहीं खाया। फ़ाइल नाम, फ़ोल्डर, तारीख़ या \"वीडियो\" जैसा प्रकार आज़माएं।</string>
     <string name="search_categories_eyebrow">ब्राउज़ करें</string>
     <string name="search_categories_title">श्रेणियाँ</string>
     <string name="search_subjects_eyebrow">ऑन-डिवाइस AI</string>
@@ -194,7 +199,7 @@
     <string name="metadata_time">समय</string>
     <string name="metadata_pick_date">तारीख़ चुनें</string>
     <string name="metadata_pick_time">समय चुनें</string>
-    <string name="metadata_search_loc_hint">स्थान खोजें (जैसे पेरिस, एफिल टॉवर)</string>
+    <string name="metadata_search_loc_hint">स्थान खोजें</string>
     <string name="metadata_selected_coords">चयनित: %1$s, %2$s</string>
     <string name="metadata_no_results">कोई परिणाम नहीं मिला।</string>
     <string name="metadata_search_failed">खोज विफल रही। कनेक्शन जांचें।</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">फ़ोटो ग्रिड में नीचे स्क्रॉल करते समय निचले बार को छिपाएं</string>
     <string name="setting_album_filter_row">एल्बम फ़िल्टर पंक्ति दिखाएं</string>
     <string name="setting_album_filter_row_desc">एल्बम के अंदर सभी मीडिया, फ़ोटो और वीडियो की फ़िल्टर पंक्ति दिखाएं</string>
+    <string name="setting_frosted_top_header">फ़्रॉस्टेड शीर्ष हेडर</string>
+    <string name="setting_frosted_top_header_desc">गैलरी और एल्बम हेडर के पीछे स्क्रॉल होने वाली फ़ोटो को हल्का धुंधला करें</string>
     <string name="setting_secure_folder">सुरक्षित फ़ोल्डर</string>
     <string name="setting_secure_folder_desc">बायोमेट्रिक्स या पिन के पीछे फ़ोटो छिपाएं</string>
     <string name="setting_change_pin">सुरक्षित फ़ोल्डर पिन बदलें</string>
@@ -472,11 +479,33 @@
     <string name="share_zipping_status">%1$d आइटम ज़िप किए जा रहे हैं…</string>
     <string name="share_export_title">एल्बम निर्यात करें</string>
     <string name="dialog_hide_album_title">फ़ोल्डर छिपाएं</string>
-    <string name="dialog_hide_album_message">क्या "%1$s" और इसकी सामग्री को गैलरी से छिपाना चाहते हैं? कोई फ़ाइल नहीं हटाई जाएगी। आप इसे सेटिंग्स → छिपे हुए फ़ोल्डर से कभी भी वापस दिखा सकते हैं।</string>
-    <string name="toast_album_hidden">"%1$s" छिपाया गया</string>
+    <string name="dialog_hide_album_message">क्या \"%1$s\" और इसकी सामग्री को गैलरी से छिपाना चाहते हैं? कोई फ़ाइल नहीं हटाई जाएगी। आप इसे सेटिंग्स → छिपे हुए फ़ोल्डर से कभी भी वापस दिखा सकते हैं।</string>
+    <string name="toast_album_hidden">\"%1$s\" छिपाया गया</string>
     <string name="setting_hidden_folders">छिपे हुए फ़ोल्डर</string>
     <string name="setting_hidden_folders_desc">गैलरी से फ़ोल्डर और उनकी सामग्री छिपाएं</string>
     <string name="setting_hidden_folders_count_one">1 फ़ोल्डर छिपा हुआ है</string>
     <string name="setting_hidden_folders_count_other">%1$d फ़ोल्डर छिपे हुए हैं</string>
     <string name="hidden_folders_empty">इस डिवाइस पर कोई फ़ोल्डर नहीं मिला</string>
+    <string name="metadata_search_loc_placeholder">जैसे पेरिस, एफिल टावर</string>
+    <string name="info_path">पथ</string>
+    <string name="info_date">तारीख़</string>
+    <string name="info_file_info">फ़ाइल जानकारी</string>
+    <string name="info_picture_info">फ़ोटो जानकारी</string>
+    <string name="info_location">स्थान</string>
+    <string name="info_copy_path">पथ कॉपी करें</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">ले जाएं</string>
+    <string name="move_title_single">1 आइटम ले जाएं</string>
+    <string name="move_title_multi">%1$d आइटम ले जाएं</string>
+    <string name="move_subtitle">गंतव्य चुनें</string>
+    <string name="move_new_album">नया एल्बम</string>
+    <string name="move_album_name_hint">एल्बम का नाम</string>
+    <string name="move_album_current">वर्तमान</string>
+    <string name="move_item_count_single">1 आइटम</string>
+    <string name="move_item_count_multi">%1$d आइटम</string>
+    <string name="move_select_album">एल्बम चुनें</string>
+    <string name="move_confirm_single">%1$s में ले जाएं</string>
+    <string name="move_confirm_multi">%1$d को %2$s में ले जाएं</string>
+    <string name="toast_album_moved_one">1 आइटम %1$s में ले जाया गया</string>
+    <string name="dialog_empty_trash_message_one">क्या 1 आइटम स्थायी रूप से हटाएं? यह क्रिया पूर्ववत नहीं की जा सकती।</string>
 </resources>

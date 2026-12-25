@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Fotoğraflar</string>
+    <string name="nav_photos">Kitaplık</string>
     <string name="nav_albums">Albümler</string>
     <string name="nav_search">Ara</string>
     <string name="nav_settings">Ayarlar</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Henüz fotoğraf yok</string>
     <string name="timeline_no_photos_subtitle">Zaman akışınızı canlandırmak için bir fotoğraf çekin veya medya içe aktarın.</string>
-    <string name="timeline_header_photos">Fotoğraflar</string>
+    <string name="timeline_header_photos">Kitaplık</string>
     <string name="timeline_count_photos_videos">%1$s Fotoğraf, %2$s Video</string>
     <string name="action_import">İçe Aktar</string>
     <string name="dialog_delete_title_single">Öğe Silinsin mi?</string>
@@ -60,15 +60,20 @@
     <string name="action_create">Oluştur</string>
     <string name="dialog_delete_album_title">Albümü Sil</string>
     <string name="dialog_delete_album_message">\"%1$s\" albümlerden kaldırılsın mı? Fotoğraflarınız ve videolarınız silinmeyecek.</string>
-    <string name="action_move_album">Albüme Taşı</string>
+    <string name="dialog_delete_album_empty_message">\"%1$s\" boş albümünü silmek istediğinizden emin misiniz?</string>
+    <string name="dialog_delete_album_trash_one">\"%1$s\" silinsin ve 1 öğesi Çöp Kutusu\'na taşınsın mı?</string>
+    <string name="dialog_delete_album_trash_many">\"%1$s\" silinsin ve %2$d öğesi Çöp Kutusu\'na taşınsın mı?</string>
+    <string name="dialog_delete_album_permanent_one">\"%1$s\" ve 1 öğesi kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="dialog_delete_album_permanent_many">\"%1$s\" ve %2$d öğesi kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="action_move_album">%1$s taşı</string>
     <string name="action_move_up">Yukarı Taşı</string>
     <string name="action_move_down">Aşağı Taşı</string>
     <string name="action_rename">Yeniden Adlandır</string>
     <string name="dialog_rename_album_title">Albümü Yeniden Adlandır</string>
     <string name="dialog_new_name_hint">Yeni Ad</string>
     <string name="dialog_name_hint">Ad</string>
-    <string name="toast_album_created">"%1$s" oluşturuldu</string>
-    <string name="toast_album_deleted">"%1$s" silindi</string>
+    <string name="toast_album_created">\"%1$s\" oluşturuldu</string>
+    <string name="toast_album_deleted">\"%1$s\" silindi</string>
     <string name="toast_album_moved">%1$d öğe %2$s albümüne taşındı</string>
     <string name="toast_album_reordered">Albüm taşındı</string>
     <string name="toast_album_renamed">%1$s olarak yeniden adlandırıldı</string>
@@ -103,7 +108,7 @@
     <string name="search_title">Ara</string>
     <string name="action_clear">Temizle</string>
     <string name="search_no_results_title">Eşleşme yok</string>
-    <string name="search_no_results_message">"%1$s" ile eşleşen bir sonuç bulunamadı. Bir dosya adı, klasör, tarih veya "video" gibi bir tür deneyin.</string>
+    <string name="search_no_results_message">\"%1$s\" ile eşleşen bir sonuç bulunamadı. Bir dosya adı, klasör, tarih veya \"video\" gibi bir tür deneyin.</string>
     <string name="search_categories_eyebrow">GÖZ AT</string>
     <string name="search_categories_title">Kategoriler</string>
     <string name="search_subjects_eyebrow">CİHAZ İÇİ YAPAY ZEKA</string>
@@ -194,7 +199,7 @@
     <string name="metadata_time">Saat</string>
     <string name="metadata_pick_date">Tarih Seç</string>
     <string name="metadata_pick_time">Saat Seç</string>
-    <string name="metadata_search_loc_hint">Konum Ara (örn. İstanbul, Galata Kulesi)</string>
+    <string name="metadata_search_loc_hint">Konum Ara</string>
     <string name="metadata_selected_coords">Seçilen: %1$s, %2$s</string>
     <string name="metadata_no_results">Sonuç bulunamadı.</string>
     <string name="metadata_search_failed">Arama başarısız oldu. Bağlantınızı kontrol edin.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Fotoğraf ızgaralarında aşağı kaydırırken alt çubuğu gizleyin</string>
     <string name="setting_album_filter_row">Albüm Filtre Satırını Göster</string>
     <string name="setting_album_filter_row_desc">Albümlerin içinde Tüm Medya, Fotoğraflar ve Videolar filtre satırını göster</string>
+    <string name="setting_frosted_top_header">Buzlu Üst Başlık</string>
+    <string name="setting_frosted_top_header_desc">Galeri ve albüm başlıklarının arkasında kaydırılan fotoğrafları yumuşakça bulanıklaştır</string>
     <string name="setting_secure_folder">Güvenli Klasör</string>
     <string name="setting_secure_folder_desc">Fotoğrafları biyometri veya PIN arkasına gizleyin</string>
     <string name="setting_change_pin">Güvenli Klasör PIN\'ini Değiştir</string>
@@ -472,11 +479,33 @@
     <string name="share_zipping_status">%1$d öğe sıkıştırılıyor…</string>
     <string name="share_export_title">Albümü Dışa Aktar</string>
     <string name="dialog_hide_album_title">Klasörü Gizle</string>
-    <string name="dialog_hide_album_message">"%1$s" ve içeriği galeriden gizlensin mi? Hiçbir dosya silinmez. İstediğiniz zaman Ayarlar → Gizli Klasörler bölümünden tekrar gösterebilirsiniz.</string>
-    <string name="toast_album_hidden">"%1$s" gizlendi</string>
+    <string name="dialog_hide_album_message">\"%1$s\" ve içeriği galeriden gizlensin mi? Hiçbir dosya silinmez. İstediğiniz zaman Ayarlar → Gizli Klasörler bölümünden tekrar gösterebilirsiniz.</string>
+    <string name="toast_album_hidden">\"%1$s\" gizlendi</string>
     <string name="setting_hidden_folders">Gizli Klasörler</string>
     <string name="setting_hidden_folders_desc">Klasörleri ve içeriklerini galeriden gizle</string>
     <string name="setting_hidden_folders_count_one">1 klasör gizli</string>
     <string name="setting_hidden_folders_count_other">%1$d klasör gizli</string>
     <string name="hidden_folders_empty">Bu cihazda klasör bulunamadı</string>
+    <string name="metadata_search_loc_placeholder">örn. Paris, Eyfel Kulesi</string>
+    <string name="info_path">Yol</string>
+    <string name="info_date">Tarih</string>
+    <string name="info_file_info">Dosya bilgisi</string>
+    <string name="info_picture_info">Görsel bilgisi</string>
+    <string name="info_location">Konum</string>
+    <string name="info_copy_path">Yolu kopyala</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Taşı</string>
+    <string name="move_title_single">1 öğeyi taşı</string>
+    <string name="move_title_multi">%1$d öğeyi taşı</string>
+    <string name="move_subtitle">Bir hedef seçin</string>
+    <string name="move_new_album">Yeni albüm</string>
+    <string name="move_album_name_hint">Albüm adı</string>
+    <string name="move_album_current">Mevcut</string>
+    <string name="move_item_count_single">1 öğe</string>
+    <string name="move_item_count_multi">%1$d öğe</string>
+    <string name="move_select_album">Bir albüm seçin</string>
+    <string name="move_confirm_single">%1$s albümüne taşı</string>
+    <string name="move_confirm_multi">%1$d öğeyi %2$s albümüne taşı</string>
+    <string name="toast_album_moved_one">1 öğe %1$s albümüne taşındı</string>
+    <string name="dialog_empty_trash_message_one">1 öğe kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
 </resources>

@@ -17,7 +17,7 @@ enum class Destination(
     @StringRes val labelRes: Int,
     val icon: ImageVector,
 ) {
-    Timeline("timeline", "Photos", R.string.nav_photos, Icons.Rounded.Photo),
+    Timeline("timeline", "Library", R.string.nav_photos, Icons.Rounded.Photo),
     Albums("albums", "Albums", R.string.nav_albums, Icons.Rounded.Folder),
     Search("search", "Search", R.string.nav_search, Icons.Rounded.Search),
     Settings("settings", "Settings", R.string.nav_settings, Icons.Rounded.Settings);
@@ -28,7 +28,6 @@ enum class Destination(
             if (route == null) return Timeline
             val topLevel = entries.firstOrNull { route.startsWith(it.route) }
             if (topLevel != null) return topLevel
-            if (route.startsWith("personDetail") || route.startsWith("seeAllTrips")) return Search
             
             // All non-top-level routes (like "album/123", "photos", etc.) belong to the Albums tab
             val isAlbumsSubroute = route.startsWith("album") || route in setOf(
@@ -55,6 +54,5 @@ object Routes {
     const val Documents = "documents"
     const val Nature = "nature"
     const val Pets = "pets"
-    const val PersonDetail = "personDetail"
     fun albumDetail(bucketId: Long) = "album/$bucketId"
 }

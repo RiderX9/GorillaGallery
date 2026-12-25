@@ -15,8 +15,8 @@ android {
         applicationId = "com.gorilla.gallery"
         minSdk = 31
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.28.1"
+        versionCode = 31
+        versionName = "1.29"
 
         vectorDrawables { useSupportLibrary = true }
     }
@@ -61,9 +61,6 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-    }
-    androidResources {
-        noCompress += "tflite"
     }
 }
 
@@ -114,7 +111,6 @@ dependencies {
     implementation(libs.coil.gif)
     implementation("com.caverock:androidsvg-aar:1.4")
     implementation(libs.glide.compose)
-    implementation(libs.tensorflow.lite)
     implementation(libs.accompanist.permissions)
     implementation(libs.kyant.backdrop)
     implementation(libs.material.kolor)

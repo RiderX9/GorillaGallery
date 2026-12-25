@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Zdjęcia</string>
+    <string name="nav_photos">Biblioteka</string>
     <string name="nav_albums">Albumy</string>
     <string name="nav_search">Szukaj</string>
     <string name="nav_settings">Ustawienia</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Brak zdjęć</string>
     <string name="timeline_no_photos_subtitle">Zrób zdjęcie lub zaimportuj multimedia, aby ożywić oś czasu.</string>
-    <string name="timeline_header_photos">Zdjęcia</string>
+    <string name="timeline_header_photos">Biblioteka</string>
     <string name="timeline_count_photos_videos">%1$s zdjęć, %2$s filmów</string>
     <string name="action_import">Importuj</string>
     <string name="dialog_delete_title_single">Usunąć element?</string>
@@ -60,7 +60,12 @@
     <string name="action_create">Utwórz</string>
     <string name="dialog_delete_album_title">Usuń album</string>
     <string name="dialog_delete_album_message">Czy na pewno chcesz usunąć \"%1$s\" z albumów? Twoje zdjęcia i filmy nie zostaną usunięte.</string>
-    <string name="action_move_album">Przenieś do albumu</string>
+    <string name="dialog_delete_album_empty_message">Czy na pewno chcesz usunąć pusty album „%1$s”?</string>
+    <string name="dialog_delete_album_trash_one">Usunąć „%1$s” i przenieść 1 element do kosza?</string>
+    <string name="dialog_delete_album_trash_many">Usunąć „%1$s” i przenieść %2$d elementów do kosza?</string>
+    <string name="dialog_delete_album_permanent_one">Trwale usunąć „%1$s” i 1 element? Tej operacji nie można cofnąć.</string>
+    <string name="dialog_delete_album_permanent_many">Trwale usunąć „%1$s” i %2$d elementów? Tej operacji nie można cofnąć.</string>
+    <string name="action_move_album">Przenieś %1$s</string>
     <string name="action_move_up">Przesuń w górę</string>
     <string name="action_move_down">Przesuń w dół</string>
     <string name="action_rename">Zmień nazwę</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">KOSZ</string>
     <string name="action_empty_trash">Opróżnij kosz</string>
     <string name="dialog_empty_trash_title">Opróżnić kosz?</string>
-    <string name="dialog_empty_trash_message">Trwale usunąć %1$d elementów? Tej operacji nie można cofnąć.</string>
+    <string name="dialog_empty_trash_message">Trwale usunąć %1$d elementów? Tej czynności nie można cofnąć.</string>
     <string name="dialog_empty_trash_confirm">Opróżnij kosz</string>
 
     <!-- Favorites Screen -->
@@ -194,7 +199,7 @@
     <string name="metadata_time">Godzina</string>
     <string name="metadata_pick_date">Wybierz datę</string>
     <string name="metadata_pick_time">Wybierz godzinę</string>
-    <string name="metadata_search_loc_hint">Szukaj lokalizacji (np. Paryż, Wieża Eiffla)</string>
+    <string name="metadata_search_loc_hint">Szukaj lokalizacji</string>
     <string name="metadata_selected_coords">Wybrano: %1$s, %2$s</string>
     <string name="metadata_no_results">Nie znaleziono wyników.</string>
     <string name="metadata_search_failed">Wyszukiwanie nie powiodło się. Sprawdź połączenie.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Ukrywaj dolny pasek podczas przewijania siatki zdjęć w dół</string>
     <string name="setting_album_filter_row">Pokaż pasek filtrów albumu</string>
     <string name="setting_album_filter_row_desc">Pokazuj pasek filtrów Wszystkie media, Zdjęcia i Filmy wewnątrz albumów</string>
+    <string name="setting_frosted_top_header">Matowy górny nagłówek</string>
+    <string name="setting_frosted_top_header_desc">Delikatnie rozmywaj przewijane zdjęcia za nagłówkami galerii i albumów</string>
     <string name="setting_secure_folder">Bezpieczny Folder</string>
     <string name="setting_secure_folder_desc">Ukryj zdjęcia za pomocą biometrii lub kodu PIN</string>
     <string name="setting_change_pin">Zmień PIN Bezpiecznego Folderu</string>
@@ -479,4 +486,26 @@
     <string name="setting_hidden_folders_count_one">1 ukryty folder</string>
     <string name="setting_hidden_folders_count_other">Ukrytych folderów: %1$d</string>
     <string name="hidden_folders_empty">Nie znaleziono folderów na tym urządzeniu</string>
+    <string name="metadata_search_loc_placeholder">np. Paryż, Wieża Eiffla</string>
+    <string name="info_path">Ścieżka</string>
+    <string name="info_date">Data</string>
+    <string name="info_file_info">Informacje o pliku</string>
+    <string name="info_picture_info">Informacje o zdjęciu</string>
+    <string name="info_location">Lokalizacja</string>
+    <string name="info_copy_path">Kopiuj ścieżkę</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Przenieś</string>
+    <string name="move_title_single">Przenieś 1 element</string>
+    <string name="move_title_multi">Przenieś %1$d elem.</string>
+    <string name="move_subtitle">Wybierz miejsce docelowe</string>
+    <string name="move_new_album">Nowy album</string>
+    <string name="move_album_name_hint">Nazwa albumu</string>
+    <string name="move_album_current">Bieżący</string>
+    <string name="move_item_count_single">1 element</string>
+    <string name="move_item_count_multi">%1$d elem.</string>
+    <string name="move_select_album">Wybierz album</string>
+    <string name="move_confirm_single">Przenieś do %1$s</string>
+    <string name="move_confirm_multi">Przenieś %1$d do %2$s</string>
+    <string name="toast_album_moved_one">Przeniesiono 1 element do %1$s</string>
+    <string name="dialog_empty_trash_message_one">Trwale usunąć 1 element? Tej czynności nie można cofnąć.</string>
 </resources>

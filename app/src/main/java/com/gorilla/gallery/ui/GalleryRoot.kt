@@ -137,12 +137,24 @@ fun GalleryRoot(
             freshByUri[uri] ?: savedId?.let { id -> liveMediaItems.firstOrNull { it.id == id } }
         }
         fun ViewerRequest.withFreshItems(): ViewerRequest {
-            var updatedItems = items.map { item -> freshByUri[item.uri] ?: item }
-            val isInternalViewer = updatedItems.any { it.trashId != null || it.secureId != null }
-            if (!isInternalViewer && savedCopyItem != null && updatedItems.none { it.uri == savedCopyItem.uri }) {
-                updatedItems = listOf(savedCopyItem) + updatedItems
+            val refreshed = items.map { item -> freshByUri[item.uri] ?: item }
+            val isInternalViewer = refreshed.any { it.trashId != null || it.secureId != null }
+            if (!isInternalViewer && savedCopyItem != null) {
+                val existingIdx = refreshed.indexOfFirst { it.uri == savedCopyItem.uri }
+                val withCopy = if (existingIdx >= 0) {
+                    refreshed
+                } else {
+                    val origIdx = refreshed.indexOfFirst { it.uri == currentUri }
+                    val insertAt = if (origIdx >= 0) origIdx else 0
+                    refreshed.toMutableList().apply { add(insertAt, savedCopyItem) }
+                }
+                return copy(
+                    items = withCopy,
+                    currentUri = savedCopyItem.uri,
+                    sourceBounds = null,
+                )
             }
-            return if (updatedItems == items) this else copy(items = updatedItems)
+            return if (refreshed == items) this else copy(items = refreshed)
         }
         viewerRequest = viewerRequest?.withFreshItems()
         activeViewerRequest = activeViewerRequest?.withFreshItems()
@@ -491,11 +503,27 @@ private fun MainShell(
     val autoHide = appSettings.autoHideBottomBar
     var isBottomBarAutoHidden by remember { mutableStateOf(false) }
     var activeSelectionDock by remember { mutableStateOf<com.gorilla.gallery.ui.components.SelectionDockData?>(null) }
+    val dockActionBoundsState = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val dockActionKeyState = remember { mutableStateOf<String?>(null) }
+    val dockActionHiddenState = remember { mutableStateOf(false) }
+    val dockActionBgState = remember { mutableStateOf<Color?>(null) }
+    val dockActionPillContentState = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    val exposedHiddenKeyState = remember {
+        androidx.compose.runtime.derivedStateOf {
+            if (dockActionHiddenState.value) dockActionKeyState.value else null
+        }
+    }
     val currentRoute = backStack?.destination?.route
     LaunchedEffect(currentRoute, showNav) {
         activeSelectionDock = null
+        dockActionBoundsState.value = null
+        dockActionKeyState.value = null
+        dockActionHiddenState.value = false
+        dockActionBgState.value = null
+        dockActionPillContentState.value = null
     }
 
+    val dockMorphOverlayState = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     var pendingUpdate by remember { mutableStateOf<com.gorilla.gallery.utils.GithubReleaseUpdate?>(null) }
     var dismissedUpdateVersion by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -513,6 +541,16 @@ private fun MainShell(
         com.gorilla.gallery.ui.components.LocalSelectionDockSetter provides (
             if (showNav) { data -> activeSelectionDock = data } else null
         ),
+        com.gorilla.gallery.ui.components.LocalDockActionBounds provides dockActionBoundsState,
+        com.gorilla.gallery.ui.components.LocalDockActionBoundsSetter provides { dockActionBoundsState.value = it },
+        com.gorilla.gallery.ui.components.LocalDockActionHiddenKey provides exposedHiddenKeyState,
+        com.gorilla.gallery.ui.components.LocalDockActionActiveKeySetter provides { dockActionKeyState.value = it },
+        com.gorilla.gallery.ui.components.LocalDockActionHiddenSetter provides { dockActionHiddenState.value = it },
+        com.gorilla.gallery.ui.components.LocalDockActionBg provides dockActionBgState,
+        com.gorilla.gallery.ui.components.LocalDockActionBgSetter provides { dockActionBgState.value = it },
+        com.gorilla.gallery.ui.components.LocalDockActionPillContent provides dockActionPillContentState,
+        com.gorilla.gallery.ui.components.LocalDockActionPillContentSetter provides { dockActionPillContentState.value = it },
+        com.gorilla.gallery.ui.components.LocalDockMorphOverlaySetter provides { dockMorphOverlayState.value = it },
     ) {
         Box(Modifier.fillMaxSize()) {
             val startPadding by androidx.compose.animation.core.animateDpAsState(
@@ -522,6 +560,7 @@ private fun MainShell(
             Box(
                 Modifier
                     .fillMaxSize()
+                    .graphicsLayer {}
                     .layerBackdrop(contentBackdrop)
                     .background(com.gorilla.gallery.ui.theme.DesignTokens.BgBase)
             ) {
@@ -556,7 +595,8 @@ private fun MainShell(
                         scaleOut(targetScale = 0.98f, animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f))
                 },
                 modifier = Modifier
-                    .fillMaxSize(),
+                    .fillMaxSize()
+                    .graphicsLayer {},
             ) {
                 if (isLandscape) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -713,6 +753,7 @@ private fun MainShell(
                                         onSelect = onSelectDestination,
                                         selectionDock = activeSelectionDock,
                                         expandedWidth = maxWidth,
+                                        expandAlignment = Alignment.BottomCenter,
                                     )
                                 }
                             } else {
@@ -725,14 +766,21 @@ private fun MainShell(
                                     val dockMaxWidth = maxWidth
                                     val availableBarWidth = (dockMaxWidth - 64.dp - 12.dp).coerceAtLeast(0.dp)
                                     val tabMinWidth = ((availableBarWidth - 8.dp) / 3).coerceIn(56.dp, 84.dp)
-                                    val searchMorph by androidx.compose.animation.core.animateFloatAsState(
-                                        targetValue = if (activeSelectionDock != null) 1f else 0f,
-                                        animationSpec = androidx.compose.animation.core.tween(
-                                            durationMillis = 360,
-                                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                                        ),
-                                        label = "searchDockMorph",
-                                    )
+                                    val searchMorphAnim = remember {
+                                        androidx.compose.animation.core.Animatable(if (activeSelectionDock != null) 1f else 0f)
+                                    }
+                                    LaunchedEffect(activeSelectionDock != null) {
+                                        searchMorphAnim.animateTo(
+                                            targetValue = if (activeSelectionDock != null) 1f else 0f,
+                                            animationSpec = androidx.compose.animation.core.tween(
+                                                durationMillis = 360,
+                                                easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                            ),
+                                        )
+                                    }
+                                    val showSearchPill by remember {
+                                        androidx.compose.runtime.derivedStateOf { searchMorphAnim.value < 0.99f }
+                                    }
 
                                     Box(
                                         modifier = Modifier.fillMaxWidth(),
@@ -745,17 +793,19 @@ private fun MainShell(
                                             itemMinWidthOverride = tabMinWidth,
                                             selectionDock = activeSelectionDock,
                                             expandedWidth = dockMaxWidth,
+                                            expandAlignment = Alignment.BottomStart,
                                             modifier = Modifier.align(Alignment.BottomStart),
                                         )
 
-                                        // Search Pill (Right -> slides left, shrinks & fades out)
-                                        if (searchMorph < 0.99f) {
+                                        // Search Pill (Right -> slides left, shrinks & fades out on GPU with zero recomposition)
+                                        if (showSearchPill) {
                                             val isSearchSelected = current == Destination.Search
                                             val surfaceOpacity = com.gorilla.gallery.ui.theme.LocalTrueLiquidGlassSurfaceOpacity.current
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
                                                     .graphicsLayer {
+                                                        val searchMorph = searchMorphAnim.value
                                                         translationX = -48.dp.toPx() * searchMorph
                                                         val s = 1f - 0.7f * searchMorph
                                                         scaleX = s
@@ -805,6 +855,7 @@ private fun MainShell(
                     },
                 )
             }
+            dockMorphOverlayState.value?.invoke()
         } // Box
     } // CompositionLocalProvider
 } // MainShell

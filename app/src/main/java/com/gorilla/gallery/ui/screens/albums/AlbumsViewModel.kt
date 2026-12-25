@@ -158,6 +158,17 @@ class AlbumsViewModel(private val container: AppContainer) : ViewModel() {
     fun deleteAlbumEntry(album: Album) {
         container.albumRepository.deleteAlbumEntry(album)
         unpinAlbum(album)
+        if (album.relativePath.isNotBlank()) {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.delay(500)
+                runCatching {
+                    val dir = java.io.File("/storage/emulated/0/${album.relativePath.trim().trimEnd('/')}")
+                    if (dir.isDirectory && dir.list()?.isEmpty() == true) {
+                        dir.delete()
+                    }
+                }
+            }
+        }
     }
 
     private fun unpinAlbum(album: Album) {

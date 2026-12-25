@@ -159,22 +159,32 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             }
         }
         // Sweep expired trash on launch.
-        viewModelScope.launch { trashRepo.emptyExpired() }
+        viewModelScope.launch { runCatching { trashRepo.emptyExpired() } }
     }
 
     fun updateDarkTheme(dark: Boolean) { isDark = dark }
 
     // ---- Permission / scanning -----------------------------------------------
 
-    private var started = false
+    private var permissionGranted = false
+    private var initialScanRunning = false
+    private var initialScanDone = false
     fun onPermissionResult(granted: Boolean) {
-        if (!granted || started) return
-        started = true
+        if (!granted || initialScanRunning || initialScanDone) return
+        permissionGranted = true
+        initialScanRunning = true
         viewModelScope.launch {
-            com.gorilla.gallery.data.service.NewMediaJobService.scheduleJob(container.context)
-            mediaRepo.scan()
-            mediaRepo.startObserving()
-            ImageLabelingWorker.enqueue(container.context)
+            try {
+                runCatching { com.gorilla.gallery.data.service.NewMediaJobService.scheduleJob(container.context) }
+                val scanSucceeded = runCatching { mediaRepo.scan() }.isSuccess
+                if (scanSucceeded) {
+                    initialScanDone = true
+                }
+                runCatching { mediaRepo.startObserving() }
+                runCatching { ImageLabelingWorker.enqueue(container.context) }
+            } finally {
+                initialScanRunning = false
+            }
         }
     }
 
@@ -183,20 +193,29 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         secureRepo.onAppResumed(gapMs)
         // Catch media captured while we were backgrounded (e.g. in the camera app), which the
         // ContentObserver may have missed while our process was frozen. Only after the first scan
-        // has run, so cold start doesn't scan twice.
-        if (started) mediaRepo.refreshNow()
+        // has run, so cold start doesn't scan twice; if the first scan failed, retry it.
+        if (initialScanDone) {
+            mediaRepo.refreshNow()
+        } else if (permissionGranted) {
+            onPermissionResult(true)
+        }
     }
 
     // ---- Dynamic palette ------------------------------------------------------
 
     private val _focusedItem = MutableStateFlow<MediaItem?>(null)
     val focusedItem: StateFlow<MediaItem?> = _focusedItem.asStateFlow()
+    private var paletteJob: kotlinx.coroutines.Job? = null
+    private var lastPaletteUri: Uri? = null
 
     /** Extract the current photo's palette → drives the reactive background + ADAPTIVE accent. */
-    fun onPhotoFocused(item: MediaItem, delayPaletteMs: Long = 350L) {
+    fun onPhotoFocused(item: MediaItem, delayPaletteMs: Long = 520L) {
         _focusedItem.value = item
         if (settings.value.accent != com.gorilla.gallery.data.settings.AccentChoice.ADAPTIVE) return
-        viewModelScope.launch(Dispatchers.IO) {
+        if (lastPaletteUri == item.uri && paletteJob?.isActive == true) return
+        paletteJob?.cancel()
+        lastPaletteUri = item.uri
+        paletteJob = viewModelScope.launch(Dispatchers.IO) {
             if (delayPaletteMs > 0) {
                 kotlinx.coroutines.delay(delayPaletteMs)
             }
@@ -210,6 +229,9 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
 
     /** Reset to the default muted fallback (e.g. when leaving the viewer). */
     fun resetPalette() {
+        paletteJob?.cancel()
+        paletteJob = null
+        lastPaletteUri = null
         if (settings.value.accent != com.gorilla.gallery.data.settings.AccentChoice.ADAPTIVE) return
         val defaultDynamic = DynamicColors(accent = settings.value.accent.resolve(isDark, container.context))
         if (_dynamicColors.value != defaultDynamic) {
@@ -292,7 +314,8 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                         _pendingConsent.tryEmit(ConsentRequest.Trash(prep.sender, prep.mediaIds, prep.trashIds))
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        val handled = cleanupMissingOrFileUris(items)
+                        // Never delete existing originals on disk when moving to Trash failed/rolled back.
+                        val handled = cleanupMissingOnly(items)
                         onResult?.invoke(handled)
                     }
                 }
@@ -323,6 +346,26 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Drop already-missing phantom MediaStore rows without touching any existing file on disk. */
+    private suspend fun cleanupMissingOnly(items: List<MediaItem>): Boolean = withContext(Dispatchers.IO) {
+        val droppedIds = ArrayList<Long>()
+        for (item in items) {
+            val isMissing = runCatching {
+                container.context.contentResolver.openFileDescriptor(item.uri, "r")?.use { false } ?: true
+            }.getOrDefault(true)
+            if (isMissing) {
+                runCatching { container.context.contentResolver.delete(item.uri, null, null) }
+                droppedIds += item.id
+            }
+        }
+        if (droppedIds.isNotEmpty()) {
+            mediaRepo.dropCached(droppedIds)
+            true
+        } else {
+            false
+        }
+    }
+
     private suspend fun cleanupMissingOrFileUris(items: List<MediaItem>): Boolean = withContext(Dispatchers.IO) {
         val droppedIds = ArrayList<Long>()
         for (item in items) {
@@ -331,11 +374,17 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             }.getOrDefault(true)
             val isFilesUri = item.uri.toString().contains("/file/")
             if (isMissing || isFilesUri) {
-                runCatching { container.context.contentResolver.delete(item.uri, null, null) }
-                if (item.absolutePath.isNotBlank()) {
-                    runCatching { File(item.absolutePath).delete() }
+                val deletedRows = runCatching {
+                    container.context.contentResolver.delete(item.uri, null, null)
+                }.getOrDefault(0)
+                val fileDeleted = if (item.absolutePath.isNotBlank()) {
+                    runCatching { File(item.absolutePath).delete() }.getOrDefault(false)
+                } else {
+                    false
                 }
-                droppedIds += item.id
+                if (isMissing || deletedRows > 0 || fileDeleted) {
+                    droppedIds += item.id
+                }
             }
         }
         if (droppedIds.isNotEmpty()) {
@@ -375,7 +424,8 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                     )
                 } catch (e: Exception) {
                     e.printStackTrace()
-                    cleanupMissingOrFileUris(items)
+                    // Never delete existing originals on disk when moving to Secure Folder failed/rolled back.
+                    cleanupMissingOnly(items)
                 }
             }
         }
@@ -594,16 +644,42 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
 
     /** Move the file into [targetRelativePath]. Falls back to a consent grant when required. */
     fun moveToAlbum(item: MediaItem, targetRelativePath: String) {
+        val albumLabel = targetRelativePath.trimEnd('/').substringAfterLast('/').ifBlank { targetRelativePath }
         viewModelScope.launch(Dispatchers.IO) {
             performWrite(
                 okMsg = container.context.getString(
-                    com.gorilla.gallery.R.string.toast_album_moved,
-                    1,
-                    targetRelativePath.trimEnd('/').substringAfterLast('/'),
+                    com.gorilla.gallery.R.string.toast_album_moved_one,
+                    albumLabel,
                 ),
                 failMsg = container.context.getString(R.string.toast_move_failed), 
-                op = { mediaRepo.tryMove(item.uri, targetRelativePath) },
+                op = { mediaRepo.tryMoveBatch(listOf(item), targetRelativePath) },
                 onSuccess = { mediaRepo.refreshItem(item.id) }
+            )
+        }
+    }
+
+    /** Move multiple files into [targetRelativePath]. Requests a single batch consent grant when required. */
+    fun moveToAlbum(items: List<MediaItem>, targetRelativePath: String) {
+        if (items.isEmpty()) return
+        val albumLabel = targetRelativePath.trimEnd('/').substringAfterLast('/').ifBlank { targetRelativePath }
+        viewModelScope.launch(Dispatchers.IO) {
+            val okMsg = if (items.size == 1) {
+                container.context.getString(
+                    com.gorilla.gallery.R.string.toast_album_moved_one,
+                    albumLabel,
+                )
+            } else {
+                container.context.getString(
+                    com.gorilla.gallery.R.string.toast_album_moved,
+                    items.size,
+                    albumLabel,
+                )
+            }
+            performWrite(
+                okMsg = okMsg,
+                failMsg = container.context.getString(R.string.toast_move_failed),
+                op = { mediaRepo.tryMoveBatch(items, targetRelativePath) },
+                onSuccess = { items.forEach { mediaRepo.refreshItem(it.id) } },
             )
         }
     }
@@ -759,23 +835,46 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
 
     /** Distinct device folders for the viewer's "Move to…" picker. */
     val deviceFolders: StateFlow<List<Pair<String, String>>> =
-        mediaRepo.items
-            .map { mediaRepo.foldersFrom(it) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        kotlinx.coroutines.flow.combine(mediaRepo.items, container.albumRepository.hiddenAlbumKeys) { items, deletedKeys ->
+            mediaRepo.foldersFrom(items).filterNot { (_, relPath) ->
+                relPath.trim().trimEnd('/').lowercase() in deletedKeys
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun unlockSecure() = secureRepo.unlock()
     fun lockSecure() = secureRepo.lock()
     fun verifyPin(pin: String): Boolean = settingsRepo.verifyPin(pin, settings.value)
 
     /** Editor overwrite path: hold the bitmap and request write consent. */
-    fun requestOverwrite(uri: Uri, bitmap: Bitmap, onDone: (() -> Unit)? = null) {
+    fun requestOverwrite(uri: Uri, bitmap: Bitmap, onDone: ((Boolean) -> Unit)? = null) {
+        val sender = try {
+            editorRepo.createOverwriteRequest(uri)
+        } catch (e: Exception) {
+            showSnackbar.tryEmit(container.context.getString(R.string.toast_overwrite_failed, e.message ?: "unknown"))
+            onDone?.invoke(false)
+            return
+        }
         pendingOverwriteBitmap = bitmap
-        pendingOverwriteCallback = onDone
-        _pendingConsent.tryEmit(ConsentRequest.Overwrite(editorRepo.createOverwriteRequest(uri)))
         pendingOverwriteUri = uri
+        pendingOverwriteCallback = onDone
+        _pendingConsent.tryEmit(ConsentRequest.Overwrite(sender))
     }
+
+    /** Request scoped-storage write consent for [uris] (e.g. overwriting a video on Android 11+). */
+    fun requestWriteConsent(uris: List<Uri>, onResult: (Boolean) -> Unit) {
+        val sender = runCatching { mediaRepo.createWriteRequest(uris) }.getOrNull()
+        if (sender == null) {
+            onResult(false)
+            return
+        }
+        pendingWriteAction = null
+        pendingWriteCallback = onResult
+        _pendingConsent.tryEmit(ConsentRequest.Write(sender))
+    }
+
     private var pendingOverwriteUri: Uri? = null
-    private var pendingOverwriteCallback: (() -> Unit)? = null
+    private var pendingOverwriteCallback: ((Boolean) -> Unit)? = null
+    private var pendingWriteCallback: ((Boolean) -> Unit)? = null
 
     /** Reported back by MainActivity after the system dialog resolves. */
     fun onConsentResult(request: ConsentRequest, approved: Boolean) {
@@ -784,94 +883,122 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 is ConsentRequest.Trash -> {
                     val cb = pendingTrashCallback
                     pendingTrashCallback = null
-                    if (approved) {
-                        trashRepo.onTrashConfirmed(request.mediaIds)
-                        if (!settings.value.skipConfirmationsAndToasts) {
-                            val count = request.mediaIds.size
-                            val msg = if (request.trashIds.isEmpty()) {
-                                if (count == 1) container.context.getString(R.string.toast_deleted_permanently_single)
-                                else container.context.getString(R.string.toast_deleted_permanently_multi, count)
-                            } else {
-                                if (count == 1) container.context.getString(R.string.toast_moved_to_trash_single)
-                                else container.context.getString(R.string.toast_moved_to_trash_multi, count)
+                    try {
+                        if (approved) {
+                            trashRepo.onTrashConfirmed(request.mediaIds)
+                            if (!settings.value.skipConfirmationsAndToasts) {
+                                val count = request.mediaIds.size
+                                val msg = if (request.trashIds.isEmpty()) {
+                                    if (count == 1) container.context.getString(R.string.toast_deleted_permanently_single)
+                                    else container.context.getString(R.string.toast_deleted_permanently_multi, count)
+                                } else {
+                                    if (count == 1) container.context.getString(R.string.toast_moved_to_trash_single)
+                                    else container.context.getString(R.string.toast_moved_to_trash_multi, count)
+                                }
+                                showSnackbar.tryEmit(msg)
                             }
-                            showSnackbar.tryEmit(msg)
-                        }
-                    } else trashRepo.rollback(request.trashIds)
-                    cb?.invoke(approved)
+                        } else trashRepo.rollback(request.trashIds)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    } finally {
+                        cb?.invoke(approved)
+                    }
                 }
 
                 is ConsentRequest.Delete ->
-                    if (approved) {
-                        mediaRepo.dropCached(request.mediaIds)
-                        if (!settings.value.skipConfirmationsAndToasts) {
-                            val count = request.mediaIds.size
-                            val msg = if (count == 1) container.context.getString(R.string.toast_deleted_permanently_single)
-                            else container.context.getString(R.string.toast_deleted_permanently_multi, count)
-                            showSnackbar.tryEmit(msg)
+                    runCatching {
+                        if (approved) {
+                            mediaRepo.dropCached(request.mediaIds)
+                            if (!settings.value.skipConfirmationsAndToasts) {
+                                val count = request.mediaIds.size
+                                val msg = if (count == 1) container.context.getString(R.string.toast_deleted_permanently_single)
+                                else container.context.getString(R.string.toast_deleted_permanently_multi, count)
+                                showSnackbar.tryEmit(msg)
+                            }
                         }
                     }
 
                 is ConsentRequest.SecureIn ->
-                    if (approved) {
-                        secureRepo.onMoveInConfirmed(request.mediaIds, request.originalUris)
-                        if (!settings.value.skipConfirmationsAndToasts) {
-                            val count = request.mediaIds.size
-                            val msg = if (count == 1) container.context.getString(R.string.toast_moved_to_secure_single)
-                            else container.context.getString(R.string.toast_moved_to_secure_multi, count)
-                            showSnackbar.tryEmit(msg)
-                        }
-                    } else secureRepo.rollback(request.secureIds)
+                    runCatching {
+                        if (approved) {
+                            secureRepo.onMoveInConfirmed(request.mediaIds, request.originalUris)
+                            if (!settings.value.skipConfirmationsAndToasts) {
+                                val count = request.mediaIds.size
+                                val msg = if (count == 1) container.context.getString(R.string.toast_moved_to_secure_single)
+                                else container.context.getString(R.string.toast_moved_to_secure_multi, count)
+                                showSnackbar.tryEmit(msg)
+                            }
+                        } else secureRepo.rollback(request.secureIds)
+                    }
 
                 is ConsentRequest.Overwrite -> {
                     val uri = pendingOverwriteUri
                     val bmp = pendingOverwriteBitmap
                     val cb = pendingOverwriteCallback
-                    if (approved && uri != null && bmp != null) {
-                        editorRepo.overwrite(uri, bmp)
-                        val id = uri.lastPathSegment?.toLongOrNull()
-                        if (id != null) {
-                            container.thumbnailRepository.putDirect(id, bmp, 0L)
-                        }
-                        val currentItem = mediaRepo.items.value.firstOrNull { it.uri == uri }
-                        if (currentItem != null) {
-                            container.thumbnailRepository.putDirect(currentItem.id, bmp, currentItem.dateModifiedSec)
-                        }
-                        container.mediaRepository.scan()
-                        refreshTrigger++
-                        
-                        val modified = System.currentTimeMillis() / 1000
-                        val req1 = coil.request.ImageRequest.Builder(container.context)
-                            .data(uri)
-                            .setParameter("date_modified", modified)
-                            .memoryCacheKey("${uri}_${modified}_${refreshTrigger}")
-                            .diskCacheKey("${uri}_${modified}_${refreshTrigger}")
-                            .build()
-                        coil.Coil.imageLoader(container.context).execute(req1)
-
-                        if (currentItem != null) {
-                            val req2 = coil.request.ImageRequest.Builder(container.context)
+                    var succeeded = false
+                    try {
+                        if (approved && uri != null && bmp != null) {
+                            val currentItem = mediaRepo.allItems.value.firstOrNull { it.uri == uri }
+                            val preservedDateMs = currentItem?.dateTakenMs
+                            editorRepo.overwrite(uri, bmp, preservedDateMs, currentItem?.absolutePath)
+                            val id = currentItem?.id ?: uri.lastPathSegment?.toLongOrNull()
+                            if (id != null && preservedDateMs != null && preservedDateMs > 0L) {
+                                container.mediaRepository.preserveDateTaken(id, preservedDateMs)
+                            }
+                            if (id != null) {
+                                container.thumbnailRepository.putDirect(id, bmp, 0L)
+                            }
+                            if (currentItem != null) {
+                                container.thumbnailRepository.putDirect(currentItem.id, bmp, currentItem.dateModifiedSec)
+                            }
+                            container.mediaRepository.scan()
+                            refreshTrigger++
+                            
+                            val modified = System.currentTimeMillis() / 1000
+                            val req1 = coil.request.ImageRequest.Builder(container.context)
                                 .data(uri)
-                                .setParameter("date_modified", currentItem.dateModifiedSec)
-                                .memoryCacheKey("${uri}_${currentItem.dateModifiedSec}_${refreshTrigger}")
-                                .diskCacheKey("${uri}_${currentItem.dateModifiedSec}_${refreshTrigger}")
+                                .setParameter("date_modified", modified)
+                                .memoryCacheKey("${uri}_${modified}_${refreshTrigger}")
+                                .diskCacheKey("${uri}_${modified}_${refreshTrigger}")
                                 .build()
-                            coil.Coil.imageLoader(container.context).execute(req2)
+                            coil.Coil.imageLoader(container.context).execute(req1)
+
+                            if (currentItem != null) {
+                                val req2 = coil.request.ImageRequest.Builder(container.context)
+                                    .data(uri)
+                                    .setParameter("date_modified", currentItem.dateModifiedSec)
+                                    .memoryCacheKey("${uri}_${currentItem.dateModifiedSec}_${refreshTrigger}")
+                                    .diskCacheKey("${uri}_${currentItem.dateModifiedSec}_${refreshTrigger}")
+                                    .build()
+                                coil.Coil.imageLoader(container.context).execute(req2)
+                            }
+                            
+                            kotlinx.coroutines.delay(150)
+                            showSnackbar.tryEmit(container.context.getString(R.string.toast_photo_saved))
+                            succeeded = true
                         }
-                        
-                        kotlinx.coroutines.delay(150)
-                        showSnackbar.tryEmit(container.context.getString(R.string.toast_photo_saved))
+                    } catch (e: Exception) {
+                        showSnackbar.tryEmit(container.context.getString(R.string.toast_overwrite_failed, e.message ?: "unknown"))
+                    } finally {
+                        pendingOverwriteBitmap = null
+                        pendingOverwriteUri = null
+                        pendingOverwriteCallback = null
+                        cb?.invoke(succeeded)
                     }
-                    pendingOverwriteBitmap = null
-                    pendingOverwriteUri = null
-                    pendingOverwriteCallback = null
-                    cb?.invoke()
                 }
 
                 is ConsentRequest.Write -> {
                     val action = pendingWriteAction
+                    val cb = pendingWriteCallback
                     pendingWriteAction = null
-                    if (approved) action?.invoke()
+                    pendingWriteCallback = null
+                    try {
+                        if (approved) action?.invoke()
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    } finally {
+                        cb?.invoke(approved)
+                    }
                 }
             }
         }

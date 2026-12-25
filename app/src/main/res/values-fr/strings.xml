@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Photos</string>
+    <string name="nav_photos">Bibliothèque</string>
     <string name="nav_albums">Albums</string>
     <string name="nav_search">Recherche</string>
     <string name="nav_settings">Paramètres</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Aucune photo pour le moment</string>
     <string name="timeline_no_photos_subtitle">Prenez une photo ou importez des médias pour donner vie à votre chronologie.</string>
-    <string name="timeline_header_photos">Photos</string>
+    <string name="timeline_header_photos">Bibliothèque</string>
     <string name="timeline_count_photos_videos">%1$s Photos, %2$s Vidéos</string>
     <string name="action_import">Importer</string>
     <string name="dialog_delete_title_single">Supprimer l\'élément ?</string>
@@ -60,7 +60,12 @@
     <string name="action_create">Créer</string>
     <string name="dialog_delete_album_title">Supprimer l\'album</string>
     <string name="dialog_delete_album_message">Voulez-vous vraiment retirer \"%1$s\" des albums ? Vos photos et vidéos ne seront pas supprimées.</string>
-    <string name="action_move_album">Déplacer vers l\'album</string>
+    <string name="dialog_delete_album_empty_message">Voulez-vous vraiment supprimer l\'album vide « %1$s » ?</string>
+    <string name="dialog_delete_album_trash_one">Supprimer « %1$s » et déplacer son élément vers la corbeille ?</string>
+    <string name="dialog_delete_album_trash_many">Supprimer « %1$s » et déplacer ses %2$d éléments vers la corbeille ?</string>
+    <string name="dialog_delete_album_permanent_one">Supprimer définitivement « %1$s » et son élément ? Cette action est irréversible.</string>
+    <string name="dialog_delete_album_permanent_many">Supprimer définitivement « %1$s » et ses %2$d éléments ? Cette action est irréversible.</string>
+    <string name="action_move_album">Déplacer %1$s</string>
     <string name="action_move_up">Monter</string>
     <string name="action_move_down">Descendre</string>
     <string name="action_rename">Renommer</string>
@@ -69,7 +74,7 @@
     <string name="dialog_name_hint">Nom</string>
     <string name="toast_album_created">« %1$s » créé</string>
     <string name="toast_album_deleted">« %1$s » supprimé</string>
-    <string name="toast_album_moved">%1$d élément(s) déplacé(s) vers %2$s</string>
+    <string name="toast_album_moved">%1$d éléments déplacés vers %2$s</string>
     <string name="toast_album_reordered">Album déplacé</string>
     <string name="toast_album_renamed">Renommé en %1$s</string>
     <string name="album_empty_title">Album vide</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">CORBEILLE</string>
     <string name="action_empty_trash">Vider la corbeille</string>
     <string name="dialog_empty_trash_title">Vider la corbeille ?</string>
-    <string name="dialog_empty_trash_message">Supprimer définitivement %1$d élément(s) ? Cette action est irréversible.</string>
+    <string name="dialog_empty_trash_message">Supprimer définitivement %1$d éléments ? Cette action est irréversible.</string>
     <string name="dialog_empty_trash_confirm">Vider la corbeille</string>
 
     <!-- Favorites Screen -->
@@ -194,7 +199,7 @@
     <string name="metadata_time">Heure</string>
     <string name="metadata_pick_date">Choisir la date</string>
     <string name="metadata_pick_time">Choisir l\'heure</string>
-    <string name="metadata_search_loc_hint">Rechercher un lieu (ex. Paris, Tour Eiffel)</string>
+    <string name="metadata_search_loc_hint">Rechercher un lieu</string>
     <string name="metadata_selected_coords">Sélectionné : %1$s, %2$s</string>
     <string name="metadata_no_results">Aucun résultat trouvé.</string>
     <string name="metadata_search_failed">Échec de la recherche. Vérifiez votre connexion.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Faire glisser la barre inférieure hors de la vue lors du défilement vers le bas</string>
     <string name="setting_album_filter_row">Afficher la barre de filtres d\'album</string>
     <string name="setting_album_filter_row_desc">Afficher les filtres Tous les médias, Photos et Vidéos dans les albums</string>
+    <string name="setting_frosted_top_header">En-tête supérieur givré</string>
+    <string name="setting_frosted_top_header_desc">Flouter doucement les photos qui défilent derrière les en-têtes de la galerie et des albums</string>
     <string name="setting_secure_folder">Dossier Sécurisé</string>
     <string name="setting_secure_folder_desc">Protéger les photos avec la biométrie ou un code PIN</string>
     <string name="setting_change_pin">Modifier le code PIN du Dossier Sécurisé</string>
@@ -461,7 +468,7 @@
     <string name="toast_removed_from_favorites_multi">%1$d éléments retirés des favoris</string>
     <string name="action_select_all">Tout sélectionner</string>
     <string name="action_deselect_all">Tout désélectionner</string>
-    <string name="selection_count">%1$d sélectionné(s)</string>
+    <string name="selection_count">%1$d sélectionnés</string>
     <string name="color_picker_title">Choisir une couleur</string>
     <string name="action_ok">OK</string>
     <string name="header_back">Retour</string>
@@ -479,4 +486,26 @@
     <string name="setting_hidden_folders_count_one">1 dossier masqué</string>
     <string name="setting_hidden_folders_count_other">%1$d dossiers masqués</string>
     <string name="hidden_folders_empty">Aucun dossier trouvé sur cet appareil</string>
+    <string name="metadata_search_loc_placeholder">ex. Paris, Tour Eiffel</string>
+    <string name="info_path">Chemin</string>
+    <string name="info_date">Date</string>
+    <string name="info_file_info">Infos du fichier</string>
+    <string name="info_picture_info">Infos de l\'image</string>
+    <string name="info_location">Lieu</string>
+    <string name="info_copy_path">Copier le chemin</string>
+    <string name="info_google_lens">Google Lens</string>
+    <string name="action_move">Déplacer</string>
+    <string name="move_title_single">Déplacer 1 élément</string>
+    <string name="move_title_multi">Déplacer %1$d éléments</string>
+    <string name="move_subtitle">Choisissez une destination</string>
+    <string name="move_new_album">Nouvel album</string>
+    <string name="move_album_name_hint">Nom de l\'album</string>
+    <string name="move_album_current">Actuel</string>
+    <string name="move_item_count_single">1 élément</string>
+    <string name="move_item_count_multi">%1$d éléments</string>
+    <string name="move_select_album">Sélectionner un album</string>
+    <string name="move_confirm_single">Déplacer vers %1$s</string>
+    <string name="move_confirm_multi">Déplacer %1$d vers %2$s</string>
+    <string name="toast_album_moved_one">1 élément déplacé vers %1$s</string>
+    <string name="dialog_empty_trash_message_one">Supprimer définitivement 1 élément ? Cette action est irréversible.</string>
 </resources>

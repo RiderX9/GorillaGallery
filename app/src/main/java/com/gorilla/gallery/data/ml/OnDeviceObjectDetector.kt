@@ -30,21 +30,31 @@ class OnDeviceObjectDetector(
     suspend fun detect(uri: Uri): List<DetectedObjectResult> {
         val bitmap = decodeSampledBitmap(context, uri, MAX_OBJECT_BITMAP_SIZE)
             ?: return emptyList()
-        return try {
+        // Recycle only after ML Kit's native task completes to avoid native unlockPixels SIGABRT on cancel.
+        var listenerAttached = false
+        val task = try {
             val image = InputImage.fromBitmap(bitmap, 0)
-            val objects = detector.process(image).await()
-            objects.flatMap { obj ->
-                obj.labels.map { label ->
-                    DetectedObjectResult(
-                        label = label.text.lowercase(),
-                        confidence = label.confidence,
-                        boundingBox = obj.boundingBox,
-                    )
-                }
-            }.filter { it.confidence >= MIN_CONFIDENCE }
-        } finally {
-            bitmap.recycle()
+            detector.process(image).addOnCompleteListener {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }.also { listenerAttached = true }
+        } catch (t: Throwable) {
+            if (!listenerAttached && !bitmap.isRecycled) bitmap.recycle()
+            throw t
         }
+        val objects = task.await()
+        return objects.flatMap { obj ->
+            obj.labels.map { label ->
+                DetectedObjectResult(
+                    label = label.text.lowercase(),
+                    confidence = label.confidence,
+                    boundingBox = obj.boundingBox,
+                )
+            }
+        }.filter { it.confidence >= MIN_CONFIDENCE }
+    }
+
+    fun close() {
+        runCatching { detector.close() }
     }
 
     companion object {

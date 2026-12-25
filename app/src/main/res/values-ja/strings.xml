@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">写真</string>
+    <string name="nav_photos">ライブラリ</string>
     <string name="nav_albums">アルバム</string>
     <string name="nav_search">検索</string>
     <string name="nav_settings">設定</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">写真はまだありません</string>
     <string name="timeline_no_photos_subtitle">写真を撮るかメディアをインポートして、タイムラインを作成しましょう。</string>
-    <string name="timeline_header_photos">写真</string>
+    <string name="timeline_header_photos">ライブラリ</string>
     <string name="timeline_count_photos_videos">%1$s 枚の写真、%2$s 本の動画</string>
     <string name="action_import">インポート</string>
     <string name="dialog_delete_title_single">項目を削除しますか？</string>
@@ -60,7 +60,12 @@
     <string name="action_create">作成</string>
     <string name="dialog_delete_album_title">アルバムを削除</string>
     <string name="dialog_delete_album_message">「%1$s」をアルバムから削除してもよろしいですか？写真や動画は削除されません。</string>
-    <string name="action_move_album">アルバムへ移動</string>
+    <string name="dialog_delete_album_empty_message">空のアルバム「%1$s」を削除してもよろしいですか？</string>
+    <string name="dialog_delete_album_trash_one">「%1$s」を削除し、1件の項目をゴミ箱に移動しますか？</string>
+    <string name="dialog_delete_album_trash_many">「%1$s」を削除し、%2$d件の項目をゴミ箱に移動しますか？</string>
+    <string name="dialog_delete_album_permanent_one">「%1$s」と1件の項目を完全に削除しますか？この操作は元に戻せません。</string>
+    <string name="dialog_delete_album_permanent_many">「%1$s」と%2$d件の項目を完全に削除しますか？この操作は元に戻せません。</string>
+    <string name="action_move_album">%1$sを移動</string>
     <string name="action_move_up">上へ移動</string>
     <string name="action_move_down">下へ移動</string>
     <string name="action_rename">名前を変更</string>
@@ -69,7 +74,7 @@
     <string name="dialog_name_hint">名前</string>
     <string name="toast_album_created">「%1$s」を作成しました</string>
     <string name="toast_album_deleted">「%1$s」を削除しました</string>
-    <string name="toast_album_moved">%1$d 件を %2$s に移動しました</string>
+    <string name="toast_album_moved">%1$d件を %2$s に移動しました</string>
     <string name="toast_album_reordered">アルバムを移動しました</string>
     <string name="toast_album_renamed">%1$s に名前を変更しました</string>
     <string name="album_empty_title">空のアルバム</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">ゴミ箱</string>
     <string name="action_empty_trash">ゴミ箱を空にする</string>
     <string name="dialog_empty_trash_title">ゴミ箱を空にしますか？</string>
-    <string name="dialog_empty_trash_message">%1$d 件の項目を完全に削除しますか？この操作は元に戻せません。</string>
+    <string name="dialog_empty_trash_message">%1$d件を完全に削除しますか？この操作は元に戻せません。</string>
     <string name="dialog_empty_trash_confirm">ゴミ箱を空にする</string>
 
     <!-- Favorites Screen -->
@@ -194,7 +199,7 @@
     <string name="metadata_time">時刻</string>
     <string name="metadata_pick_date">日付を選択</string>
     <string name="metadata_pick_time">時刻を選択</string>
-    <string name="metadata_search_loc_hint">場所を検索（例：東京タワー、パリ）</string>
+    <string name="metadata_search_loc_hint">場所を検索</string>
     <string name="metadata_selected_coords">選択座標: %1$s, %2$s</string>
     <string name="metadata_no_results">結果が見つかりませんでした。</string>
     <string name="metadata_search_failed">検索に失敗しました。通信環境を確認してください。</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">写真グリッドを下にスクロールした際に下部バーを隠します</string>
     <string name="setting_album_filter_row">アルバムフィルター行を表示</string>
     <string name="setting_album_filter_row_desc">アルバム内にすべてのメディア、写真、動画のフィルター行を表示します</string>
+    <string name="setting_frosted_top_header">すりガラス風トップヘッダー</string>
+    <string name="setting_frosted_top_header_desc">ギャラリーやアルバムのヘッダー背後にスクロール中の写真を柔らかくぼかします</string>
     <string name="setting_secure_folder">セキュリティフォルダ</string>
     <string name="setting_secure_folder_desc">生体認証またはPINで写真を保護します</string>
     <string name="setting_change_pin">セキュリティフォルダのPINを変更</string>
@@ -479,4 +486,26 @@
     <string name="setting_hidden_folders_count_one">1個のフォルダーを非表示</string>
     <string name="setting_hidden_folders_count_other">%1$d個のフォルダーを非表示</string>
     <string name="hidden_folders_empty">このデバイスにフォルダーが見つかりません</string>
+    <string name="metadata_search_loc_placeholder">例: パリ、エッフェル塔</string>
+    <string name="info_path">パス</string>
+    <string name="info_date">日時</string>
+    <string name="info_file_info">ファイル情報</string>
+    <string name="info_picture_info">写真情報</string>
+    <string name="info_location">場所</string>
+    <string name="info_copy_path">パスをコピー</string>
+    <string name="info_google_lens">Google レンズ</string>
+    <string name="action_move">移動</string>
+    <string name="move_title_single">1件を移動</string>
+    <string name="move_title_multi">%1$d件を移動</string>
+    <string name="move_subtitle">移動先を選択</string>
+    <string name="move_new_album">新しいアルバム</string>
+    <string name="move_album_name_hint">アルバム名</string>
+    <string name="move_album_current">現在</string>
+    <string name="move_item_count_single">1件</string>
+    <string name="move_item_count_multi">%1$d件</string>
+    <string name="move_select_album">アルバムを選択</string>
+    <string name="move_confirm_single">%1$sに移動</string>
+    <string name="move_confirm_multi">%1$d件を%2$sに移動</string>
+    <string name="toast_album_moved_one">1件を %1$s に移動しました</string>
+    <string name="dialog_empty_trash_message_one">1件を完全に削除しますか？この操作は元に戻せません。</string>
 </resources>

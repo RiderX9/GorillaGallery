@@ -5,6 +5,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 
 import android.content.Intent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -57,6 +58,9 @@ fun SettingsScreen(
     var searchQuery by remember { mutableStateOf("") }
     val searchLower = searchQuery.lowercase()
     var showSurfaceOpacityDialog by remember { mutableStateOf(false) }
+    var surfaceOpacityBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var surfaceOpacityCorners by remember { mutableStateOf(com.gorilla.gallery.ui.components.GlassCardCorners(8f, 8f, 8f, 8f)) }
+    var hideSurfaceOpacityCard by remember { mutableStateOf(false) }
     
     val context = LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -151,6 +155,9 @@ fun SettingsScreen(
                             title = surfaceOpacityTitle,
                             subtitle = surfaceOpacityDesc,
                             icon = Icons.Rounded.Opacity,
+                            hidden = hideSurfaceOpacityCard,
+                            onBoundsChanged = { surfaceOpacityBounds = it },
+                            onCornersChanged = { surfaceOpacityCorners = it },
                             onClick = { showSurfaceOpacityDialog = true }
                         )
                     )
@@ -314,17 +321,16 @@ fun SettingsScreen(
         if (showSurfaceOpacityDialog) {
             var tempValue by remember { mutableFloatStateOf(settings.surfaceOpacity) }
             var pendingOpacity by remember { mutableStateOf<Float?>(null) }
-            com.gorilla.gallery.ui.components.GlassCustomDialog(
-                onDismissRequest = {
-                    pendingOpacity?.let { vm.setSurfaceOpacity(it) }
-                    pendingOpacity = null
-                    showSurfaceOpacityDialog = false
-                }
-            ) {
-                val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
+            val onOpacityDismissRequest: () -> Unit = {
+                pendingOpacity?.let { vm.setSurfaceOpacity(it) }
+                pendingOpacity = null
+                hideSurfaceOpacityCard = false
+                showSurfaceOpacityDialog = false
+            }
+            val opacityContent: @Composable (dismiss: (() -> Unit)?) -> Unit = { dismissDialog ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(28.dp)
+                    modifier = Modifier.width(300.dp).padding(28.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.setting_surface_opacity),
@@ -358,7 +364,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.weight(1f))
                         com.gorilla.gallery.ui.components.DialogPillButton(
                             text = stringResource(R.string.dialog_cancel),
-                            onClick = { dismissDialog?.invoke() ?: run { showSurfaceOpacityDialog = false } }
+                            onClick = { dismissDialog?.invoke() ?: onOpacityDismissRequest() }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         com.gorilla.gallery.ui.components.DialogPillButton(
@@ -367,12 +373,44 @@ fun SettingsScreen(
                                 pendingOpacity = tempValue
                                 dismissDialog?.invoke() ?: run {
                                     vm.setSurfaceOpacity(tempValue)
+                                    hideSurfaceOpacityCard = false
                                     showSurfaceOpacityDialog = false
                                 }
                             },
                             isPrimary = true
                         )
                     }
+                }
+            }
+            val anchor = surfaceOpacityBounds
+            if (anchor != null) {
+                com.gorilla.gallery.ui.components.MorphingGlassDialog(
+                    anchorBounds = anchor,
+                    onDismissRequest = onOpacityDismissRequest,
+                    startTopStartDp = surfaceOpacityCorners.topStartDp,
+                    startTopEndDp = surfaceOpacityCorners.topEndDp,
+                    startBottomEndDp = surfaceOpacityCorners.bottomEndDp,
+                    startBottomStartDp = surfaceOpacityCorners.bottomStartDp,
+                    endCornerDp = 28f,
+                    pillContent = {
+                        com.gorilla.gallery.ui.components.GlassSettingsItemContent(
+                            com.gorilla.gallery.ui.components.GlassSettingsItem(
+                                title = surfaceOpacityTitle,
+                                subtitle = surfaceOpacityDesc,
+                                icon = Icons.Rounded.Opacity,
+                                onClick = {},
+                            )
+                        )
+                    },
+                    onPillHiddenChange = { hideSurfaceOpacityCard = it },
+                ) { dismiss ->
+                    opacityContent(dismiss)
+                }
+            } else {
+                com.gorilla.gallery.ui.components.GlassCustomDialog(
+                    onDismissRequest = onOpacityDismissRequest
+                ) {
+                    opacityContent(com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current)
                 }
             }
         }
@@ -400,6 +438,8 @@ private fun GeneralSection(app: AppViewModel, settings: AppSettings, vm: Setting
     val autohideDesc = stringResource(R.string.setting_autohide_bar_desc)
     val albumFilterRowTitle = stringResource(R.string.setting_album_filter_row)
     val albumFilterRowDesc = stringResource(R.string.setting_album_filter_row_desc)
+    val frostedTopHeaderTitle = stringResource(R.string.setting_frosted_top_header)
+    val frostedTopHeaderDesc = stringResource(R.string.setting_frosted_top_header_desc)
     val hiddenFoldersTitle = stringResource(R.string.setting_hidden_folders)
     val hiddenFoldersDesc = when (excludedFolders.size) {
         0 -> stringResource(R.string.setting_hidden_folders_desc)
@@ -546,6 +586,22 @@ private fun GeneralSection(app: AppViewModel, settings: AppSettings, vm: Setting
             )
         }
 
+        if (matchesSettingsQuery(searchLower, "frosted top header blur bar gallery albums", frostedTopHeaderTitle, frostedTopHeaderDesc)) {
+            add(
+                GlassSettingsItem(
+                    title = frostedTopHeaderTitle,
+                    subtitle = frostedTopHeaderDesc,
+                    icon = androidx.compose.material.icons.Icons.Rounded.BlurOn,
+                    trailingContent = {
+                        androidx.compose.material3.Switch(
+                            checked = settings.frostedTopHeader,
+                            onCheckedChange = { vm.setFrostedTopHeader(it) }
+                        )
+                    }
+                )
+            )
+        }
+
         if (matchesSettingsQuery(searchLower, "hidden folders blacklist exclude hide unhide albums", hiddenFoldersTitle, hiddenFoldersDesc)) {
             add(
                 GlassSettingsItem(
@@ -652,7 +708,10 @@ private fun GeneralSection(app: AppViewModel, settings: AppSettings, vm: Setting
 @Composable
 private fun PrivacySection(app: AppViewModel, settings: AppSettings, vm: SettingsViewModel, searchLower: String, modifier: Modifier = Modifier) {
     var showSetPin by remember { mutableStateOf(false) }
-    var showVerifyCurrentPin by remember { mutableStateOf(false) }
+    var changePinStep by remember { mutableStateOf<String?>(null) } // "verify" | "set" | null
+    var changePinBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var changePinCorners by remember { mutableStateOf(com.gorilla.gallery.ui.components.GlassCardCorners(8f, 8f, 22f, 22f)) }
+    var hideChangePinCard by remember { mutableStateOf(false) }
     var enablingAfterPin by remember { mutableStateOf(false) }
     val gateway = com.gorilla.gallery.ui.LocalBiometricGateway.current
     val secureFolderTitle = stringResource(R.string.setting_secure_folder)
@@ -688,13 +747,16 @@ private fun PrivacySection(app: AppViewModel, settings: AppSettings, vm: Setting
                     GlassSettingsItem(
                         title = changePinTitle,
                         icon = Icons.Rounded.Password,
+                        hidden = hideChangePinCard,
+                        onBoundsChanged = { changePinBounds = it },
+                        onCornersChanged = { changePinCorners = it },
                         onClick = {
                             if (settings.biometricUnlock && gateway?.canAuthenticate() == true) {
-                                gateway.authenticate { ok -> if (ok) showSetPin = true }
+                                gateway.authenticate { ok -> if (ok) changePinStep = "set" }
                             } else if (settings.hasPin) {
-                                showVerifyCurrentPin = true
+                                changePinStep = "verify"
                             } else {
-                                showSetPin = true
+                                changePinStep = "set"
                             }
                         }
                     )
@@ -741,58 +803,165 @@ private fun PrivacySection(app: AppViewModel, settings: AppSettings, vm: Setting
         )
     }
 
-    if (showVerifyCurrentPin) {
+    changePinStep?.let { initialStep ->
+        var step by remember(initialStep) { mutableStateOf(initialStep) }
         var currentPin by remember { mutableStateOf("") }
         var pinError by remember { mutableStateOf(false) }
+        var newPin by remember { mutableStateOf("") }
+        var confirmPin by remember { mutableStateOf("") }
+        var pendingPin by remember { mutableStateOf<String?>(null) }
         val accentColor = com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent
         val appColors = com.gorilla.gallery.ui.theme.LocalAppColors.current
-        com.gorilla.gallery.ui.components.GlassCustomDialog(
-            onDismissRequest = { showVerifyCurrentPin = false }
-        ) {
-            val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = stringResource(R.string.setting_change_pin),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = appColors.textPrimary
-                )
-                OutlinedTextField(
-                    value = currentPin,
-                    onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) { currentPin = it; pinError = false } },
-                    label = { Text(stringResource(R.string.pin_label)) },
-                    singleLine = true,
-                    isError = pinError,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword,
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Done,
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (pinError) {
-                    Text(stringResource(R.string.pin_incorrect), color = androidx.compose.ui.graphics.Color(0xFFFF6B6B), style = MaterialTheme.typography.bodySmall)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    com.gorilla.gallery.ui.components.DialogPillButton(
-                        text = stringResource(R.string.dialog_cancel),
-                        onClick = { dismissDialog?.invoke() ?: run { showVerifyCurrentPin = false } }
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    com.gorilla.gallery.ui.components.DialogPillButton(
-                        text = stringResource(R.string.action_unlock),
-                        isPrimary = true,
-                        textColor = accentColor,
-                        onClick = {
-                            if (app.verifyPin(currentPin)) {
-                                showVerifyCurrentPin = false
-                                showSetPin = true
-                            } else {
-                                pinError = true
-                                currentPin = ""
-                            }
+        val onChangePinDismissRequest: () -> Unit = {
+            val toSave = pendingPin
+            pendingPin = null
+            hideChangePinCard = false
+            changePinStep = null
+            if (toSave != null) vm.setPin(toSave)
+        }
+        val pinMorphContent: @Composable (dismiss: (() -> Unit)?) -> Unit = { dismissDialog ->
+            androidx.compose.animation.AnimatedContent(
+                targetState = step,
+                transitionSpec = {
+                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(320)) { it / 3 } +
+                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)))
+                        .togetherWith(
+                            androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(220)) { -it / 3 } +
+                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+                        )
+                },
+                label = "changePinStep",
+            ) { currentStep ->
+                if (currentStep == "verify") {
+                    Column(Modifier.width(300.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = stringResource(R.string.setting_change_pin),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = appColors.textPrimary
+                        )
+                        OutlinedTextField(
+                            value = currentPin,
+                            onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) { currentPin = it; pinError = false } },
+                            label = { Text(stringResource(R.string.pin_label)) },
+                            singleLine = true,
+                            isError = pinError,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (pinError) {
+                            Text(stringResource(R.string.pin_incorrect), color = androidx.compose.ui.graphics.Color(0xFFFF6B6B), style = MaterialTheme.typography.bodySmall)
                         }
-                    )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            com.gorilla.gallery.ui.components.DialogPillButton(
+                                text = stringResource(R.string.dialog_cancel),
+                                onClick = { dismissDialog?.invoke() ?: onChangePinDismissRequest() }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            com.gorilla.gallery.ui.components.DialogPillButton(
+                                text = stringResource(R.string.action_unlock),
+                                isPrimary = true,
+                                textColor = accentColor,
+                                onClick = {
+                                    if (app.verifyPin(currentPin)) {
+                                        step = "set"
+                                    } else {
+                                        pinError = true
+                                        currentPin = ""
+                                    }
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    val valid = newPin.length in 4..8 && newPin == confirmPin
+                    Column(Modifier.width(300.dp).padding(24.dp)) {
+                        Text(
+                            text = stringResource(R.string.dialog_pin_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = appColors.textPrimary
+                        )
+                        OutlinedTextField(
+                            value = newPin,
+                            onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) newPin = it },
+                            label = { Text(stringResource(R.string.dialog_pin_hint)) },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                        )
+                        OutlinedTextField(
+                            value = confirmPin,
+                            onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) confirmPin = it },
+                            label = { Text(stringResource(R.string.dialog_pin_confirm_hint)) },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        )
+                        if (newPin.isNotEmpty() && confirmPin.isNotEmpty() && newPin != confirmPin) {
+                            Text(
+                                text = stringResource(R.string.error_pin_mismatch),
+                                modifier = Modifier.padding(top = 6.dp),
+                                color = androidx.compose.ui.graphics.Color.Red
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            com.gorilla.gallery.ui.components.DialogPillButton(
+                                text = stringResource(R.string.dialog_cancel),
+                                onClick = { dismissDialog?.invoke() ?: onChangePinDismissRequest() }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            com.gorilla.gallery.ui.components.DialogPillButton(
+                                text = stringResource(R.string.action_save),
+                                enabled = valid,
+                                onClick = {
+                                    pendingPin = newPin
+                                    dismissDialog?.invoke() ?: onChangePinDismissRequest()
+                                },
+                                isPrimary = true,
+                                textColor = accentColor
+                            )
+                        }
+                    }
                 }
+            }
+        }
+        val anchor = changePinBounds
+        if (anchor != null) {
+            com.gorilla.gallery.ui.components.MorphingGlassDialog(
+                anchorBounds = anchor,
+                onDismissRequest = onChangePinDismissRequest,
+                startTopStartDp = changePinCorners.topStartDp,
+                startTopEndDp = changePinCorners.topEndDp,
+                startBottomEndDp = changePinCorners.bottomEndDp,
+                startBottomStartDp = changePinCorners.bottomStartDp,
+                endCornerDp = 28f,
+                pillContent = {
+                    com.gorilla.gallery.ui.components.GlassSettingsItemContent(
+                        com.gorilla.gallery.ui.components.GlassSettingsItem(
+                            title = changePinTitle,
+                            icon = Icons.Rounded.Password,
+                            onClick = {},
+                        )
+                    )
+                },
+                onPillHiddenChange = { hideChangePinCard = it },
+                enableStepResize = true,
+            ) { dismiss ->
+                pinMorphContent(dismiss)
+            }
+        } else {
+            com.gorilla.gallery.ui.components.GlassCustomDialog(
+                onDismissRequest = onChangePinDismissRequest
+            ) {
+                pinMorphContent(com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current)
             }
         }
     }
@@ -814,6 +983,9 @@ private fun PrivacySection(app: AppViewModel, settings: AppSettings, vm: Setting
 private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var showLicenses by remember { mutableStateOf(false) }
+    var licensesBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var licensesCorners by remember { mutableStateOf(com.gorilla.gallery.ui.components.GlassCardCorners(8f, 8f, 8f, 8f)) }
+    var hideLicensesCard by remember { mutableStateOf(false) }
     var isChecking by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateVersion by remember { mutableStateOf("") }
@@ -868,6 +1040,9 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                 GlassSettingsItem(
                     title = licensesTitle,
                     icon = Icons.Rounded.Info,
+                    hidden = hideLicensesCard,
+                    onBoundsChanged = { licensesBounds = it },
+                    onCornersChanged = { licensesCorners = it },
                     onClick = { showLicenses = true }
                 )
             )
@@ -926,7 +1101,22 @@ private fun AboutSection(searchLower: String, modifier: Modifier = Modifier) {
                 "Coil — Apache 2.0\n" +
                 "Accompanist — Apache 2.0",
             confirmLabel = stringResource(R.string.action_close),
-            onConfirm = { showLicenses = false }
+            onConfirm = { showLicenses = false },
+            anchorBounds = licensesBounds,
+            startTopStartDp = licensesCorners.topStartDp,
+            startTopEndDp = licensesCorners.topEndDp,
+            startBottomEndDp = licensesCorners.bottomEndDp,
+            startBottomStartDp = licensesCorners.bottomStartDp,
+            pillContent = {
+                com.gorilla.gallery.ui.components.GlassSettingsItemContent(
+                    com.gorilla.gallery.ui.components.GlassSettingsItem(
+                        title = licensesTitle,
+                        icon = Icons.Rounded.Info,
+                        onClick = {},
+                    )
+                )
+            },
+            onPillHiddenChange = { hideLicensesCard = it },
         )
     }
 

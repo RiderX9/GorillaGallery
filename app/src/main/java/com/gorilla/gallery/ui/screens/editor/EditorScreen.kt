@@ -3,6 +3,7 @@ import androidx.compose.foundation.basicMarquee
 
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.IntrinsicSize
 
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -116,6 +118,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.ColorFilter
@@ -218,8 +221,9 @@ fun EditorScreen(
     var previousCropState by remember { mutableStateOf<EditState?>(null) }
     val editUndoStack = remember { ArrayDeque<EditState>() }
     val editRedoStack = remember { ArrayDeque<EditState>() }
-    var confirmOverwrite by remember { mutableStateOf(false) }
     var showSaveOptions by remember { mutableStateOf(false) }
+    var doneButtonBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var hideDoneButton by remember { mutableStateOf(false) }
     var showOriginalPreview by remember { mutableStateOf(false) }
     val saving by vm.saving.collectAsStateWithLifecycle()
     val accent = LocalDynamicColors.current.accent
@@ -379,9 +383,52 @@ fun EditorScreen(
 
     // Live preview colour filter from the same matrix the save bake uses.
     val composeMatrix = remember(edit) { ColorMatrix(EditMatrix.combined(edit).array.copyOf()) }
-    var sharpPreviewBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(workingBmp, edit.sharpness) {
+    // Screen-sized preview bitmap (<=1920px) so GPU/Liquid Glass never blurs a 64MB 4096px texture
+    // during tab switches or picker animations, while workingBmp stays full-res for Save/Overwrite/Crop.
+    var screenPreviewBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(workingBmp) {
         val bmp = workingBmp
+        if (bmp == null) {
+            screenPreviewBitmap = null
+        } else {
+            val maxEdge = maxOf(bmp.width, bmp.height)
+            if (maxEdge <= 1920) {
+                screenPreviewBitmap = bmp
+            } else {
+                screenPreviewBitmap = withContext(Dispatchers.Default) {
+                    val scale = 1920f / maxEdge.toFloat()
+                    val dstW = (bmp.width * scale).toInt().coerceAtLeast(1)
+                    val dstH = (bmp.height * scale).toInt().coerceAtLeast(1)
+                    android.graphics.Bitmap.createScaledBitmap(bmp, dstW, dstH, true)
+                }
+            }
+        }
+    }
+    // Single tiny <=180px thumbnail shared by all FilterChips (avoids 10+ copies of a 4096px texture).
+    var filterThumbImageBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(workingBmp, initialPreviewBitmap) {
+        val src = workingBmp ?: initialPreviewBitmap
+        if (src == null) {
+            filterThumbImageBitmap = null
+        } else {
+            filterThumbImageBitmap = withContext(Dispatchers.Default) {
+                val maxEdge = maxOf(src.width, src.height)
+                val scaled = if (maxEdge <= 180) {
+                    src
+                } else {
+                    val scale = 180f / maxEdge.toFloat()
+                    val dstW = (src.width * scale).toInt().coerceAtLeast(1)
+                    val dstH = (src.height * scale).toInt().coerceAtLeast(1)
+                    android.graphics.Bitmap.createScaledBitmap(src, dstW, dstH, true)
+                }
+                scaled.asImageBitmap()
+            }
+        }
+    }
+    val liveBaseBitmap = screenPreviewBitmap ?: workingBmp
+    var sharpPreviewBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(liveBaseBitmap, edit.sharpness) {
+        val bmp = liveBaseBitmap
         if (bmp == null || edit.sharpness <= 0f) {
             sharpPreviewBitmap = null
         } else {
@@ -392,7 +439,7 @@ fun EditorScreen(
             }
         }
     }
-    val previewBitmap = sharpPreviewBitmap ?: workingBmp
+    val previewBitmap = sharpPreviewBitmap ?: liveBaseBitmap
 
     val isRotatedOdd = ((edit.rotationDeg / 90f).toInt() % 2) != 0
     val itemRotated = item.orientation == 90 || item.orientation == 270
@@ -563,6 +610,7 @@ fun EditorScreen(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxSize()
+                    .graphicsLayer {}
                     .layerBackdrop(editorBackdrop),
                 contentAlignment = Alignment.Center
             ) {
@@ -722,9 +770,10 @@ fun EditorScreen(
 
                             if (showOriginalPreview) {
                                 val originalBmp = initialPreviewBitmap ?: previewBitmap
-                                if (originalBmp != null) {
+                                val originalImageBmp = remember(originalBmp) { originalBmp?.asImageBitmap() }
+                                if (originalImageBmp != null) {
                                     androidx.compose.foundation.Image(
-                                        bitmap = originalBmp.asImageBitmap(),
+                                        bitmap = originalImageBmp,
                                         contentDescription = item.displayName,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize()
@@ -748,10 +797,11 @@ fun EditorScreen(
                                 } else {
                                     initialPreviewBitmap ?: previewBitmap
                                 }
+                                val displayImageBmp = remember(displayBitmap) { displayBitmap?.asImageBitmap() }
 
-                                if (displayBitmap != null) {
+                                if (displayBitmap != null && displayImageBmp != null) {
                                     androidx.compose.foundation.Image(
-                                        bitmap = displayBitmap.asImageBitmap(),
+                                        bitmap = displayImageBmp,
                                         contentDescription = item.displayName,
                                         contentScale = ContentScale.Fit,
                                         colorFilter = ColorFilter.colorMatrix(composeMatrix),
@@ -873,6 +923,8 @@ fun EditorScreen(
                         saving = saving,
                         onCancel = onClose,
                         onDone = { showSaveOptions = true },
+                        onDoneBoundsChanged = { doneButtonBounds = it },
+                        hideDone = hideDoneButton,
                         modifier = Modifier,
                         centerContent = undoRedoPill,
                     )
@@ -881,6 +933,8 @@ fun EditorScreen(
                         saving = saving,
                         onCancel = onClose,
                         onDone = { showSaveOptions = true },
+                        onDoneBoundsChanged = { doneButtonBounds = it },
+                        hideDone = hideDoneButton,
                         modifier = Modifier,
                     )
                     undoRedoPill()
@@ -953,7 +1007,7 @@ fun EditorScreen(
                                                     preset = preset,
                                                     selected = edit.preset == preset,
                                                     imageUri = item.uri,
-                                                    previewBitmap = initialPreviewBitmap ?: previewBitmap,
+                                                    previewImageBitmap = filterThumbImageBitmap,
                                                     onClick = { setEditState(edit.copy(preset = preset)) }
                                                 )
                                             }
@@ -1117,7 +1171,7 @@ fun EditorScreen(
                                                     preset = preset,
                                                     selected = edit.preset == preset,
                                                     imageUri = item.uri,
-                                                    previewBitmap = initialPreviewBitmap ?: previewBitmap,
+                                                    previewImageBitmap = filterThumbImageBitmap,
                                                     onClick = { setEditState(edit.copy(preset = preset)) }
                                                 )
                                             }
@@ -1289,64 +1343,20 @@ fun EditorScreen(
     }
 
     if (showSaveOptions) {
-        var pendingSaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-        GlassCustomDialog(
-            onDismissRequest = {
-                val action = pendingSaveAction
-                pendingSaveAction = null
-                showSaveOptions = false
-                action?.invoke()
-            }
-        ) {
-            val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
-            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.dialog_save_photo_title), style = MaterialTheme.typography.titleLarge, color = DesignTokens.TextPrimary)
-                Text(stringResource(R.string.dialog_save_photo_message), style = MaterialTheme.typography.bodyMedium, color = DesignTokens.TextSecondary, textAlign = TextAlign.Center)
-                
-                Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    androidx.compose.material3.Button(
-                        onClick = {
-                            pendingSaveAction = { vm.saveCopy(app, item, edit) { onClose() } }
-                            dismissDialog?.invoke() ?: run {
-                                showSaveOptions = false
-                                vm.saveCopy(app, item, edit) { onClose() }
-                            }
-                        },
-                        modifier = Modifier.weight(1f).fillMaxHeight().pressScale(scale = 0.92f)
-                    ) {
-                        Text(stringResource(R.string.action_save_copy), textAlign = TextAlign.Center)
-                    }
-
-                    androidx.compose.material3.Button(
-                        onClick = {
-                            pendingSaveAction = { confirmOverwrite = true }
-                            dismissDialog?.invoke() ?: run {
-                                showSaveOptions = false
-                                confirmOverwrite = true
-                            }
-                        },
-                        modifier = Modifier.weight(1f).fillMaxHeight().pressScale(scale = 0.92f),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha=0.2f), contentColor = Color.Red)
-                    ) {
-                        Text(stringResource(R.string.action_overwrite), textAlign = TextAlign.Center)
-                    }
-                }
-            }
-        }
-    }
-
-    if (confirmOverwrite) {
-        GlassAlertDialog(
-            onDismissRequest = { confirmOverwrite = false },
-            title = stringResource(R.string.dialog_overwrite_title),
-            text = stringResource(R.string.dialog_overwrite_message),
-            confirmLabel = stringResource(R.string.action_overwrite),
-            onConfirm = {
-                confirmOverwrite = false
-                vm.overwrite(app, item, edit) { onClose() }
-            },
-            dismissLabel = stringResource(R.string.dialog_cancel),
-            onDismiss = { confirmOverwrite = false }
+        com.gorilla.gallery.ui.components.EditorSaveMorphDialog(
+            anchorBounds = doneButtonBounds,
+            backdrop = editorBackdrop,
+            saveTitle = stringResource(R.string.dialog_save_photo_title),
+            saveMessage = stringResource(R.string.dialog_save_photo_message),
+            overwriteTitle = stringResource(R.string.dialog_overwrite_title),
+            overwriteMessage = stringResource(R.string.dialog_overwrite_message),
+            saveCopyLabel = stringResource(R.string.action_save_copy),
+            overwriteLabel = stringResource(R.string.action_overwrite),
+            cancelLabel = stringResource(R.string.dialog_cancel),
+            onSaveCopy = { vm.saveCopy(app, item, edit) { onClose() } },
+            onOverwrite = { vm.overwrite(app, item, edit) { onClose() } },
+            onPillHiddenChange = { hideDoneButton = it },
+            onDismissRequest = { showSaveOptions = false },
         )
     }
     }
@@ -1357,6 +1367,8 @@ private fun PhotoEditorTopChrome(
     saving: Boolean,
     onCancel: () -> Unit,
     onDone: () -> Unit,
+    onDoneBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    hideDone: Boolean = false,
     modifier: Modifier = Modifier,
     centerContent: (@Composable () -> Unit)? = null,
 ) {
@@ -1388,7 +1400,10 @@ private fun PhotoEditorTopChrome(
             enabled = !saving,
             accentFill = true,
             onClick = onDone,
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .onGloballyPositioned { onDoneBoundsChanged(it.boundsInWindow()) }
+                .graphicsLayer { alpha = if (hideDone) 0f else 1f },
         ) {
             if (saving) {
                 CircularProgressIndicator(
@@ -2178,7 +2193,7 @@ private fun FilterChip(
     preset: FilterPreset,
     selected: Boolean,
     imageUri: android.net.Uri,
-    previewBitmap: android.graphics.Bitmap? = null,
+    previewImageBitmap: androidx.compose.ui.graphics.ImageBitmap? = null,
     onClick: () -> Unit,
 ) {
     val haptic = rememberHaptic()
@@ -2217,9 +2232,9 @@ private fun FilterChip(
                         shape = RoundedCornerShape(14.dp)
                     )
             ) {
-                if (previewBitmap != null) {
+                if (previewImageBitmap != null) {
                     androidx.compose.foundation.Image(
-                        bitmap = previewBitmap.asImageBitmap(),
+                        bitmap = previewImageBitmap,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         colorFilter = ColorFilter.colorMatrix(matrix),
@@ -2732,7 +2747,11 @@ private fun DoodleControls(
     val strokeWidth = vm.currentStrokeWidth.value
     var lastUsedColor by remember { mutableStateOf(if (activeColor != Color.Transparent && activeColor != Color.Unspecified) activeColor else Color(0xFF34D399)) }
     var showColorPicker by remember { mutableStateOf(false) }
+    var colorPickerBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var hideColorPickerPill by remember { mutableStateOf(false) }
     var showTextSettings by remember { mutableStateOf(false) }
+    var textSettingsBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var hideTextSettingsPill by remember { mutableStateOf(false) }
     
     val isEraser = activeColor == Color.Transparent
     var activeTool by remember { mutableStateOf(if (isEraser) DoodleSubTool.ERASER else DoodleSubTool.valueOf(vm.activeDoodleTool.value)) }
@@ -2745,20 +2764,31 @@ private fun DoodleControls(
                 vm.currentColor.value = it
                 lastUsedColor = it
             },
-            onDismissRequest = { showColorPicker = false }
+            onDismissRequest = { showColorPicker = false },
+            anchorBounds = colorPickerBounds,
+            startCornerDp = 12f,
+            restingPillBackground = { shape ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)), shape)
+                        .border(1.dp, Color.White.copy(alpha = 0.4f), shape)
+                )
+            },
+            onPillHiddenChange = { hideColorPickerPill = it },
         )
     }
 
     if (showTextSettings) {
         val ft = vm.floatingText.value
         val appColors = LocalAppColors.current
+        val accent = com.gorilla.gallery.ui.theme.LocalDynamicColors.current.accent
+        val addTextLabel = stringResource(R.string.action_add_text)
         val unselectedChipBg = if (appColors.isDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.07f)
-        GlassCustomDialog(
-            onDismissRequest = { showTextSettings = false }
-        ) {
+        val textSettingsContent: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .widthIn(min = 300.dp, max = 340.dp)
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -2840,6 +2870,51 @@ private fun DoodleControls(
                         }
                     }
                 }
+            }
+        }
+        val tsAnchor = textSettingsBounds
+        if (tsAnchor != null) {
+            com.gorilla.gallery.ui.components.MorphingGlassDialog(
+                anchorBounds = tsAnchor,
+                onDismissRequest = { showTextSettings = false },
+                startCornerDp = 16f,
+                endCornerDp = 28f,
+                restingPillBackground = { shape ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(accent.copy(alpha = 0.16f).compositeOver(Color(0xFF151517)), shape)
+                            .border(1.dp, accent.copy(alpha = 0.35f), shape)
+                    )
+                },
+                pillContent = {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.TextFields,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = addTextLabel,
+                            color = accent,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                },
+                onPillHiddenChange = { hideTextSettingsPill = it },
+            ) {
+                textSettingsContent()
+            }
+        } else {
+            GlassCustomDialog(
+                onDismissRequest = { showTextSettings = false }
+            ) {
+                textSettingsContent()
             }
         }
     }
@@ -2948,6 +3023,8 @@ private fun DoodleControls(
             val addTextHint = stringResource(R.string.add_text_hint)
             Row(
                 modifier = Modifier
+                    .onGloballyPositioned { textSettingsBounds = it.boundsInWindow() }
+                    .graphicsLayer { alpha = if (hideTextSettingsPill) 0f else 1f }
                     .height(32.dp)
                     .pressScale(scale = 0.94f)
                     .clip(CapsuleShape)
@@ -3069,6 +3146,8 @@ private fun DoodleControls(
                 Box(
                     modifier = Modifier
                         .size(24.dp)
+                        .onGloballyPositioned { colorPickerBounds = it.boundsInWindow() }
+                        .graphicsLayer { alpha = if (hideColorPickerPill) 0f else 1f }
                         .clip(androidx.compose.foundation.shape.CircleShape)
                         .background(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
                         .border(1.dp, Color.White.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape)

@@ -164,10 +164,11 @@ fun MediaCell(
             ),
     ) {
         val currentThumb = thumbnail
+        val currentImageBitmap = remember(currentThumb) { currentThumb?.asImageBitmap() }
         if (item.isSvg) {
-            if (currentThumb != null) {
+            if (currentImageBitmap != null) {
                 Image(
-                    bitmap = currentThumb.asImageBitmap(),
+                    bitmap = currentImageBitmap,
                     contentDescription = item.displayName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -192,9 +193,9 @@ fun MediaCell(
                 }
                 req.dontAnimate().signature(com.bumptech.glide.signature.ObjectKey("${item.dateModifiedSec}"))
             }
-        } else if (currentThumb != null) {
+        } else if (currentImageBitmap != null) {
             Image(
-                bitmap = currentThumb.asImageBitmap(),
+                bitmap = currentImageBitmap,
                 contentDescription = item.displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

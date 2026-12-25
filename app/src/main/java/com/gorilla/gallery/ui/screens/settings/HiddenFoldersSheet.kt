@@ -97,17 +97,19 @@ fun HiddenFoldersSheet(
 ) {
     val allItems by app.allMediaItems.collectAsStateWithLifecycle()
     val excludedFolders by app.excludedFolders.collectAsStateWithLifecycle()
+    val legacyDeletedAlbums by app.container.albumRepository.hiddenAlbumKeys.collectAsStateWithLifecycle()
     val appColors = LocalAppColors.current
     val accent = LocalDynamicColors.current.accent
     val contentBackdrop = LocalLiquidGlassContentBackdrop.current
 
     val initialHiddenOnOpen = remember { excludedFolders }
-    val folders = remember(allItems, initialHiddenOnOpen) {
+    val folders = remember(allItems, initialHiddenOnOpen, legacyDeletedAlbums) {
         val grouped = LinkedHashMap<String, Pair<String, MutableList<com.gorilla.gallery.data.model.MediaItem>>>()
         for (item in allItems) {
             val cleanPath = item.relativePath.trim().trimEnd('/')
             if (cleanPath.isEmpty()) continue
             val norm = cleanPath.lowercase()
+            if (norm in legacyDeletedAlbums && norm !in initialHiddenOnOpen) continue
             val bucket = grouped.getOrPut(norm) { cleanPath to mutableListOf() }
             bucket.second.add(item)
         }

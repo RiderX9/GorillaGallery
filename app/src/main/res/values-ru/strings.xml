@@ -1,7 +1,7 @@
 <resources>
     <!-- App & Navigation -->
     <string name="app_name">G Gallery</string>
-    <string name="nav_photos">Фото</string>
+    <string name="nav_photos">Медиатека</string>
     <string name="nav_albums">Альбомы</string>
     <string name="nav_search">Поиск</string>
     <string name="nav_settings">Настройки</string>
@@ -18,7 +18,7 @@
     <!-- Timeline -->
     <string name="timeline_no_photos_title">Пока нет фото</string>
     <string name="timeline_no_photos_subtitle">Сделайте снимок или импортируйте медиафайлы, чтобы заполнить ленту.</string>
-    <string name="timeline_header_photos">Фото</string>
+    <string name="timeline_header_photos">Медиатека</string>
     <string name="timeline_count_photos_videos">%1$s фото, %2$s видео</string>
     <string name="action_import">Импорт</string>
     <string name="dialog_delete_title_single">Удалить файл?</string>
@@ -60,7 +60,12 @@
     <string name="action_create">Создать</string>
     <string name="dialog_delete_album_title">Удалить альбом</string>
     <string name="dialog_delete_album_message">Вы уверены, что хотите убрать «%1$s» из альбомов? Ваши фото и видео не будут удалены.</string>
-    <string name="action_move_album">Переместить в альбом</string>
+    <string name="dialog_delete_album_empty_message">Удалить пустой альбом «%1$s»?</string>
+    <string name="dialog_delete_album_trash_one">Удалить «%1$s» и переместить 1 объект в корзину?</string>
+    <string name="dialog_delete_album_trash_many">Удалить «%1$s» и переместить %2$d объектов в корзину?</string>
+    <string name="dialog_delete_album_permanent_one">Удалить «%1$s» и 1 объект навсегда? Это действие нельзя отменить.</string>
+    <string name="dialog_delete_album_permanent_many">Удалить «%1$s» и %2$d объектов навсегда? Это действие нельзя отменить.</string>
+    <string name="action_move_album">Переместить %1$s</string>
     <string name="action_move_up">Переместить выше</string>
     <string name="action_move_down">Переместить ниже</string>
     <string name="action_rename">Переименовать</string>
@@ -69,7 +74,7 @@
     <string name="dialog_name_hint">Название</string>
     <string name="toast_album_created">Альбом «%1$s» создан</string>
     <string name="toast_album_deleted">Альбом «%1$s» удален</string>
-    <string name="toast_album_moved">Перемещено файлов: %1$d в %2$s</string>
+    <string name="toast_album_moved">Перемещено объектов: %1$d в %2$s</string>
     <string name="toast_album_reordered">Альбом перемещён</string>
     <string name="toast_album_renamed">Переименовано в %1$s</string>
     <string name="album_empty_title">Пустой альбом</string>
@@ -88,7 +93,7 @@
     <string name="trash_eyebrow">КОРЗИНА</string>
     <string name="action_empty_trash">Очистить корзину</string>
     <string name="dialog_empty_trash_title">Очистить корзину?</string>
-    <string name="dialog_empty_trash_message">Удалить файлы (%1$d) навсегда? Это действие нельзя отменить.</string>
+    <string name="dialog_empty_trash_message">Удалить %1$d объектов навсегда? Это действие нельзя отменить.</string>
     <string name="dialog_empty_trash_confirm">Очистить корзину</string>
 
     <!-- Favorites Screen -->
@@ -194,7 +199,7 @@
     <string name="metadata_time">Время</string>
     <string name="metadata_pick_date">Выбрать дату</string>
     <string name="metadata_pick_time">Выбрать время</string>
-    <string name="metadata_search_loc_hint">Поиск места (напр., Париж, Эйфелева башня)</string>
+    <string name="metadata_search_loc_hint">Поиск места</string>
     <string name="metadata_selected_coords">Выбрано: %1$s, %2$s</string>
     <string name="metadata_no_results">Результаты не найдены.</string>
     <string name="metadata_search_failed">Ошибка поиска. Проверьте подключение.</string>
@@ -393,6 +398,8 @@
     <string name="setting_autohide_bar_desc">Скрывать нижнюю панель при прокрутке сетки вниз</string>
     <string name="setting_album_filter_row">Показывать фильтры в альбомах</string>
     <string name="setting_album_filter_row_desc">Показывать строку фильтров «Все медиа», «Фото» и «Видео» внутри альбомов</string>
+    <string name="setting_frosted_top_header">Матовая верхняя шапка</string>
+    <string name="setting_frosted_top_header_desc">Мягко размывать прокручиваемые фото за шапками галереи и альбомов</string>
     <string name="setting_secure_folder">Защищенная папка</string>
     <string name="setting_secure_folder_desc">Скрывайте фото под защитой биометрии или PIN-кода</string>
     <string name="setting_change_pin">Изменить PIN-код Защищенной папки</string>
@@ -479,4 +486,26 @@
     <string name="setting_hidden_folders_count_one">Скрыта 1 папка</string>
     <string name="setting_hidden_folders_count_other">Скрыто папок: %1$d</string>
     <string name="hidden_folders_empty">На устройстве не найдено папок</string>
+    <string name="metadata_search_loc_placeholder">напр., Париж, Эйфелева башня</string>
+    <string name="info_path">Путь</string>
+    <string name="info_date">Дата</string>
+    <string name="info_file_info">О файле</string>
+    <string name="info_picture_info">О снимке</string>
+    <string name="info_location">Местоположение</string>
+    <string name="info_copy_path">Копировать путь</string>
+    <string name="info_google_lens">Google Объектив</string>
+    <string name="action_move">Переместить</string>
+    <string name="move_title_single">Переместить 1 объект</string>
+    <string name="move_title_multi">Переместить %1$d объектов</string>
+    <string name="move_subtitle">Выберите место назначения</string>
+    <string name="move_new_album">Новый альбом</string>
+    <string name="move_album_name_hint">Название альбома</string>
+    <string name="move_album_current">Текущий</string>
+    <string name="move_item_count_single">1 объект</string>
+    <string name="move_item_count_multi">%1$d объектов</string>
+    <string name="move_select_album">Выберите альбом</string>
+    <string name="move_confirm_single">Переместить в %1$s</string>
+    <string name="move_confirm_multi">Переместить %1$d в %2$s</string>
+    <string name="toast_album_moved_one">1 объект перемещён в %1$s</string>
+    <string name="dialog_empty_trash_message_one">Удалить 1 объект навсегда? Это действие нельзя отменить.</string>
 </resources>

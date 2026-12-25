@@ -40,6 +40,7 @@ fun GlassNavigationBar(
     itemMinWidthOverride: androidx.compose.ui.unit.Dp? = null,
     selectionDock: com.gorilla.gallery.ui.components.SelectionDockData? = null,
     expandedWidth: androidx.compose.ui.unit.Dp? = null,
+    expandAlignment: Alignment = Alignment.BottomStart,
 ) {
     LiquidGlassNavigationBar(
         current = current,
@@ -49,6 +50,7 @@ fun GlassNavigationBar(
         itemMinWidthOverride = itemMinWidthOverride,
         selectionDock = selectionDock,
         expandedWidth = expandedWidth,
+        expandAlignment = expandAlignment,
     )
 }
 
@@ -61,6 +63,7 @@ private fun LiquidGlassNavigationBar(
     itemMinWidthOverride: androidx.compose.ui.unit.Dp? = null,
     selectionDock: com.gorilla.gallery.ui.components.SelectionDockData? = null,
     expandedWidth: androidx.compose.ui.unit.Dp? = null,
+    expandAlignment: Alignment = Alignment.BottomStart,
 ) {
     val contentBackdrop = LocalLiquidGlassContentBackdrop.current ?: com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     var lastValidIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -91,6 +94,7 @@ private fun LiquidGlassNavigationBar(
         showHighlight = destinations.indexOf(current) != -1,
         selectionDock = selectionDock,
         expandedWidth = expandedWidth,
+        expandAlignment = expandAlignment,
     ) {
         destinations.forEach { dest ->
             val isSelected = dest == current

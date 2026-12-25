@@ -6,6 +6,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 
 import androidx.compose.runtime.setValue
 
@@ -524,7 +526,8 @@ fun VideoEditorScreen(
     }
 
     var showSaveOptions by remember { mutableStateOf(false) }
-    var confirmOverwrite by remember { mutableStateOf(false) }
+    var doneButtonBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var hideDoneButton by remember { mutableStateOf(false) }
 
     val saveEditedVideo = {
         haptic()
@@ -606,6 +609,7 @@ fun VideoEditorScreen(
             Modifier
                 .align(Alignment.Center)
                 .fillMaxSize()
+                .graphicsLayer {}
                 .layerBackdrop(videoFrameBackdrop),
             contentAlignment = Alignment.Center
         ) {
@@ -792,9 +796,10 @@ fun VideoEditorScreen(
                                     }
                                 }) {
                                 val capturedFrame = remember { app.editorVideoFrame }
-                                if (capturedFrame != null) {
+                                val capturedImageBmp = remember(capturedFrame) { capturedFrame?.asImageBitmap() }
+                                if (capturedImageBmp != null) {
                                     Image(
-                                        bitmap = capturedFrame.asImageBitmap(),
+                                        bitmap = capturedImageBmp,
                                         contentDescription = null,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize(),
@@ -950,6 +955,8 @@ fun VideoEditorScreen(
                     backdrop = videoFrameBackdrop,
                     onCancel = onClose,
                     onDone = saveEditedVideo,
+                    onDoneBoundsChanged = { doneButtonBounds = it },
+                    hideDone = hideDoneButton,
                     centerContent = undoRedoPill,
                 )
             } else {
@@ -958,6 +965,8 @@ fun VideoEditorScreen(
                     backdrop = videoFrameBackdrop,
                     onCancel = onClose,
                     onDone = saveEditedVideo,
+                    onDoneBoundsChanged = { doneButtonBounds = it },
+                    hideDone = hideDoneButton,
                 )
                 undoRedoPill()
             }
@@ -1203,8 +1212,6 @@ fun VideoEditorScreen(
             }
         }
 
-        var confirmOverwrite by remember { mutableStateOf(false) }
-
         val executeSaveCopy = {
             vm.saveCopy(
                 app = app, item = item, startMs = trimStartMs, endMs = trimEndMs, muted = muted,
@@ -1228,91 +1235,22 @@ fun VideoEditorScreen(
         }
 
         if (showSaveOptions) {
-            var pendingSaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-            com.gorilla.gallery.ui.components.AnimatedGlassDialog(
-                onDismissRequest = {
-                    val action = pendingSaveAction
-                    pendingSaveAction = null
-                    showSaveOptions = false
-                    action?.invoke()
-                }
-            ) { scale ->
-                val dismissDialog = com.gorilla.gallery.ui.components.LocalAnimatedDialogDismiss.current
-                val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                val isLandscapeLocal = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                
-                com.gorilla.gallery.ui.theme.LiquidGlassSurface(
-                    depth = com.gorilla.gallery.ui.theme.GlassDepth.MID, shape = RoundedCornerShape(28.dp),
-                    backdrop = videoFrameBackdrop,
-                    surfaceColor = appColors.bgSurface.copy(alpha = 0.92f),
-                    saturationOverride = 1.55f, tintAlphaOverride = 0.07f,
-                    modifier = Modifier.widthIn(min = 300.dp, max = if (isLandscapeLocal) 560.dp else 340.dp)
-                        .scale(scale)
-                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}),
-                ) {
-                        Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(stringResource(R.string.dialog_save_video_title), style = MaterialTheme.typography.titleLarge, color = appColors.textPrimary)
-                            Text(stringResource(R.string.dialog_save_video_message), style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary, textAlign = TextAlign.Center)
-                            
-                            val saveAsCopy = {
-                                pendingSaveAction = executeSaveCopy
-                                dismissDialog?.invoke() ?: run {
-                                    showSaveOptions = false
-                                    executeSaveCopy()
-                                }
-                            }
-                            
-                            val saveOverwrite = {
-                                pendingSaveAction = { confirmOverwrite = true }
-                                dismissDialog?.invoke() ?: run {
-                                    showSaveOptions = false
-                                    confirmOverwrite = true
-                                }
-                            }
-
-                            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                val int1 = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                val press1 by int1.collectIsPressedAsState()
-                                val scale1 by androidx.compose.animation.core.animateFloatAsState(if (press1) 0.92f else 1f, label = "s1")
-                                androidx.compose.material3.Button(
-                                    onClick = saveAsCopy, 
-                                    interactionSource = int1,
-                                    modifier = Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = scale1; scaleY = scale1 }
-                                ) {
-                                    Text(stringResource(R.string.action_save_copy), textAlign = TextAlign.Center)
-                                }
-
-                                val int2 = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                val press2 by int2.collectIsPressedAsState()
-                                val scale2 by androidx.compose.animation.core.animateFloatAsState(if (press2) 0.92f else 1f, label = "s2")
-                                androidx.compose.material3.Button(
-                                    onClick = saveOverwrite, 
-                                    interactionSource = int2,
-                                    modifier = Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = scale2; scaleY = scale2 },
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha=0.2f), contentColor = Color.Red)
-                                ) {
-                                    Text(stringResource(R.string.action_overwrite), textAlign = TextAlign.Center)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (confirmOverwrite) {
-                com.gorilla.gallery.ui.components.GlassAlertDialog(
-                    onDismissRequest = { confirmOverwrite = false },
-                    title = stringResource(R.string.dialog_overwrite_title),
-                    text = stringResource(R.string.dialog_overwrite_video_message),
-                    confirmLabel = stringResource(R.string.action_overwrite),
-                    onConfirm = {
-                        confirmOverwrite = false
-                        executeOverwrite()
-                    },
-                    dismissLabel = stringResource(R.string.dialog_cancel),
-                    onDismiss = { confirmOverwrite = false }
-                )
-            }
+            com.gorilla.gallery.ui.components.EditorSaveMorphDialog(
+                anchorBounds = doneButtonBounds,
+                backdrop = videoFrameBackdrop,
+                saveTitle = stringResource(R.string.dialog_save_video_title),
+                saveMessage = stringResource(R.string.dialog_save_video_message),
+                overwriteTitle = stringResource(R.string.dialog_overwrite_title),
+                overwriteMessage = stringResource(R.string.dialog_overwrite_video_message),
+                saveCopyLabel = stringResource(R.string.action_save_copy),
+                overwriteLabel = stringResource(R.string.action_overwrite),
+                cancelLabel = stringResource(R.string.dialog_cancel),
+                onSaveCopy = executeSaveCopy,
+                onOverwrite = executeOverwrite,
+                onPillHiddenChange = { hideDoneButton = it },
+                onDismissRequest = { showSaveOptions = false },
+            )
+        }
         }
     }
 }
@@ -1323,6 +1261,8 @@ private fun AppleEditorTopChrome(
     backdrop: Backdrop?,
     onCancel: () -> Unit,
     onDone: () -> Unit,
+    onDoneBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    hideDone: Boolean = false,
     modifier: Modifier = Modifier,
     centerContent: @Composable () -> Unit = {
         Text(
@@ -1354,7 +1294,10 @@ private fun AppleEditorTopChrome(
             enabled = !saving,
             accentFill = true,
             onClick = onDone,
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .onGloballyPositioned { onDoneBoundsChanged(it.boundsInWindow()) }
+                .graphicsLayer { alpha = if (hideDone) 0f else 1f },
         ) {
             if (saving) {
                 CircularProgressIndicator(
@@ -1998,9 +1941,10 @@ private fun FilterChip(
                         shape = RoundedCornerShape(14.dp)
                     )
             ) {
-                if (previewBitmap != null) {
+                val previewImageBmp = remember(previewBitmap) { previewBitmap?.asImageBitmap() }
+                if (previewImageBmp != null) {
                     androidx.compose.foundation.Image(
-                        bitmap = previewBitmap.asImageBitmap(),
+                        bitmap = previewImageBmp,
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix),

@@ -19,6 +19,7 @@ class AlbumRepository(
     private val albumOrder = MutableStateFlow(loadAlbumOrder())
     val hasCustomOrder: Flow<Boolean> = albumOrder.map { it.isNotEmpty() }
     private val hiddenAlbums = MutableStateFlow(loadHiddenAlbums())
+    val hiddenAlbumKeys: kotlinx.coroutines.flow.StateFlow<Set<String>> = hiddenAlbums
     private val renamedAlbums = MutableStateFlow(loadRenamedAlbums())
 
     val albums: Flow<List<Album>> =
@@ -68,12 +69,18 @@ class AlbumRepository(
         }
 
     fun createAlbum(name: String): Boolean {
-        val cleanName = name.trim().replace(Regex("""[\\/:*?"<>|]+"""), " ").replace(Regex("\\s+"), " ")
+        val cleanName = name.trim().replace(Regex("""[\\/:*?"<>|]+"""), " ").replace(Regex("\\s+"), " ").trim()
         if (cleanName.isBlank()) return false
         val path = "Pictures/$cleanName/"
+        val normalized = path.normalizedAlbumPath()
         val next = (customAlbumPaths.value + path).distinctBy { it.normalizedAlbumPath() }
         prefs.edit().putStringSet(KEY_PATHS, next.toSet()).apply()
         customAlbumPaths.value = next
+        if (normalized in hiddenAlbums.value) {
+            val hiddenNext = hiddenAlbums.value - normalized
+            prefs.edit().putStringSet(KEY_HIDDEN, hiddenNext).apply()
+            hiddenAlbums.value = hiddenNext
+        }
         return true
     }
 
@@ -125,13 +132,30 @@ class AlbumRepository(
         if (customNext.size != customAlbumPaths.value.size) {
             prefs.edit().putStringSet(KEY_PATHS, customNext.toSet()).apply()
             customAlbumPaths.value = customNext
-        } else {
-            val hiddenNext = hiddenAlbums.value + album.albumKey()
-            prefs.edit().putStringSet(KEY_HIDDEN, hiddenNext).apply()
-            hiddenAlbums.value = hiddenNext
+        }
+        val bucketKey = album.bucketId.toString()
+        if (renamedAlbums.value.containsKey(bucketKey)) {
+            val currentRenames = prefs.getStringSet(KEY_RENAMES, emptySet()).orEmpty().toMutableSet()
+            currentRenames.removeAll { it.startsWith("$bucketKey=") }
+            prefs.edit().putStringSet(KEY_RENAMES, currentRenames).apply()
+            val nextRenames = renamedAlbums.value.toMutableMap()
+            nextRenames.remove(bucketKey)
+            renamedAlbums.value = nextRenames
         }
         val orderedNext = albumOrder.value.filterNot { it == album.albumKey() }
         saveAlbumOrder(orderedNext)
+        if (album.relativePath.isNotBlank()) {
+            mediaRepo.setFolderHidden(album.relativePath, false)
+        }
+        // Remove the physical directory if it is now completely empty so no leftover folder remains.
+        if (album.relativePath.isNotBlank()) {
+            runCatching {
+                val dir = java.io.File("/storage/emulated/0/${album.relativePath.trim().trimEnd('/')}")
+                if (dir.isDirectory && dir.list()?.isEmpty() == true) {
+                    dir.delete()
+                }
+            }
+        }
     }
 
     private fun loadCustomAlbumPaths(): List<String> =
